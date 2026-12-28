@@ -13,6 +13,9 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Private matrix and CI follow-up (2026-12-27; unpublished)](CR-20261227-matrix-ci-follow-up.md)
+- [Closed native C/C++ source profile (2026-12-27)](CR-20261227-native-cpp-source-profile.md)
+- [Lifecycle matrix P1 to P4 (2026-12-25)](20261225-07-lifecycle-matrix.md)
 - [Remove the I12 archive (2026-12-25)](20261225-04-remove-i12-archive.md)
 - [Current NGINX and runtime test fixtures (2026-12-25)](20261225-03-current-nginx-fixtures.md)
 - [Optional response companion in the connector tests (2026-12-25)](20261225-02-optional-response-companion.md)

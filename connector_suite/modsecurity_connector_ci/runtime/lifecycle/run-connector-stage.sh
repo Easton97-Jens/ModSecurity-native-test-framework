@@ -5,7 +5,6 @@ set -eu
 connector=${1:?connector is required}
 stage=${2:?stage is required}
 
-SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}
 VERIFIED_RUN_ROOT=${VERIFIED_RUN_ROOT:-${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/ModSecurity-conector-verified}
@@ -290,9 +289,14 @@ case "$connector:$stage" in
     lighttpd:start_smoke)
         run_remaining_connector_native runtime-smoke-lighttpd-patched
         ;;
-    apache:minimal_runtime_smoke|nginx:minimal_runtime_smoke)
+    apache:minimal_runtime_smoke)
         run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
             RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403"
+        ;;
+    nginx:minimal_runtime_smoke)
+        run_framework_host "run-nginx-smoke.sh" minimal_runtime_smoke \
+            RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403" \
+            NGINX_PHASE4_LOG_SCOPE=location_if_missing
         ;;
     haproxy:minimal_runtime_smoke)
         run_full_lifecycle_haproxy_htx

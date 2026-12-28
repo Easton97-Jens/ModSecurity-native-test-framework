@@ -450,6 +450,7 @@ inputs still require provenance review before use.
 | `BUILD_HTTPD_FROM_SOURCE`, `BUILD_NGINX_FROM_SOURCE`, `BUILD_PCRE2_FROM_SOURCE`, `XDG_STATE_HOME` | build boolean or state-home path | target default or host state home; caller | `1` enables the named source build; `XDG_STATE_HOME=<temporary-work-root>/state` selects a state-home outside Git. |
 | `APACHE_BIN`, `APACHECTL_BIN`, `APXS_BIN`, `HTTPD_PREFIX`, `HTTPD_VERSION`, `APR_VERSION` | Apache executable/path input or canonical version field | canonical tuple in `ci/lib/common.sh`, or host discovery for executable paths | `/opt/httpd/bin/httpd`; do not treat a host installation as portable evidence. |
 | `APR_UTIL_PINNED_VERSION`, `APR_UTIL_PINNED_SOURCE_URL`, `APR_UTIL_PINNED_SHA256`, `APR_UTIL_PINNED_SHA256_URL`, `APR_UTIL_VERSION`, `APR_UTIL_SOURCE_URL`, `APR_UTIL_SHA256`, `APR_UTIL_SHA256_URL` | reviewed APR-util provider, asset, and SHA-256 tuple | canonical tuple in `ci/lib/common.sh`; generated lock/manifest views are checked against it | Runtime values must exactly equal the canonical provider, version, asset, digest, and same-asset checksum URL. Empty, malformed, mismatched, mirror, host, path, or version values block before Apache provisioning, download, cache use, or extraction. The checksum URL is supplementary metadata, never a digest fallback. |
+| `LIVE_MATRIX_ARGS` | lifecycle-matrix arguments | empty; caller | `--connector nginx --host-binary <host-binary> --module <module-file> --output <run-output-dir>`; the output directory must lie outside Git. |
 | `NGINX_BIN`, `NGINX_GITHUB_REPO`, `NGINX_RELEASE_TAG`, `NGINX_SOURCE_GIT_REF`, `NGINX_RELEASE_ASSET_NAME`, `NGINX_SOURCE_MODE`, `NGINX_SOURCE_REPO_URL`, `NGINX_SHA256` | NGINX executable, compatibility GitHub URL alias, fixed release tag/ref, release-asset name, source mode, or SHA-256 digest input | reviewed fixed source tuple; see [NGINX fixed-release provenance](#nginx-fixed-release-provenance) | NGINX accepts only the reviewed `github-release` provenance path. A floating `latest` tag or ref is rejected; it is not a supported compatibility mode. |
 | `PCRE2_VERSION`, `PCRE_CONFIG` | dependency version or executable | central pin or host discovery | `PCRE_CONFIG=/usr/bin/pcre2-config`; a host path is only an example. |
 | `PCRE2_VERSION`, `PCRE2_SOURCE_URL`, `PCRE2_SHA256`, `PCRE2_SHA256_URL`, `PCRE_CONFIG` | dependency version, HTTPS source URL, 64-hex SHA-256, version-tooling metadata, or executable | central pin or host discovery | `PCRE2_SHA256=<64-hex>` must be non-empty, syntactically valid, and exactly match the archive before extraction. Empty, whitespace-only, malformed, or mismatching values block before `tar`; `PCRE2_SHA256_URL` is not a fallback. The same pin is also installed into the shared libModSecurity prefix, so `MODSECURITY_LIB_DIR` contains `libpcre2-8.so.0`; libModSecurity is linked with `LD_RUN_PATH=$ORIGIN` and must carry exactly that `DT_RUNPATH`, so no host loads the distribution PCRE2 through it. NGINX is linked against that PCRE2 with the prefix `lib/` as run path, `mod_security3.so` gets the same run path, and `httpd` uses `$ORIGIN`-relative run paths for its APR and PCRE2, so they bind without a harness library path. |
@@ -473,11 +474,18 @@ inputs still require provenance review before use.
 | `CONNECTOR_REVISION` | Exact Git HEAD of the explicitly selected product checkout; callers must not supply a different revision. |
 | `TEST_ROOT` | Explicit Framework checkout used by the public Connector test entrypoint; must match the executing Framework package. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Existing trusted output directory outside both source checkouts; reject symlinked ancestry. |
+| `CONNECTOR_TEST_SOURCE_PROFILE` | Closed source contract: `default` (unchanged behavior) or explicit `native-cpp`. `--source-profile` takes precedence; no inference from missing files. |
+| `CONNECTOR_TEST_SOURCE_INVENTORY` | Internally forwarded external native-projection path; ordinarily leave unset. Reuse requires exact canonical derivation and the existing input-authority checks. |
 | `EXTERNAL_OUTPUT` | Caller-selected alias for that external output directory in documentation examples; no implicit default. |
 | `FRAMEWORK_PYTHON` | Explicit compatible Python interpreter used for the selected Framework source checkout. |
 | `ON_DEMAND_TESTS` | Set to `1` only for an explicitly selected specialist invocation; this does not authorize every archived case. |
 | `PYTHONPATH` | Only the selected Framework root and its `connector_suite/` directory for Connector source-checkout tests; omit product and unrelated directories. |
 | `PYTHONSAFEPATH` | Set to `1` and invoke Python with `-P` to exclude the implicit unsafe working/script directory from module search. |
+
+Source-profile selection is separate from `CONNECTOR_TEST_PROFILE`, which
+identifies the logical test context. See the [native C/C++ source-profile
+guide](../testing/native-cpp-source-profile.md) for private output authorities,
+unchanged case selection, child propagation and the limits of `--check`.
 
 ### NGINX fixed-release provenance
 
