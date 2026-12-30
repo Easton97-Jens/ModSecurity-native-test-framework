@@ -1072,6 +1072,21 @@ def id_token_permission_errors(path: Path, text: str) -> list[str]:
 
 
 def github_token_reference_errors(path: Path, text: str) -> list[str]:
+    if path.name == "sonarqube.yml":
+        try:
+            checker = runpy.run_path(
+                str(Path(__file__).with_name("check-github-actions-workflows.py"))
+            )
+            document = yaml.safe_load(text)
+            if isinstance(document, dict) and checker["sonar_pr_secret_allowed"](
+                path, document
+            ):
+                return []
+        except OSError, ValueError, ImportError, yaml.YAMLError:
+            pass
+        return [
+            f"{path}: Automatic Analysis gate must match its complete reviewed contract"
+        ]
     if TOKEN_REFERENCE.search(text) and path.name not in TOKEN_REFERENCE_ALLOWLIST:
         return [f"{path}: GitHub token reference is not allow-listed for this workflow"]
     return []

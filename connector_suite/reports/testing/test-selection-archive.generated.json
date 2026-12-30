@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "3a9b138f0b17f99c28e63d9eaa6e1336514266434a4ea69b9b9484c496ca1d1f",
+  "inventory_sha256": "facbdab240e82c1769885135f201e9fc25065bc3577e1821b03f5acbfa35ca24",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -8234,7 +8234,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.PrivateSonarSourceRoleTest.test_upstream_lock_and_generic_release_checks_remain_required"
       ],
       "source": "framework/tests/ci_security/test_ci_security_contract.py",
-      "source_sha256": "4a51804d51cc44f72f95ec093e98bd8f8dd7da4517fd61168505fb4b78622dc0"
+      "source_sha256": "ed16f0200939b709b80430a01e3d676ba3a3794f025a060a0ac2dbc147941507"
     },
     {
       "contains_selected_definitions": [],
@@ -11180,7 +11180,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.ApprovedSdkPreparationTests.test_symlinked_sdk_run_root_preserves_external_directory"
       ],
       "source": "framework/tests/security_regression/test_sonar_analysis_contract.py",
-      "source_sha256": "cb84a8f23e6a0aac7184889737bf22e6719307d90b2520b933ad5e65a485fb16"
+      "source_sha256": "e90754b15ab7e3a90889498649ba778b5c6cde27091bd44e2eeb4dbe17e9f1a4"
     },
     {
       "contains_selected_definitions": [],

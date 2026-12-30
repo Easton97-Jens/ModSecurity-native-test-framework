@@ -14,6 +14,15 @@ Ausgangspunkt ist der öffentliche [ursprüngliche Framework-master](https://git
 und bisheriges Sonar-Projekt verbleiben im ursprünglichen Repository. Dieses
 Repository verwendet `master` und ein eigenes [Sonar-Projekt](https://sonarcloud.io/project/overview?id=Easton97-Jens_ModSecurity-native-test-framework).
 
+Automatic Analysis führt die Sonar-Analyse aus. Der Workflow kompiliert alle 48
+nativen Framework-Quellen als Buildnachweis und prüft danach das Quality Gate
+der offiziellen Sonar-GitHub-App für den exakten Commit, das Projekt und den PR
+beziehungsweise master. Das Gate verwendet den bestehenden GitHub-Workflowtoken
+mit lesendem Checkzugriff und steht direkt im Workflow-YAML. Die
+Kompilierungsdatenbank dient als Buildnachweis; Automatic Analysis verwendet
+seine eigene Konfiguration und ignoriert `sonar-project.properties`.
+Siehe [Sonars Methodendokumentation](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis).
+
 Die Repository- und CI-Identitätsmigration wird geprüft. Der importierte
 Quellcommit belegt keine erfolgreiche CI oder Laufzeitabnahme im neuen Repository.
 MRTS bleibt ein getrenntes unverändertes Submodul. Die Parent-Übernahme erfolgt

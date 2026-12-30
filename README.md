@@ -14,6 +14,14 @@ The original public history, license and attribution are preserved. Its Rust
 branches and existing Sonar project remain in that original repository. This
 repository uses `master` and its own [Sonar project](https://sonarcloud.io/project/overview?id=Easton97-Jens_ModSecurity-native-test-framework).
 
+Automatic Analysis performs the Sonar analysis. The workflow compiles all 48
+native Framework sources as build evidence, then verifies the official Sonar
+GitHub App's Quality Gate for the exact commit, project and PR or master branch.
+The gate uses the existing GitHub workflow token with read-only checks access
+and runs inline in the workflow YAML. The compilation database serves as build
+evidence; Automatic Analysis uses its own configuration and ignores
+`sonar-project.properties`. See [Sonar's method documentation](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis).
+
 Repository and CI identity migration is being validated. The imported source
 commit does not establish a successful new-repository CI or runtime qualification.
 MRTS remains a separate, unchanged submodule. Parent adoption uses the official

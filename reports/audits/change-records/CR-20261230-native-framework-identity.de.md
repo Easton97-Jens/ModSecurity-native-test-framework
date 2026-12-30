@@ -21,7 +21,7 @@ Nur Framework-Repository/-Projekt und exakte unveränderliche Workflowidentität
 
 ## Akzeptanzkriterien
 
-Nur neues exaktes Repository/Projekt binden; alle bisherigen Scannerargumente, Quellumfang, das vollständige geschlossene Inventar mit 48 nativen Übersetzungseinheiten, Bereinigung, Fehlerweitergabe und Quality Gate erhalten. Gültige und abgewiesene Identitäten prüfen. Herkunft und zweisprachige Dokumentation erhalten.
+Nur neues exaktes Repository/Projekt binden. Das vollständige geschlossene Inventar mit 48 nativen Übersetzungseinheiten und dessen Herkunft erhalten. Die vom Eigentümer ausgewählte Automatic Analysis behalten und das Quality Gate ihrer offiziellen App für den exakten Commit, das Projekt und den PR-/master-Kontext prüfen. Fehlerweitergabe und begrenzte Zugangsnutzung erhalten. Gültige und abgewiesene Identitäten sowie zweisprachige Dokumentation prüfen.
 
 ## Untersuchte Alternativen
 
@@ -29,11 +29,11 @@ Eine Änderung an rust oder am alten Projekt würde eine andere Wartungslinie be
 
 ## Implementierungsentscheidung
 
-Zuerst den eng gebundenen nativen Diagnoseeinstieg vorbereiten, danach dessen unveränderlichen Commit im neuen Workflow pinnen. Die zwei bisher zugelassenen Parent-Einstiege während der Migration ausdrücklich begrenzt erhalten. Keine ungepinnte Action oder freie Repositoryfreigabe.
+Den eng gebundenen Diagnoseeinstieg und zwei exakte bisherige Parent-Aufrufer zur Kompatibilität erhalten. Der Framework-Workflow folgt der ausdrücklichen Automatic-Analysis-Auswahl des Eigentümers: alle nativen Quellen kompilieren, danach den Check der offiziellen Sonar-GitHub-App über GitHubs API lesen. Das Gate bindet App-ID 12526, Slug sonarqubecloud, Eigentümer SonarSource und das Projekt; zusätzlich prüft es exakte Head-SHA, PR-/master-Ziel-URL und erfolgreiches Quality Gate. Fehlende, mehrdeutige, veraltete oder fehlgeschlagene Ergebnisse bestehen nicht. Lesende contents-/checks-Rechte und zehn Minuten Deadline begrenzen den Aufruf. Beide Workflowprüfer erzwingen denselben vollständigen Quellen-/Zugangsvertrag samt fester Prüfsumme des Inline-Programms. Die allgemeine Token-Erlaubnisliste bleibt unverändert.
 
 ## Geänderte Dateien und Tests
 
-Bestehende Diagnose-Action, kanonische Quelle und erzeugter Lock, exakte Workflowverträge, revisionsgleiche Fuzz-Quell-URL, Projekteigenschaften, gezielte Tests und README-Paar. Nur ein zweisprachiger Änderungsnachweis. Keine Erweiterung der Produkttestauswahl. Die übernommenen CPython-/Versionspublisher bleiben bis zur getrennten Wartungseinrichtung auf das ursprüngliche Repository begrenzt und hier inaktiv.
+Bestehende Diagnose-Action, kanonische Quelle und erzeugter Lock, Inline-Gate für Automatic Analysis, beide Workflowprüfer, revisionsgleiche Fuzz-Quell-URL, Projekteigenschaften, gezielte Tests und README-Paar. Nur ein zweisprachiger Änderungsnachweis. Erzeugte Inventar-/Archivansichten folgen ihren bestehenden Generatoren. Keine Erweiterung der Produkttestauswahl. Die übernommenen CPython-/Versionspublisher bleiben bis zur getrennten Wartungseinrichtung auf das ursprüngliche Repository begrenzt und hier inaktiv.
 
 Während der Vorbereitung hat der Eigentümer Abhängigkeits-PR #1 integriert: master `1f0dee3e71734c0ad1fb6c620b9f6aa55a6214ad` enthält PyYAML 6.0.5 in den Entwicklungsanforderungen. Der Aufgabenbranch übernimmt diesen Merge und gleicht die bestehenden kanonischen/CI-Quell-Locks mit dieser bereits ausgewählten Version ab. Quellarchiv-URL und SHA-256 stammen aus den [offiziellen PyPI-Releasemetadaten](https://pypi.org/pypi/PyYAML/6.0.5/json). Die vier bestehenden isolierten Backend-Wheel-Pins bleiben fest; echte Quellinstallation und aktualisierte Abhängigkeitsprüfungen bleiben Liefergates. Ablehnungstests für falsche Quellen ändern weiterhin die tatsächlich ausgewählte Quelle.
 
@@ -43,9 +43,11 @@ Die PR-CI erkannte vier veraltete Quellprüfsummen im bestehenden Inventar. Ausg
 
 ## Befehle und Ergebnisse
 
-Erster öffentlicher Klon und Erstbefüllung des leeren Repositorys auf exaktem master24a geprüft; saubere Quellen und keine versionierten Rust-/Cargo-Dateien. Auf Quelle `3fb37e326e63ad83923e1ed428b4b42c4f498313` bestehen alle 127 gezielten Regressionen: 44 Node-Diagnosen, 5 feste Aufrufer, 21 Sonar-Umfangs-/Compilerverträge, 30 Workflow-Quellfälle, 14 kanonische Workflow-Pinfälle und 13 gemeinsame Pinfälle. Das native Inventar wird gegen jede Quelldatei geprüft; eine echte Compiler-Objekt-/Argumentprobe bleibt Pflicht. Kanonische Workflow-Erzeugung, Workflow-/CI-Vertrauensprüfungen und vier gezielte Dokumentationsprüfungen bestehen. Frühere fehlgeschlagene Fixture-/Migrationsversuche bleiben historisch erhalten; keine Ablehnungsprüfung wurde abgeschaltet. Der lokale Quick-Check überschritt das anfängliche Treiberbudget von 600 Sekunden und ist nicht qualifiziert. Ein vollständiger Lauf mit dem Repository-Budget von 25 Minuten und exakte Head-CI bleiben erforderlich; Ergebnisse werden im PR-Liefernachweis festgehalten.
+Erster öffentlicher Klon und Erstbefüllung des leeren Repositorys auf exaktem master24a geprüft; saubere Quellen und keine versionierten Rust-/Cargo-Dateien. Auf dem endgültigen Automatic-Analysis-Kandidaten bestehen alle 179 gezielten Regressionen: 58 Node-Diagnose-/Gatetests, 5 feste Aufrufer, 21 Sonar-Umfangs-/Compilerverträge, 30 Workflow-Quellfälle, 14 kanonische Workflow-Pinfälle, 13 gemeinsame Pinfälle, 13 Quellinstallerfälle, 16 kanonische Python-Pinfälle und 9 allgemeine Workflowfälle. Das echte Inline-Gate läuft offline mit virtueller Zeit/HTTP; geprüft werden auch falsche App, Commit, Projekt, PR, Abschlussstatus, fehlendes Ergebnis und Zeitüberschreitung. Beide vollständigen Workflow-/CI-Prüfer, kanonische Pinprüfungen, Abhängigkeits-/Versionsprüfungen, vier gezielte Dokumentationsprüfungen und begrenzte Ruff-Prüfungen bestehen. Das native Inventar wird gegen jede Quelldatei geprüft; die echte Compiler-Objekt-/Argumentprobe bleibt Pflicht.
 
-Vor Übernahme von Abhängigkeits-PR #1 lief Offline-Python 3.15.3 mit PyYAML 6.0.3. Danach installiert eine getrennte Framework-Umgebung PyYAML 6.0.5 erfolgreich aus der geprüften Quelle über den unveränderten Repository-Installer. Deren 13 Quellinstaller-, 16 kanonische Python-Pin- und 13 gemeinsame Pinregressionen bestehen, ebenso Python-Abhängigkeits-/Versionsvertrag und Ruff-Prüfungen. Die abschließenden Identitätstests und exakte Head-CI müssen diesen aktualisierten Abhängigkeitsvertrag verwenden. Offline-Node ist 22.22.1; die GitHub-Action verlangt weiterhin Node 24, deshalb bleibt deren echte CI ein eigenes Gate.
+Frühere fehlgeschlagene Fixture-/Migrationsversuche und einzelne Fehler des Ein-Sekunden-Zeittests bleiben historisch erhalten; der unveränderte Zeittest bestand ebenfalls in der vollständigen Python-Pin-Suite mit 16 Tests. Alle Versuche bleiben erhalten. Lokale vollständige Quick-Checks erschöpften das anfängliche Budget von 600 und spätere Budgets von 1.500 Sekunden und gelten nicht als PASS. Der vollständige gehostete scaffold-lint auf b3b8b1e bestand; der endgültige Head muss seine eigene vollständige CI bestehen. Keine Ablehnungsprüfung oder Zeitgrenze wurde abgeschwächt.
+
+Vor Übernahme von Abhängigkeits-PR #1 lief Offline-Python 3.15.3 mit PyYAML 6.0.3. Danach installiert eine getrennte Framework-Umgebung PyYAML 6.0.5 erfolgreich aus der geprüften Quelle über den unveränderten Repository-Installer. Die abschließenden lokalen Prüfungen verwenden diesen aktualisierten Abhängigkeitsvertrag. Offline-Node ist 22.22.1. Die erhaltene bisherige Diagnose-Action deklariert Node 24; das neue Inline-Gate nutzt die Node-Laufzeit des gehosteten Runners und benötigt weiterhin seinen eigenen echten CI-Nachweis.
 
 ## Sicherheitsauswirkung
 
@@ -57,12 +59,12 @@ Die README-Herkunft nennt ursprüngliches Repository und exakten Importcommit. D
 
 ## Nicht ausgeführte Prüfungen
 
-Authentifizierte CI-Analyse des neuen Projekts steht auf dem Migrations-Head noch aus. Die Repository-Secret-Namensmetadaten bestätigen SONAR_TOKEN; kein Zugangswert wird gelesen oder committet. Echte neue Projekt-CI und Review des aktuellen Heads bleiben erforderlich.
+Das endgültige Automatic-Analysis-Gate benötigt einen echten aktuellen Head-CI-Lauf und Review. Es nutzt den eingebauten lesenden GitHub-Token. Der bisherige manuelle Scanner kollidierte mit Automatic Analysis; sein Fehler bleibt historisch erhalten und wird durch das ausdrücklich ausgewählte automatische Gate ersetzt. Auf b3b8b1e bestanden die getrennte Kompilierung aller 48 nativen Einheiten und alle CI-Checks außer dem Scanner. Dies ersetzt nicht die Prüfungen des endgültigen Heads.
 
 ## Einschränkungen und Restrisiko
 
-Ein grüner historischer Quellcommit ist kein grüner Lauf im neuen Repository. Die Parent-Übernahme über den offiziellen Updater ist ein getrennter späterer Schritt. Die Advisory bleibt privat.
+Ein grüner historischer Quellcommit ist kein grüner Lauf im neuen Repository. Automatic Analysis ignoriert sonar-project.properties und importiert weder diese Kompilierungsdatenbank noch Coverage; nativer Build und App-Analyse sind getrennte Nachweise. Die Parent-Übernahme über den offiziellen Updater ist ein getrennter späterer Schritt. Die Advisory bleibt privat.
 
 ## Finaler Diff- und Review-Status
 
-Aufgabenbranch vorbereitet; Veröffentlichung, aktuelle Head-CI und reguläres Review bleiben Liefergates. Keine Framework-/Parent-Integration oder Pinumstellung wird behauptet.
+Als Framework-Draft-PR #2 veröffentlicht. Der Automatic-Analysis-Folgepatch benötigt noch aktuelle Head-CI und reguläres Review. Keine Framework-/Parent-Integration oder Pinumstellung wird behauptet.

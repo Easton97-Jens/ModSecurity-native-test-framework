@@ -21,7 +21,7 @@ Framework-only repository/project and exact immutable workflow identity. Parent 
 
 ## Acceptance criteria
 
-Bind only the new exact repository/project, preserve all existing scanner arguments, source scope, the complete closed inventory of 48 native compilation units, redaction, failure propagation and Quality Gate. Verify normal and rejected identity cases. Preserve provenance and bilingual documentation.
+Bind only the new exact repository/project. Preserve the complete closed 48-unit native build inventory and source provenance. Keep the owner-selected Automatic Analysis and verify its official app's Quality Gate for the exact commit, project and PR/master context. Retain failure propagation and bounded credential use. Verify normal and rejected identity cases and maintain bilingual documentation.
 
 ## Alternatives considered
 
@@ -29,11 +29,11 @@ Changing rust or the old project would affect another maintenance line. A loose 
 
 ## Implementation decision
 
-Prepare the narrowly bound native diagnostic entrypoint first, then pin its immutable commit from the new workflow. Keep the two previously admitted Parent entrypoints explicitly bounded during migration. No unpinned action or permissive repository match.
+Retain the narrowly bound diagnostic entrypoint and two exact legacy Parent callers for compatibility. The Framework workflow follows the owner's explicit Automatic Analysis choice: compile all native sources, then read the official Sonar GitHub App check through GitHub's API. The gate fixes app ID 12526, slug sonarqubecloud, owner SonarSource and the project; it also checks the immutable head SHA, PR/master details URL and successful Quality Gate outcome. Missing, ambiguous, stale or failed results cannot pass. Read-only contents/checks permissions and a ten-minute deadline bound the call. Both workflow validators enforce the same complete source/credential profile and fixed inline-body digest. The generic token allow-list is unchanged.
 
 ## Changed files and tests
 
-Existing diagnostic action, canonical source and generated lock, exact workflow contracts, same-revision fuzz source URL, project properties, focused tests and README pair. Only one paired Change Record. No product test selection expansion. The inherited CPython/common-version publishers remain restricted to the original repository and inactive here pending separate maintenance setup.
+Existing diagnostic action, canonical source and generated lock, inline Automatic Analysis gate, both workflow validators, same-revision fuzz source URL, project properties, focused tests and README pair. Only one paired Change Record. Generated inventory/archive views follow their existing generators. No product test selection expansion. The inherited CPython/common-version publishers remain restricted to the original repository and inactive here pending separate maintenance setup.
 
 During preparation, owner-merged dependency PR #1 advanced master to `1f0dee3e71734c0ad1fb6c620b9f6aa55a6214ad` with PyYAML 6.0.5 development requirements. The task branch incorporates that merge and aligns the existing canonical/CI source locks with that already selected version. The source archive URL and SHA-256 come from the [official PyPI release metadata](https://pypi.org/pypi/PyYAML/6.0.5/json). The four existing isolated backend wheel pins stay fixed; the real source-install test and updated dependency checks remain delivery gates. Wrong-source rejection tests still alter the actual selected source.
 
@@ -43,9 +43,11 @@ PR CI identified four stale source digests in the existing inventory. Run `pytho
 
 ## Commands and results
 
-Initial public clone and empty-repository bootstrap verified at exact master24a; clean source and no tracked Rust/Cargo files. At source `3fb37e326e63ad83923e1ed428b4b42c4f498313`, all 127 targeted regressions pass: 44 Node diagnostics, 5 frozen callers, 21 Sonar scope/compiler contracts, 30 workflow-source cases, 14 canonical workflow-pin cases and 13 common-pin cases. The native inventory is checked against every source file; a real compiler object/argv probe remains mandatory. Canonical workflow generation, workflow/CI trust checks and the four targeted documentation checks pass. Earlier failed fixture/migration attempts are retained as history; no rejection check was disabled. The local quick-check exceeded the initial 600-second driver budget and is not qualified. A complete run with the repository's 25-minute budget and exact-head CI remain required; results belong in the PR delivery record.
+Initial public clone and empty-repository bootstrap verified at exact master24a; clean source and no tracked Rust/Cargo files. On the final Automatic Analysis candidate, all 179 targeted regressions pass: 58 Node diagnostics/gate tests, 5 frozen callers, 21 Sonar scope/compiler contracts, 30 workflow-source cases, 14 canonical workflow-pin cases, 13 common-pin cases, 13 source-installer cases, 16 canonical Python-pin cases and 9 generic workflow cases. The actual inline gate is executed offline with virtual time/HTTP, including wrong app, commit, project, PR, conclusion, missing result and timeout cases. Both complete workflow/CI validators, canonical pin checks, dependency/version checks, four targeted documentation checks and scoped Ruff checks pass. The native inventory is checked against every source file; the real compiler object/argv probe remains mandatory.
 
-Before incorporating dependency PR #1, offline Python was 3.15.3 with PyYAML 6.0.3. After incorporating it, a separate Framework environment successfully installs PyYAML 6.0.5 from the verified source through the unchanged repository installer. Its 13 source-installer, 16 canonical Python-pin and 13 common-pin regressions pass, together with the Python dependency/version contracts and Ruff checks. The final identity tests and exact-head CI must use this updated dependency contract. Offline Node is 22.22.1; the GitHub action still requires Node 24, so its live CI is a separate gate.
+Earlier failed fixture/migration attempts and isolated one-second timing-test failures remain historical; the unchanged timing test also passed in the complete 16-test Python-pin suite. All attempts are retained. Local full quick-check attempts exhausted the initial 600-second and later 1,500-second budgets and are not PASS. Hosted full scaffold-lint at b3b8b1e succeeded; the final head must pass its own complete CI. No rejection check or timeout threshold was weakened.
+
+Before incorporating dependency PR #1, offline Python was 3.15.3 with PyYAML 6.0.3. After incorporating it, a separate Framework environment successfully installs PyYAML 6.0.5 from the verified source through the unchanged repository installer. Final local checks use this updated dependency contract. Offline Node is 22.22.1. The retained legacy diagnostic action declares Node 24; the new inline gate uses the hosted runner's Node runtime and still requires its own live CI proof.
 
 ## Security impact
 
@@ -57,12 +59,12 @@ README provenance names the original repository and exact imported commit. No ne
 
 ## Checks not run
 
-New-project authenticated CI analysis has not run on the migration head yet. Repository secret-name metadata confirms SONAR_TOKEN exists; no credential value is read or committed. Live new-project CI and current-head review remain required.
+The final Automatic Analysis gate requires a live current-head CI run and review. It uses the built-in read-only GitHub token. The prior manual scanner conflicted with Automatic Analysis; its failure remains historical and is replaced by the explicitly selected automatic gate. At b3b8b1e, the separate native compilation of all 48 units and all non-scanner CI checks passed. This does not substitute for the final head's checks.
 
 ## Limitations and residual risk
 
-A green historical source commit is not a green run in the new repository. Parent adoption through its official updater is a separate later step. The advisory remains private.
+A green historical source commit is not a green run in the new repository. Automatic Analysis ignores sonar-project.properties and does not import this workflow's compilation database or coverage; the native build and app analysis are separate evidence. Parent adoption through its official updater is a separate later step. The advisory remains private.
 
 ## Final diff and review status
 
-Task branch prepared; publication, current-head CI and regular review remain delivery gates. No Framework/Parent merge or pointer update is claimed.
+Published as draft Framework PR #2. The Automatic Analysis follow-up still requires current-head CI and regular review. No Framework/Parent merge or pointer update is claimed.

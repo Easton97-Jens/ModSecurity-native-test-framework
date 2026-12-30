@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const api = require('../../.github/actions/sonar-private/main.cjs');
+const automaticVm = require('node:vm');
 const temporaryRoot = process.env.SONAR_DIAGNOSTIC_TEST_ROOT;
 assert.ok(temporaryRoot && path.isAbsolute(temporaryRoot));
 const canary = ['CANARY', 'PRIVATE', 'DIAGNOSTIC'].join('_');
@@ -829,3 +830,145 @@ test('unknown malformed conflicting and lost replacement headers never revive th
     assert.equal(result.cfamily_attribution.resets.CAPTURE_LOSS, 1);
   }
 }));
+
+
+// Execute the actual inline workflow gate offline with virtual time and HTTP.
+const automaticWorkflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/sonarqube.yml'), 'utf8');
+const automaticSection = automaticWorkflow.split("node --input-type=module <<'JS'\n")[1];
+assert.ok(automaticSection);
+const automaticProgram = automaticSection.split('\n          JS')[0]
+  .split('\n').map(line => line.replace(/^          /, '')).join('\n');
+const automaticRevision = 'a'.repeat(40);
+const automaticProject = 'Easton97-Jens_ModSecurity-native-test-framework';
+function automaticRun(overrides = {}) {
+  return {id: 71, head_sha: automaticRevision, name: 'SonarCloud Code Analysis',
+    app: {id: 12526, slug: 'sonarqubecloud', owner: {login: 'SonarSource'}},
+    details_url: 'https://sonarcloud.io/dashboard?id=' + automaticProject + '&pullRequest=2',
+    status: 'completed', conclusion: 'success', output: {title: 'Quality Gate passed'}, ...overrides};
+}
+async function automaticExecute(replies, environment = {}) {
+  let time = 0;
+  const calls = [], output = [], errors = [];
+  const process = {env: {GITHUB_REPOSITORY: 'Easton97-Jens/ModSecurity-native-test-framework',
+    EXPECTED_REVISION: automaticRevision, EXPECTED_PR: '2', GITHUB_EVENT_NAME: 'pull_request',
+    GITHUB_REF: 'refs/pull/2/merge', GITHUB_TOKEN: 'unit-automatic-token', ...environment}};
+  const context = {process, URL, URLSearchParams, Date: {now: () => time},
+    AbortSignal: {timeout: value => ({timeout: value})},
+    setTimeout: (callback, delay) => { time += delay; callback(); return 0; },
+    console: {log: value => output.push(value), error: value => errors.push(value)},
+    fetch: async (url, options) => {
+      calls.push({url: String(url), options});
+      const item = replies[Math.min(calls.length - 1, replies.length - 1)];
+      if (item instanceof Error) throw item;
+      const status = item.status ?? 200;
+      return {status, ok: status >= 200 && status < 300,
+        text: async () => item.raw ?? JSON.stringify(item.body ?? {check_runs: [automaticRun()]})};
+    }};
+  await automaticVm.runInNewContext('(async () => {\n' + automaticProgram + '\n})()', context);
+  return {code: process.exitCode ?? 0, calls, output, errors, time};
+}
+test('automatic gate accepts only its exact PR commit and authenticated GitHub endpoint', async () => {
+  const result = await automaticExecute([{}]);
+  assert.equal(result.code, 0);
+  assert.equal(result.calls.length, 1);
+  const url = new URL(result.calls[0].url);
+  assert.equal(url.origin, 'https://api.github.com');
+  assert.equal(url.pathname, '/repos/Easton97-Jens/ModSecurity-native-test-framework/commits/' + automaticRevision + '/check-runs');
+  assert.equal(url.searchParams.get('filter'), 'latest');
+  assert.equal(result.calls[0].options.redirect, 'error');
+  assert.equal(result.calls[0].options.headers.Authorization, 'Bearer unit-automatic-token');
+  assert.equal(JSON.parse(result.output[0]).revision, automaticRevision);
+  assert.ok(!result.output.join('').includes('unit-automatic-token'));
+});
+test('automatic gate accepts a master analysis without a PR binding', async () => {
+  const run = automaticRun({details_url: 'https://sonarcloud.io/dashboard?id=' + automaticProject});
+  const result = await automaticExecute([{body: {check_runs: [run]}}], {
+    EXPECTED_PR: '', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/master'});
+  assert.equal(result.code, 0);
+});
+test('automatic gate rejects a different head even when the gate passes', async () => {
+  const result = await automaticExecute([{body: {check_runs: [automaticRun({head_sha: 'b'.repeat(40)})]}}]);
+  assert.equal(result.code, 1);
+  assert.match(result.errors[0], /revision_mismatch/);
+});
+test('automatic gate cannot be satisfied by another app identity', async () => {
+  for (const app of [{id: 1, slug: 'sonarqubecloud', owner: {login: 'SonarSource'}},
+    {id: 12526, slug: 'other', owner: {login: 'SonarSource'}},
+    {id: 12526, slug: 'sonarqubecloud', owner: {login: 'other'}}]) {
+    const result = await automaticExecute([{body: {check_runs: [automaticRun({app})]}}]);
+    assert.equal(result.code, 1);
+    assert.equal(result.output.length, 0);
+  }
+});
+test('automatic gate does not reuse another project PR or origin', async () => {
+  for (const details_url of ['https://sonarcloud.io/dashboard?id=other&pullRequest=2',
+    'https://sonarcloud.io/dashboard?id=' + automaticProject + '&pullRequest=3',
+    'https://foreign.invalid/dashboard?id=' + automaticProject + '&pullRequest=2']) {
+    const result = await automaticExecute([{body: {check_runs: [automaticRun({details_url})]}}]);
+    assert.equal(result.code, 1);
+  }
+});
+test('automatic gate rejects failed gates and non-success conclusions', async () => {
+  for (const conclusion of ['failure', 'neutral', 'skipped', 'cancelled', 'timed_out']) {
+    const result = await automaticExecute([{body: {check_runs: [automaticRun({conclusion})]}}]);
+    assert.equal(result.code, 1);
+    assert.match(result.errors[0], /quality_gate_rejected/);
+  }
+});
+test('automatic gate waits for a pending check before accepting completion', async () => {
+  const result = await automaticExecute([{body: {check_runs: [automaticRun({status: 'in_progress', conclusion: null})]}}, {}]);
+  assert.equal(result.code, 0);
+  assert.equal(result.calls.length, 2);
+  assert.equal(result.time, 10000);
+});
+test('automatic gate never falls back to one of several matching checks', async () => {
+  const result = await automaticExecute([{body: {check_runs: [automaticRun(), automaticRun({id: 72, conclusion: 'failure'})]}}]);
+  assert.equal(result.code, 1);
+  assert.match(result.errors[0], /ambiguous_checks/);
+});
+test('automatic gate retries bounded transient network and server failures', async () => {
+  const result = await automaticExecute([new Error('private network content'), {status: 429}, {status: 503}, {}]);
+  assert.equal(result.code, 0);
+  assert.equal(result.calls.length, 4);
+  assert.ok(!JSON.stringify(result.errors).includes('private network content'));
+});
+test('automatic gate rejects malformed oversized or missing check data', async () => {
+  for (const reply of [{raw: 'private invalid JSON'}, {raw: 'x'.repeat(2000001)}, {body: {}}]) {
+    const result = await automaticExecute([reply]);
+    assert.equal(result.code, 1);
+    assert.equal(result.output.length, 0);
+    assert.ok(!result.errors.join('').includes('private invalid JSON'));
+  }
+});
+test('automatic gate rejects invalid workflow bindings before HTTP', async () => {
+  for (const env of [{EXPECTED_REVISION: 'master'}, {EXPECTED_PR: '0'},
+    {GITHUB_REPOSITORY: 'foreign/repository'}, {GITHUB_TOKEN: 'line\nvalue'},
+    {GITHUB_EVENT_NAME: 'workflow_dispatch', EXPECTED_PR: '', GITHUB_REF: 'refs/heads/task'},
+    {GITHUB_EVENT_NAME: 'pull_request_target'}]) {
+    const result = await automaticExecute([{}], env);
+    assert.equal(result.code, 1);
+    assert.equal(result.calls.length, 0);
+  }
+});
+test('automatic gate times out without accepting an absent result', async () => {
+  const result = await automaticExecute([{body: {check_runs: []}}]);
+  assert.equal(result.code, 1);
+  assert.equal(result.calls.length, 60);
+  assert.equal(result.time, 600000);
+  assert.match(result.errors[0], /analysis_or_gate_timeout/);
+});
+test('automatic gate fails closed on authentication and redirect responses', async () => {
+  for (const status of [401, 403, 302]) {
+    const result = await automaticExecute([{status}]);
+    assert.equal(result.code, 1);
+    assert.equal(result.calls.length, 1);
+    assert.match(result.errors[0], new RegExp('api_http_' + status));
+  }
+});
+test('automatic gate rejects unknown status invalid IDs and unrelated successful checks', async () => {
+  for (const change of [{status: 'unexpected'}, {id: -1}, {output: {title: 'Something passed'}}]) {
+    const result = await automaticExecute([{body: {check_runs: [automaticRun(change)]}}]);
+    assert.equal(result.code, 1);
+    assert.equal(result.output.length, 0);
+  }
+});
