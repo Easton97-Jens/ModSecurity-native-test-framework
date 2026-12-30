@@ -109,6 +109,10 @@ class NativeSelectionTests(unittest.TestCase):
             self.assertEqual(CORE.select_catalog_case(safe, self.capabilities, protocol, "nginx")["selection_status"], "NOT_APPLICABLE")
         for old in ("deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"):
             self.assertEqual(self.select(old)["selection_status"], "NOT_APPLICABLE")
+        for case_id in ("phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict"):
+            self.assertEqual(self.select(case_id)["selection_status"], "SELECTED")
+            for protocol in ("h2", "h2c", "h3"):
+                self.assertEqual(CORE.select_catalog_case(self.cases[case_id], self.capabilities, protocol, "nginx")["selection_status"], "NOT_APPLICABLE")
 
     def test_h2_h3_only_cases_remain_not_applicable_on_http1(self):
         for case in self.catalog["cases"]:

@@ -58,10 +58,25 @@ and explicitly prevent Safe evidence from claiming pre-commit denial.
 
 ## Commands and results
 
-The focused nine-module unittest selection passed all 143 methods on the private
-candidate. Earlier failed attempts are retained. The source-owned archive and
-documentation checks must be regenerated/checked before delivery. Fresh native
-host results are recorded separately and are not yet claimed by this record.
+The focused nine-module unittest selection passed all 143 methods. A further
+13-method selection retest passed after explicitly restricting the two new
+Strict invocations to H1; their evidence cannot qualify H2/H3. Catalog and all
+four documentation checks passed. The official maintenance helper refreshed
+existing source digests only; all 66 default selectors and 100 expanded cases
+remain unchanged. The regenerated specialist archive passed its check.
+
+All 74 fresh native operation layers passed with the clean private Framework
+candidate `33aaef9f799ab5b3bea9f20f6a726445d98e0c48` and unchanged external
+Parent source. Both canonical Strict identities independently observed an
+incomplete chunked response (10428 bytes) followed by a complete independent
+15-byte response on a live worker. The separate finite-length terminal smoke
+also passed. These are actual operation/smoke results, not a canonical final
+acceptance or an official-pin claim. Source identities remain attached to
+their original receipts. No task-owned runtime process remained.
+
+Python/shell syntax, inventory/archive checks and the repository's checksum-
+locked, redacted exact-commit-range secret scan passed. Earlier failed caller
+setups and regression attempts remain retained.
 
 ## Security impact
 
@@ -79,7 +94,11 @@ qualify the new contract. Framework-only regression success is not host acceptan
 
 Official exact-head CI and a new canonical native run remain pending until the
 Framework delivery and official dependency integration are available. No other
-connector load matrix or MRTS work is added.
+connector load matrix or MRTS work is added. An additional archived 54-method
+driver subset has the same one failure and six errors on the official base and
+the candidate: stale P2 projection/source-alias expectations. They remain
+non-passing and are not substituted for the scoped passing regression or native
+results. This change does not expand into that historical backlog.
 
 ## Limitations and residual risk
 

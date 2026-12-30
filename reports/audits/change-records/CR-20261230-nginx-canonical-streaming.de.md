@@ -62,11 +62,26 @@ Safe-Belege eine Vorabsperre behaupten.
 
 ## Befehle und Ergebnisse
 
-Die gezielte unittest-Auswahl aus neun Modulen besteht auf dem privaten
-Kandidaten mit allen 143 Methoden. Frühere Fehlversuche bleiben erhalten.
-Quelleneigenes Archiv und Dokumentationsprüfungen müssen vor der Auslieferung
-erneuert beziehungsweise geprüft werden. Neue native Hostbelege werden getrennt
-erfasst und mit diesem Record noch nicht behauptet.
+Die gezielte unittest-Auswahl aus neun Modulen besteht mit allen 143 Methoden.
+Nach der ausdrücklichen H1-Bindung beider neuer Strict-Aufrufe bestehen weitere
+13 Auswahlmethoden; ihre Belege dürfen keine H2/H3-Abnahme erfüllen. Katalog und
+alle vier Dokumentationsprüfungen bestehen. Der offizielle Helfer erneuert nur
+vorhandene Quelldigests; alle 66 Standardauswahlen und 100 expandierten Fälle
+bleiben unverändert. Das erneuerte Spezialistenarchiv besteht seine Prüfung.
+
+Alle 74 frischen nativen Beobachtungsschichten bestehen mit dem sauberen
+privaten Framework-Kandidaten `33aaef9f799ab5b3bea9f20f6a726445d98e0c48` und
+unverändertem externem Parent-Quellstand. Beide kanonischen Strict-Identitäten
+beobachten unabhängig eine unvollständige Chunked-Antwort mit 10428 Bytes und
+anschließend eine vollständige unabhängige 15-Byte-Antwort am lebenden Worker.
+Auch die gesonderte endliche Abschlussprobe besteht. Dies sind tatsächliche
+Operations-/Smoke-Ergebnisse, keine kanonische Endabnahme und keine Behauptung
+zum offiziellen Pin. Die Quellenidentitäten bleiben an ihren Originalbelegen.
+Keine aufgabeneigenen Runtime-Prozesse bleiben aktiv.
+
+Python-/Shell-Syntax, Inventar-/Archivprüfungen und der Repository-eigene, per
+Prüfsumme gesperrte und redigierte Secrets-Scan des exakten Commitbereichs
+bestehen. Frühere fehlerhafte Aufruferaufbauten und Regressionen bleiben erhalten.
 
 ## Sicherheitsauswirkung
 
@@ -84,7 +99,12 @@ umgeschrieben. Bestandene Framework-Regressionen sind keine Hostabnahme.
 
 Offizielle CI des exakten Heads und ein neuer kanonischer nativer Lauf folgen
 nach Framework-Auslieferung und offizieller Abhängigkeitsintegration. Keine
-weitere Connector-Lastmatrix und keine MRTS-Arbeit.
+weitere Connector-Lastmatrix und keine MRTS-Arbeit. Eine zusätzliche archivierte
+Treiberteilmenge mit 54 Methoden hat auf offizieller Basis und Kandidat denselben
+einen Fehler und sechs Ausnahmen: veraltete Erwartungen an P2-Projektion und
+Quellenalias. Sie bleibt nicht bestanden und ersetzt keine gezielten positiven
+Regressions- oder nativen Belege. Diese Änderung erweitert den Auftrag nicht um
+diesen historischen Rückstand.
 
 ## Einschränkungen und Restrisiko
 

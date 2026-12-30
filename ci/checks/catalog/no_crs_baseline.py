@@ -1970,7 +1970,8 @@ def required_downstream_protocol(case: Mapping[str, Any], connector: str | None)
     if connector == "nginx" and not required_protocol:
         from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_SAFE_CASES, PARALLEL_CASES, TRANSPORT_CASES
 
-        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_SAFE_CASES | PARALLEL_CASES | TRANSPORT_CASES:
+        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_SAFE_CASES | PARALLEL_CASES | TRANSPORT_CASES | {
+                "phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict"}:
             required_protocol = "http1"
     return required_protocol
 
