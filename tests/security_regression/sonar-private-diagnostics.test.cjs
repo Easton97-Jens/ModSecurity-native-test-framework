@@ -101,9 +101,11 @@ test('Framework original arguments accept; scope injection rejects', () => {
   const args = `-Dsonar.scm.revision=${revision} -Dsonar.working.directory=/private/framework-sonar-work -Dsonar.cfamily.compile-commands=/private/framework-sonar-native/compile_commands.json`;
   const expected = args + ' -Dsonar.log.level=DEBUG -Dsonar.verbose=true';
   assert.equal(api.validateArguments(args, '/private', revision), expected);
-  const env = {'INPUT_OWNER-MODE': 'framework', GITHUB_REPOSITORY: 'Easton97-Jens/ModSecurity-test-Framework',
+  const env = {'INPUT_OWNER-MODE': 'framework', GITHUB_REPOSITORY: 'Easton97-Jens/ModSecurity-native-test-framework',
     CONNECTOR_REVISION: 'e35695dd826a294123a4d02a0d98241082f6f26a', SONAR_USER_HOME: '/private/framework-sonar-cache', INPUT_ARGS: args};
   assert.equal(api.profileArguments(env, '/private', revision).args, expected);
+  assert.equal(api.profileArguments(env, '/private', revision).project, 'Easton97-Jens_ModSecurity-native-test-framework');
+  assert.throws(() => api.profileArguments({...env, GITHUB_REPOSITORY: 'Easton97-Jens/ModSecurity-test-Framework'}, '/private', revision));
   for (const fixture of ['1985ee990150e25d638ac3bb05c1249c47d3f0d8', 'b75bce10cd96229a02223517d8d92e6f48f7680e', '050b50b7a5bf163738ce8ba652b3a4d0a6f0c08a', '8b668a00b5567fec1b86222e5283a3ea7da3227d', '6150f1825d34bb9c9d108df29e87aaa5c276d144', '9fb3b786949cb0be92cdec9b49c2dfba3ae34d01', 'd4d06a833d710fc15ebf01095945474f8bd49864', '5e74f798601182d689e8b6c8567a299b155222b2', '361cdfca9b96a093cd7dbe2474de2b18ba26b199', 'eef14ff1a99fb3d18e05f991d581115581861731', 'ad4b6b62073a647a1d9497525224836b8f06affa', 'cfd5e49cada3fc793ef50993147e3796a0907443', 'master', 'a'.repeat(40)]) {
     assert.throws(() => api.profileArguments({...env, CONNECTOR_REVISION: fixture}, '/private', revision));
   }
@@ -239,7 +241,7 @@ test('canonical include containment rejects lexical escapes and symlinks', () =>
   assert.throws(() => api.parentIncludes(root, revision));
 }));
 test('report identity exposes only an exact project and bounded CE task identifier', () => temporary(root => {
-  const project = 'Easton97-Jens_ModSecurity-test-Framework';
+  const project = 'Easton97-Jens_ModSecurity-native-test-framework';
   const filename = path.join(root, 'report-task.txt');
   const task = 'AaG7YsANhQXxjEzKTonG';
   fs.writeFileSync(filename, `projectKey=${project}\nceTaskId=${task}\ndashboardUrl=https://example.invalid/${canary}\n`);
@@ -259,7 +261,7 @@ test('report identity exposes only an exact project and bounded CE task identifi
 }));
 test('checked-in literal project binding cannot silently disagree with owner', () => temporary(root => {
   const filename = path.join(root, 'sonar-project.properties');
-  const profile = {source_role: 'framework', project: 'Easton97-Jens_ModSecurity-test-Framework'};
+  const profile = {source_role: 'framework', project: 'Easton97-Jens_ModSecurity-native-test-framework'};
   fs.writeFileSync(filename, `sonar.projectKey=${profile.project}\n`);
   api.validateProjectBinding(root, profile);
   fs.writeFileSync(filename, `sonar.projectKey=${profile.project}\nsonar.projectKey=other\n`);
@@ -293,7 +295,7 @@ test('adversarial digit runs and property whitespace finish within a hard deadli
     assert.equal(result.unmapped_counters, 1);
     assert.equal(result.counters.full_translation_units, 85);
     assert.equal(result.counters.partial_translation_units, 0);
-    const project = 'Easton97-Jens_ModSecurity-test-Framework';
+    const project = 'Easton97-Jens_ModSecurity-native-test-framework';
     const filename = root + '/sonar-project.properties';
     fs.writeFileSync(filename, 'sonar.projectKey=' + ' '.repeat(60000) + project + '\n');
     api.validateProjectBinding(root, {source_role: 'framework', project});
