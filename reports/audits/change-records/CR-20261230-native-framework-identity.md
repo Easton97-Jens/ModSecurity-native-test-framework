@@ -59,7 +59,7 @@ README provenance names the original repository and exact imported commit. No ne
 
 ## Checks not run
 
-The final Automatic Analysis gate requires a live current-head CI run and review. It uses the built-in read-only GitHub token. The prior manual scanner conflicted with Automatic Analysis; its failure remains historical and is replaced by the explicitly selected automatic gate. At b3b8b1e, the separate native compilation of all 48 units and all non-scanner CI checks passed. This does not substitute for the final head's checks.
+The final Automatic Analysis gate requires a live current-head CI run and review. It uses the built-in read-only GitHub token. The prior manual scanner conflicted with Automatic Analysis; its failure remains historical and is replaced by the explicitly selected automatic gate. At b3b8b1e, the separate native compilation of all 48 units and all non-scanner CI checks passed. The first automatic-gate head's CI exposed a direct CLI import missing the Framework root when PYTHONPATH is absent. The checker now loads its own repository root explicitly; its existing CLI regression removes PYTHONPATH and enables PYTHONSAFEPATH. This does not substitute for the final head's checks.
 
 ## Limitations and residual risk
 

@@ -15,6 +15,9 @@ from urllib.parse import urlparse
 
 import yaml
 
+# Direct CLI invocation must resolve the Framework's own reviewed contracts
+# without depending on an ambient PYTHONPATH supplied by a test runner.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from common_canonical_pins import canonical_action, load_canonical_ci_pins
 

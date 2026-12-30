@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "facbdab240e82c1769885135f201e9fc25065bc3577e1821b03f5acbfa35ca24",
+  "inventory_sha256": "d82db906310bd14bdca99c588048e27646bfbef6ef42151a05c3ca514d888774",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -8234,7 +8234,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.PrivateSonarSourceRoleTest.test_upstream_lock_and_generic_release_checks_remain_required"
       ],
       "source": "framework/tests/ci_security/test_ci_security_contract.py",
-      "source_sha256": "ed16f0200939b709b80430a01e3d676ba3a3794f025a060a0ac2dbc147941507"
+      "source_sha256": "12fba4f705d35166b210177acf3d8423e494a3279b20e35649de663ddd1ec8c3"
     },
     {
       "contains_selected_definitions": [],

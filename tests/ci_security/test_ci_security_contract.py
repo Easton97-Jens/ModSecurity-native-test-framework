@@ -46,11 +46,15 @@ FETCHER = load_fetcher()
 
 class CiSecurityContractTest(unittest.TestCase):
     def test_current_workflows_meet_the_contract(self) -> None:
+        environment = dict(os.environ)
+        environment.pop("PYTHONPATH", None)
+        environment["PYTHONSAFEPATH"] = "1"
         result = subprocess.run(
             [sys.executable, str(CHECKER_PATH), "--root", str(ROOT)],
             check=False,
             capture_output=True,
             encoding="utf-8",
+            env=environment,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

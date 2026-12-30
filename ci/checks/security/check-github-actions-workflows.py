@@ -19,6 +19,9 @@ import runpy
 import sys
 from typing import Any
 
+# Resolve reviewed local contracts during direct CLI calls as well as tests.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 try:
     import yaml  # type: ignore[import-not-found]
 except ModuleNotFoundError:

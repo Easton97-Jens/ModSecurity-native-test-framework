@@ -59,7 +59,7 @@ Die README-Herkunft nennt ursprüngliches Repository und exakten Importcommit. D
 
 ## Nicht ausgeführte Prüfungen
 
-Das endgültige Automatic-Analysis-Gate benötigt einen echten aktuellen Head-CI-Lauf und Review. Es nutzt den eingebauten lesenden GitHub-Token. Der bisherige manuelle Scanner kollidierte mit Automatic Analysis; sein Fehler bleibt historisch erhalten und wird durch das ausdrücklich ausgewählte automatische Gate ersetzt. Auf b3b8b1e bestanden die getrennte Kompilierung aller 48 nativen Einheiten und alle CI-Checks außer dem Scanner. Dies ersetzt nicht die Prüfungen des endgültigen Heads.
+Das endgültige Automatic-Analysis-Gate benötigt einen echten aktuellen Head-CI-Lauf und Review. Es nutzt den eingebauten lesenden GitHub-Token. Der bisherige manuelle Scanner kollidierte mit Automatic Analysis; sein Fehler bleibt historisch erhalten und wird durch das ausdrücklich ausgewählte automatische Gate ersetzt. Auf b3b8b1e bestanden die getrennte Kompilierung aller 48 nativen Einheiten und alle CI-Checks außer dem Scanner. Die CI des ersten Automatic-Gate-Heads zeigte einen direkten CLI-Import ohne Framework-Wurzel bei fehlendem PYTHONPATH. Der Prüfer lädt nun seine eigene Repository-Wurzel ausdrücklich; seine bestehende CLI-Regression entfernt PYTHONPATH und aktiviert PYTHONSAFEPATH. Dies ersetzt nicht die Prüfungen des endgültigen Heads.
 
 ## Einschränkungen und Restrisiko
 
