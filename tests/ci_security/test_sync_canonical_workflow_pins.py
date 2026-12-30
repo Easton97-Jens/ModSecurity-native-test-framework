@@ -150,7 +150,8 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
                 expected.replace(record, b"    <<: {}\n" + record),
                 expected.replace(record, b"    immutable_commit: [" + target + b"]"),
                 expected.replace(
-                    b"    repository: " + values["CI_SONAR_DIAGNOSTIC_REPOSITORY"].encode(),
+                    b"    repository: "
+                    + values["CI_SONAR_DIAGNOSTIC_REPOSITORY"].encode(),
                     b"    repository: [invalid]",
                 ),
             )

@@ -21,7 +21,7 @@ Framework-only repository/project and exact immutable workflow identity. Parent 
 
 ## Acceptance criteria
 
-Bind only the new exact repository/project, preserve all existing scanner arguments, source scope, 49 native compilation units, redaction, failure propagation and Quality Gate. Verify normal and rejected identity cases. Preserve provenance and bilingual documentation.
+Bind only the new exact repository/project, preserve all existing scanner arguments, source scope, the complete closed inventory of 48 native compilation units, redaction, failure propagation and Quality Gate. Verify normal and rejected identity cases. Preserve provenance and bilingual documentation.
 
 ## Alternatives considered
 
@@ -33,11 +33,13 @@ Prepare the narrowly bound native diagnostic entrypoint first, then pin its immu
 
 ## Changed files and tests
 
-Existing diagnostic action, exact workflow contract/lock, project properties, focused tests and README pair. Only one paired Change Record. No product test selection expansion.
+Existing diagnostic action, canonical source and generated lock, exact workflow contracts, same-revision fuzz source URL, project properties, focused tests and README pair. Only one paired Change Record. No product test selection expansion. The inherited CPython/common-version publishers remain restricted to the original repository and inactive here pending separate maintenance setup.
 
 ## Commands and results
 
-Initial public clone and empty-repository bootstrap verified at exact master24a; clean source and no tracked Rust/Cargo files. Scoped migration validation is pending.
+Initial public clone and empty-repository bootstrap verified at exact master24a; clean source and no tracked Rust/Cargo files. At source `3fb37e326e63ad83923e1ed428b4b42c4f498313`, all 127 targeted regressions pass: 44 Node diagnostics, 5 frozen callers, 21 Sonar scope/compiler contracts, 30 workflow-source cases, 14 canonical workflow-pin cases and 13 common-pin cases. The native inventory is checked against every source file; a real compiler object/argv probe remains mandatory. Canonical workflow generation, workflow/CI trust checks and the four targeted documentation checks pass. Earlier failed fixture/migration attempts are retained as history; no rejection check was disabled. The local quick-check exceeded the initial 600-second driver budget and is not qualified. A complete run with the repository's 25-minute budget and exact-head CI remain required; results belong in the PR delivery record.
+
+Offline Python is 3.15.3 with PyYAML 6.0.3, matching the versioned contracts. Offline Node is 22.22.1; the GitHub action still requires Node 24, so its live CI is a separate gate.
 
 ## Security impact
 
@@ -49,7 +51,7 @@ README provenance names the original repository and exact imported commit. No ne
 
 ## Checks not run
 
-New-project authenticated CI analysis is not yet available: its repository credential must be configured by the account owner. Existing scoped offline checks will run before PR delivery.
+New-project authenticated CI analysis has not run on the migration head yet. Repository secret-name metadata confirms SONAR_TOKEN exists; no credential value is read or committed. Live new-project CI and current-head review remain required.
 
 ## Limitations and residual risk
 

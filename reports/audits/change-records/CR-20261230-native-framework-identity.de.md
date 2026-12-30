@@ -21,7 +21,7 @@ Nur Framework-Repository/-Projekt und exakte unveränderliche Workflowidentität
 
 ## Akzeptanzkriterien
 
-Nur neues exaktes Repository/Projekt binden; alle bisherigen Scannerargumente, Quellumfang, 49 native Übersetzungseinheiten, Bereinigung, Fehlerweitergabe und Quality Gate erhalten. Gültige und abgewiesene Identitäten prüfen. Herkunft und zweisprachige Dokumentation erhalten.
+Nur neues exaktes Repository/Projekt binden; alle bisherigen Scannerargumente, Quellumfang, das vollständige geschlossene Inventar mit 48 nativen Übersetzungseinheiten, Bereinigung, Fehlerweitergabe und Quality Gate erhalten. Gültige und abgewiesene Identitäten prüfen. Herkunft und zweisprachige Dokumentation erhalten.
 
 ## Untersuchte Alternativen
 
@@ -33,11 +33,13 @@ Zuerst den eng gebundenen nativen Diagnoseeinstieg vorbereiten, danach dessen un
 
 ## Geänderte Dateien und Tests
 
-Bestehende Diagnose-Action, exakter Workflowvertrag/Lock, Projekteigenschaften, gezielte Tests und README-Paar. Nur ein zweisprachiger Änderungsnachweis. Keine Erweiterung der Produkttestauswahl.
+Bestehende Diagnose-Action, kanonische Quelle und erzeugter Lock, exakte Workflowverträge, revisionsgleiche Fuzz-Quell-URL, Projekteigenschaften, gezielte Tests und README-Paar. Nur ein zweisprachiger Änderungsnachweis. Keine Erweiterung der Produkttestauswahl. Die übernommenen CPython-/Versionspublisher bleiben bis zur getrennten Wartungseinrichtung auf das ursprüngliche Repository begrenzt und hier inaktiv.
 
 ## Befehle und Ergebnisse
 
-Erster öffentlicher Klon und Erstbefüllung des leeren Repositorys auf exaktem master24a geprüft; saubere Quellen und keine versionierten Rust-/Cargo-Dateien. Gezielte Migrationsprüfung steht aus.
+Erster öffentlicher Klon und Erstbefüllung des leeren Repositorys auf exaktem master24a geprüft; saubere Quellen und keine versionierten Rust-/Cargo-Dateien. Auf Quelle `3fb37e326e63ad83923e1ed428b4b42c4f498313` bestehen alle 127 gezielten Regressionen: 44 Node-Diagnosen, 5 feste Aufrufer, 21 Sonar-Umfangs-/Compilerverträge, 30 Workflow-Quellfälle, 14 kanonische Workflow-Pinfälle und 13 gemeinsame Pinfälle. Das native Inventar wird gegen jede Quelldatei geprüft; eine echte Compiler-Objekt-/Argumentprobe bleibt Pflicht. Kanonische Workflow-Erzeugung, Workflow-/CI-Vertrauensprüfungen und vier gezielte Dokumentationsprüfungen bestehen. Frühere fehlgeschlagene Fixture-/Migrationsversuche bleiben historisch erhalten; keine Ablehnungsprüfung wurde abgeschaltet. Der lokale Quick-Check überschritt das anfängliche Treiberbudget von 600 Sekunden und ist nicht qualifiziert. Ein vollständiger Lauf mit dem Repository-Budget von 25 Minuten und exakte Head-CI bleiben erforderlich; Ergebnisse werden im PR-Liefernachweis festgehalten.
+
+Offline-Python ist 3.15.3 mit PyYAML 6.0.3, passend zu den versionierten Verträgen. Offline-Node ist 22.22.1; die GitHub-Action verlangt weiterhin Node 24, deshalb bleibt deren echte CI ein eigenes Gate.
 
 ## Sicherheitsauswirkung
 
@@ -49,7 +51,7 @@ Die README-Herkunft nennt ursprüngliches Repository und exakten Importcommit. D
 
 ## Nicht ausgeführte Prüfungen
 
-Authentifizierte CI-Analyse des neuen Projekts steht noch aus: dessen Repository-Zugang muss der Kontoinhaber einrichten. Bestehende gezielte Offlinechecks laufen vor PR-Lieferung.
+Authentifizierte CI-Analyse des neuen Projekts steht auf dem Migrations-Head noch aus. Die Repository-Secret-Namensmetadaten bestätigen SONAR_TOKEN; kein Zugangswert wird gelesen oder committet. Echte neue Projekt-CI und Review des aktuellen Heads bleiben erforderlich.
 
 ## Einschränkungen und Restrisiko
 
