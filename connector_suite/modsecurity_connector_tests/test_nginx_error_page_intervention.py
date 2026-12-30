@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
 
 ROOT = connector_root()
 SOURCE = source_path('connectors/nginx/src', root=ROOT)
@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
     ngx_pool_cleanup_t cln = {ngx_http_modsecurity_cleanup, &ctx, NULL};
     ngx_pool_cleanup_t cln2 = {ngx_http_modsecurity_cleanup, &second, NULL};
     ngx_pool_cleanup_t other = {ngx_http_modsecurity_cleanup, &foreign_ctx, NULL};
-    if (argc != 2) return 2;
+    if (argc != 3) return 2;
     source.rules_identity = &identity1;
     source.enable = 1;
     target = source;
@@ -170,7 +170,7 @@ int main(int argc, char **argv) {
     ctx.r = &request;
     ctx.lifetime.conf = &source;
     ctx.modsec_transaction = &ctx;
-    ctx.native_event_phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+    ctx.native_event_phase = (enum msconnector_phase)atoi(argv[2]);
     ctx.last_intervention_status = 403;
     ctx.intervention_triggered = 0;
     ctx.contract.engine_decision = MSCONNECTOR_TRANSACTION_DECISION_BLOCK;
@@ -283,8 +283,8 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
         if build.returncode:
             raise AssertionError("context regression failed to compile:\n" + build.stderr[-4000:])
 
-    def observe_context(self, scenario: str) -> tuple[int, ...]:
-        result = subprocess.run([str(self.binary), scenario], capture_output=True,
+    def observe_context(self, scenario: str, phase: int = 3) -> tuple[int, ...]:
+        result = subprocess.run([str(self.binary), scenario, str(phase)], capture_output=True,
                                 text=True, check=True, timeout=5)
         return tuple(int(value) for value in result.stdout.split())
 
@@ -292,7 +292,10 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
         self.assertEqual(self.observe_context("same"), (1, 1, 0, 0, 403, 0))
 
     def test_different_rules_or_mode_cannot_recover_source_policy(self) -> None:
-        for scenario in ("rules", "mode", "streaming", "early-hints"):
+        scenarios = ("rules", "mode", "early-hints")
+        if not nginx_streams_responses(ROOT):
+            scenarios += ("streaming",)
+        for scenario in scenarios:
             with self.subTest(scenario=scenario):
                 self.assertEqual(self.observe_context(scenario)[:2], (0, 0))
 
@@ -305,6 +308,17 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
         for scenario in ("error-page", "error-page-200", "error-page-auto", "named"):
             with self.subTest(scenario=scenario):
                 self.assertEqual(self.observe_context(scenario)[:2], (1, 1))
+
+    def test_response_phase_error_pages_keep_the_same_target_and_error_guards(self) -> None:
+        if not nginx_streams_responses(ROOT):
+            self.skipTest("response-origin error-page handoff belongs to the new NGINX contract")
+        for phase in (4, 5):
+            for scenario in ("error-page", "error-page-200", "error-page-auto", "named"):
+                with self.subTest(phase=phase, scenario=scenario):
+                    self.assertEqual(self.observe_context(scenario, phase)[:2], (1, 1))
+            for scenario in ("flag-only", "wrongstatus", "wrongtarget", "technical", "foreign"):
+                with self.subTest(phase=phase, scenario=scenario):
+                    self.assertEqual(self.observe_context(scenario, phase)[:2], (0, 0))
 
     def test_arbitrary_error_flag_status_or_destination_does_not_authorize_bypass(self) -> None:
         for scenario in ("flag-only", "wrongstatus", "wrongtarget"):
@@ -479,12 +493,15 @@ class NginxPhase4ModeSetterTests(unittest.TestCase):
         module = (SOURCE / "ngx_http_modsecurity_module.c").read_text(encoding="utf-8")
         parser = source_path('common/src/config_parser.c', root=ROOT).read_text(encoding="utf-8")
         fixture = directory / "mode.c"
+        mode_main = MODE_MAIN
+        if nginx_streams_responses(ROOT):
+            mode_main = mode_main.replace("child.phase4_streaming_only, child.early_hints", "0L, child.early_hints")
         fixture.write_text(MODE_PREAMBLE + "\n" + function_definition(parser, "token_equals") +
             "\n" + function_definition(parser, "msconnector_parse_phase4_mode") +
             "\nchar *\n" + function_definition(module, "ngx_conf_set_phase4_mode") +
             "\nstatic char *\n" + function_definition(module, "ngx_http_modsecurity_rules_error") +
             "\nchar *\n" + function_definition(module, "ngx_http_modsecurity_merge_conf") +
-            MODE_MAIN, encoding="utf-8")
+            mode_main, encoding="utf-8")
         cls.binary = directory / "mode"
         build = subprocess.run(compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror",
             "-I", str(source_path('common/include', root=ROOT)), str(fixture), "-o", str(cls.binary)],
@@ -530,7 +547,7 @@ class NginxPhase4ModeSetterTests(unittest.TestCase):
                 self.assertEqual(self.observe_mode("merge-error", kind), expected)
 
     def test_response_hold_and_early_hint_settings_inherit(self) -> None:
-        self.assertEqual(self.observe_mode("inherit", "-"), (1, 1))
+        self.assertEqual(self.observe_mode("inherit", "-"), (0, 1) if nginx_streams_responses(ROOT) else (1, 1))
         self.assertEqual(self.observe_mode("inherit", "override"), (0, 0))
         self.assertEqual(self.observe_mode("inherit", "unset"), (0, 0))
 

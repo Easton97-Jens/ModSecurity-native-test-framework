@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
 
 ROOT = connector_root()
 SOURCE = source_path('connectors/nginx/src/ngx_http_modsecurity_body_filter.c', root=ROOT)
@@ -30,6 +30,7 @@ FUNCTIONS = (
     ("const char *", "ngx_http_modsecurity_phase4_message_id"),
     ("int", "ngx_http_modsecurity_phase4_visible_status"),
     ("const char *", "ngx_http_modsecurity_phase4_transport_result"),
+    ("const char *", "ngx_http_modsecurity_phase4_abort_action"),
     ("void", "ngx_http_modsecurity_phase4_copy_content_type"),
     ("void", "ngx_http_modsecurity_phase4_copy_intervention_identifier"),
     ("ngx_int_t", "ngx_http_modsecurity_phase4_observation_event"),
@@ -64,9 +65,10 @@ typedef ngx_pool_t *ngx_http_modsecurity_pcre_pool_snapshot_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef struct { int error; void *log; } connection_t;
+typedef struct { int cacheable; } upstream_t;
 typedef struct { int unused; } ngx_chain_t;
 typedef struct {
-    connection_t *connection;
+    connection_t *connection; upstream_t *upstream;
     ngx_pool_t *pool;
     int header_sent, filter_finalize, err_status;
     struct { int status; ngx_str_t content_type; } headers_out;
@@ -310,6 +312,7 @@ class NginxLateErrorResultsTests(unittest.TestCase):
         definitions = [
             "static " + result_type + "\n" + function_definition(source, name)
             for result_type, name in FUNCTIONS
+            if name != "ngx_http_modsecurity_phase4_abort_action" or name in source
         ]
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         fixture = root / "late-error.c"
@@ -423,7 +426,7 @@ class NginxLateErrorResultsTests(unittest.TestCase):
                 self.assertEqual((result["forwards"], result["core"]), (0, 0))
 
     def test_started_response_follows_the_late_policy(self) -> None:
-        off, safe, strict = (self.invoke(mode, intervention=403, scenario="streamed")
+        off, safe, strict = (self.invoke(mode, committed=int(nginx_streams_responses(ROOT)), intervention=403, scenario="streamed")
                              for mode in self.modes)
         self.assertEqual((safe["result"], safe["actual"], safe["forwards"]), (0, "log_only", 1))
         self.assertEqual((strict["result"], strict["actual"], strict["abort"]),

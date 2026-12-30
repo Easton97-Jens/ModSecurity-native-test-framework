@@ -606,6 +606,27 @@ def holds_responses() -> bool:
 
 
 class NginxCommonAdoptionCheckerTests(unittest.TestCase):
+    def test_native_streaming_dispatch_rejects_reintroduced_hold_and_early_eos(self) -> None:
+        from modsecurity_connector_tests.c_source_contract import nginx_streams_responses
+        if not nginx_streams_responses(ROOT):
+            self.skipTest("bound Parent uses the historical scheduling contract")
+        cases = (
+            ("body_filter", "ngx_int_t\nngx_http_modsecurity_body_filter(",
+             "status > NGX_OK && !r->header_sent", "status > NGX_OK"),
+            ("body_filter", "static ngx_int_t\nngx_http_modsecurity_process_response_body_chain(",
+             "chain->buf->last_buf ||", "1 ||"),
+            ("body_filter", "ngx_int_t\nngx_http_modsecurity_body_filter(",
+             "r->upstream->cacheable = 0;", "r->upstream->cacheable = 1;"),
+            ("header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers(",
+             "return ngx_http_modsecurity_forward_headers(r, ctx);", "return NGX_OK;"),
+        )
+        for leaf, signature, old, new in cases:
+            with self.subTest(leaf=leaf, mutation=old):
+                def mutate(repository, leaf=leaf, signature=signature, old=old, new=new):
+                    replace_in_function(repository / f"connectors/nginx/src/ngx_http_modsecurity_{leaf}.c",
+                                        signature, old, new)
+                self._assert_rejected(mutate, "NGINX response-body filter retains only the direct prepared chain path")
+
     """Exercise semantic contracts against isolated inactive-branch decoys."""
 
     def _copy_repository(self, destination: Path) -> Path:
