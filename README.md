@@ -19,6 +19,10 @@ commit does not establish a successful new-repository CI or runtime qualificatio
 MRTS remains a separate, unchanged submodule. Parent adoption uses the official
 submodule-updater process after the Framework revision is verified.
 
+The inherited CPython and common-version publishing jobs remain restricted to
+the original repository. They are inactive here until an independently reviewed
+native maintenance setup and its repository access are configured.
+
 ## Start here
 
 - [Framework documentation](docs/README.md)

@@ -19,6 +19,10 @@ Quellcommit belegt keine erfolgreiche CI oder Laufzeitabnahme im neuen Repositor
 MRTS bleibt ein getrenntes unverändertes Submodul. Die Parent-Übernahme erfolgt
 nach Prüfung der Framework-Revision über den offiziellen Submodul-Updater.
 
+Die übernommenen Publisher für CPython und gemeinsame Versionen bleiben auf das
+ursprüngliche Repository begrenzt. Sie sind hier inaktiv, bis eine getrennt
+geprüfte native Wartung samt Repository-Zugriff eingerichtet ist.
+
 ## Einstieg
 
 - [Framework-Dokumentation](docs/README.de.md)

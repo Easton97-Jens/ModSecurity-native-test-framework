@@ -73,6 +73,7 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
             MODULE._rewrite_remote_action_line(previous, values), (line, None)
         )
         for reference in (
+            REFERENCE.replace(REPOSITORY, "Easton97-Jens/ModSecurity-test-Framework"),
             REFERENCE.replace(COMMIT, "a" * 40),
             REFERENCE.replace(COMMIT, "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"),
             REFERENCE.replace("sonar-private", "other-node"),
