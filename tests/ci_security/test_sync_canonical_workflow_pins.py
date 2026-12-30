@@ -137,7 +137,7 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
                     b"    immutable_commit: 0f6239f26ba648c53c86ae418502149d5ee412f7",
                 ),
                 expected.replace(
-                    b"repository: Easton97-Jens/ModSecurity-test-Framework",
+                    b"repository: " + values["CI_SONAR_DIAGNOSTIC_REPOSITORY"].encode(),
                     b"repository: attacker/Framework",
                 ),
                 expected.replace(
@@ -150,12 +150,13 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
                 expected.replace(record, b"    <<: {}\n" + record),
                 expected.replace(record, b"    immutable_commit: [" + target + b"]"),
                 expected.replace(
-                    b"    repository: Easton97-Jens/ModSecurity-test-Framework",
+                    b"    repository: " + values["CI_SONAR_DIAGNOSTIC_REPOSITORY"].encode(),
                     b"    repository: [invalid]",
                 ),
             )
             for index, corrupted in enumerate(corruptions):
                 with self.subTest(corruption=index):
+                    self.assertNotEqual(corrupted, expected)
                     lock.write_bytes(corrupted)
                     with self.assertRaises(MODULE.PinError):
                         MODULE.lock_values(root, values)
