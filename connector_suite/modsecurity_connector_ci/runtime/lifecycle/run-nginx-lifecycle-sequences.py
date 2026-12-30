@@ -43,7 +43,7 @@ SEQUENCES = {
         ((200, 200), ("keepalive_allow_allow",)),
         ((200, 403, 200), ("keepalive_allow_deny_allow",)),
         ((500,), ("early_mapping_failure_cleanup", "transaction_begin_failure_cleanup")),
-        ((200, 200), ("phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds",
+        ((200, 200), ("phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict", "phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds",
                       "keepalive_after_strict_new_connection", "keepalive_safe_followup")),
         ((200,), ("response_short_write_resume", "response_write_would_block_resume")),
         ((200, 200), ("transport_keep_alive",)),
@@ -61,7 +61,7 @@ SEQUENCES.update({case_id: tuple(403 if (case_id == "parallel_requests" and inde
                                   for index in range(16)) for case_id in PARALLEL})
 KEEPALIVE = {"keep_alive_requests_if_supported", "keepalive_allow_allow", "keepalive_allow_deny_allow", "keepalive_safe_followup"}
 KEEPALIVE.update({"transport_keep_alive", "transport_sequential_requests"})
-STRICT = {"phase4_strict_http1_client_abort", "phase4_strict_host_survives",
+STRICT = {"phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict", "phase4_strict_http1_client_abort", "phase4_strict_host_survives",
           "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection"}
 WRITE = {"response_short_write_resume", "response_write_would_block_resume"}
 LATE = STRICT | {"keepalive_safe_followup"} | WRITE

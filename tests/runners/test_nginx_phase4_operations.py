@@ -92,7 +92,7 @@ class Phase4OperationsTest(unittest.TestCase):
         return helper.validate_phase4_operation(record, receipt, raw)
 
     def test_closed_nonreject_operations_accept_complete_observed_inputs(self):
-        for record in sorted(contracts.RECORD_IDS - contracts.LOCAL_PRECOMMIT_IDS - {"phase4_body_reject"}):
+        for record in sorted(contracts.RECORD_IDS - contracts.LOCAL_SAFE_IDS - {"phase4_body_reject"}):
             with self.subTest(record=record):
                 self.assertEqual(self.validate(record, *fixture(record)), [])
 
@@ -112,7 +112,7 @@ class Phase4OperationsTest(unittest.TestCase):
         return receipt, raw
 
     def test_held_small_response_is_denied_before_the_commit(self):
-        for record in sorted(contracts.RECORD_IDS - contracts.LOCAL_PRECOMMIT_IDS
+        for record in sorted(contracts.RECORD_IDS - contracts.LOCAL_SAFE_IDS
                              - {"phase4_body_reject", contracts.LEGACY_SAFE_ID}):
             with self.subTest(record=record):
                 self.assertEqual(self.validate(record, *self.held_fixture(record)), [])

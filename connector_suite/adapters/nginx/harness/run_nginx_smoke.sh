@@ -1029,7 +1029,8 @@ append_selected_phase4_fixtures() {
                 append_smoke_case nginx_phase4_deny_after_commit_log_only
                 ;;
             phase4_deny_after_commit_abort)
-                append_smoke_case nginx_phase4_deny_after_commit_abort
+                # The closed native sequence owns actual incomplete framing,
+                # independent follow-up and cleanup for this canonical case.
                 ;;
             *[!A-Za-z0-9_]*|"")
                 set +f

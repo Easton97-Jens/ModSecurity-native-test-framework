@@ -147,8 +147,8 @@ class NativeCanonicalBindingTests(unittest.TestCase):
         for case_id in sorted(bundle.PHASE4_CASES | bundle.MIME_CASES):
             if case_id in bundle.MIME_CASES:
                 receipt, raw = mime_tests.unit_operation(case_id)
-            elif case_id in bundle.LOCAL_PRECOMMIT_CASES:
-                receipt, raw = bundle_tests.local_precommit_fixture(case_id)
+            elif case_id in bundle.LOCAL_SAFE_CASES:
+                receipt, raw = bundle_tests.local_safe_fixture(case_id)
             elif case_id == "phase4_body_reject":
                 receipt, raw = phase4_tests.rejection_fixture()
             else:

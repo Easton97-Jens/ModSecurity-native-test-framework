@@ -1,0 +1,101 @@
+# Change Record: CR-20261230-nginx-canonical-streaming
+
+**Sprache:** [English](CR-20261230-nginx-canonical-streaming.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | CR-20261230-nginx-canonical-streaming |
+| Datum (UTC) | 2026-12-30 |
+| Framework-Basisrevision | `6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e` |
+
+## Motivation und Problemstellung
+
+Der gewählte NGINX-Streamingpfad hält kleine Antworten nicht mehr zurück. Drei
+native lokale Safe-Operationen verlangten weiterhin eine vorherige 403-Sperre.
+Vier Parserkontrollen prüften native Zeitstempelkennungen fälschlich als Run-IDs.
+Eine statische Strict-Probe mit bekannter Länge konnte ihre vollständigen Bytes
+vor dem nativen Abschlussabbruch ausliefern und damit keinen unvollständigen
+Clienttransfer nachweisen.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Framework-eigener Katalog, geschlossene Operationsschemata, Runner, Prüfer,
+Fixtures und Tests. Parent-Produktcode, Gitlinks, andere Hosts und MRTS bleiben
+getrennt. Diese Änderung allein stuft keine Runtime-Capability hoch.
+
+## Akzeptanzkriterien
+
+Echte Parserkontrollen mit 400/200, eindeutiger nativer Transaktion und Cleanup;
+vollständige kleine Safe-Antwort mit echter P4-Log-only-Entscheidung, exakten
+Nutzbytes, EOS und Cleanup; unvollständiges Strict-Framing mit anschließender
+unabhängiger erfolgreicher Anfrage am lebenden Worker. Quellen-, Lauf- und
+Artefaktbindung erhalten und beschädigte Belege zurückweisen.
+
+## Untersuchte Alternativen
+
+Status 200 unter den alten Deny-Identitäten würde eine Sperre vortäuschen. Ein
+internes Abbruchereignis als beobachteten Clientabbruch zu werten würde die
+Transportanforderung verlieren. Beide Möglichkeiten sind verworfen.
+
+## Implementierungsentscheidung
+
+Drei doppelte lokale NGINX-Operationen werden im ausdrücklich benannten Fall
+`phase4_safe_local_response` zusammengeführt. Die bisherigen generischen
+403-Verträge bleiben für die anderen Hosts erhalten und gelten für diesen
+NGINX-Pfad als nicht anwendbar. Ihre Vorabsperrabdeckung entfällt und wird nicht
+als bestanden ausgegeben. Beide kanonischen Strict-Identitäten erhalten je eine
+frische synchronisierte native Sequenz mit unvollständigem Framing und
+unabhängiger Folgeanfrage. Die alte statische Probe beschreibt ihr gesondertes
+Abschlussverhalten bei bekannter Länge und erfüllt keine kanonische Abnahme
+eines Clientabbruchs.
+
+## Geänderte Dateien und Tests
+
+Geschlossener Katalog, Schema, Dispatcher, Leser und Projektionsvertrag werden
+gemeinsam geändert. Die Parserkontrolle akzeptiert ausschließlich die begrenzte
+native Standardform einschließlich Millisekundenpunkt. Eindeutigkeit, URI,
+native Ereignisse, 400/200 und Cleanup bleiben Pflicht. Regressionen verwerfen
+fremde, veraltete oder beschädigte Belege und verhindern ausdrücklich, dass
+Safe-Belege eine Vorabsperre behaupten.
+
+## Befehle und Ergebnisse
+
+Die gezielte unittest-Auswahl aus neun Modulen besteht auf dem privaten
+Kandidaten mit allen 143 Methoden. Frühere Fehlversuche bleiben erhalten.
+Quelleneigenes Archiv und Dokumentationsprüfungen müssen vor der Auslieferung
+erneuert beziehungsweise geprüft werden. Neue native Hostbelege werden getrennt
+erfasst und mit diesem Record noch nicht behauptet.
+
+## Sicherheitsauswirkung
+
+Keine Produktsicherheitskorrektur und keine neue Tiefenprüfung. Gates,
+Credentialregeln, Isolation und Quellensiegel bleiben bestehen. Interne native
+Ereignisse und unabhängig beobachteter Clienttransport bleiben getrennt.
+
+## Dokumentation und Runtime-Evidenz
+
+Dieser zweisprachige Change Record dokumentiert die Abdeckungsänderung. Alte
+Belege behalten Status und Identität; sie werden nicht für den neuen Vertrag
+umgeschrieben. Bestandene Framework-Regressionen sind keine Hostabnahme.
+
+## Nicht ausgeführte Prüfungen
+
+Offizielle CI des exakten Heads und ein neuer kanonischer nativer Lauf folgen
+nach Framework-Auslieferung und offizieller Abhängigkeitsintegration. Keine
+weitere Connector-Lastmatrix und keine MRTS-Arbeit.
+
+## Einschränkungen und Restrisiko
+
+Ein später Abbruch kann bereits vollständig mit bekannter Länge ausgelieferte
+Bytes nicht zurückholen. Für den außergewöhnlichen nativen Vorab-Headerpfad
+entsteht kein neuer kanonischer Beleg. Die endgültige native Qualifikation
+benötigt den offiziellen Framework-Pin und einen neuen vollständigen Lauf.
+
+## Finaler Diff- und Review-Status
+
+Privater aufgabeneigener Kandidat. Abschließende Metadatenprüfungen, native
+Wiederholungen und aktuelle CI müssen der Auslieferung vorausgehen. Kein Merge,
+Release und keine Advisory-Veröffentlichung werden behauptet. Der zuvor separat
+vorbereitete Reader-Flush-Patch bleibt ausgeschlossen.

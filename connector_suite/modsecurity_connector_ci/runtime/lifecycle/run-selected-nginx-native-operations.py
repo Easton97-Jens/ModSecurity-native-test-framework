@@ -19,13 +19,13 @@ PROJECTION = load_source(HERE.parent / 'common/prepare-nginx-docroot-projection.
 RAW = frozenset({"invalid_content_length", "conflicting_content_length",
                  "duplicate_transfer_encoding", "content_length_overflow"})
 POINTER = frozenset({"header_count_nonzero_with_null_headers", "body_size_nonzero_with_null_data"})
-LOCAL_PRECOMMIT = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"})
-PHASE4 = LOCAL_PRECOMMIT | frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation",
+LOCAL_SAFE = frozenset({"phase4_safe_local_response"})
+PHASE4 = LOCAL_SAFE | frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation",
     "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit",
     "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
 MIME = frozenset({"phase4_in_scope_content_type", "phase4_content_type_with_charset",
                   "phase4_out_of_scope_content_type", "phase4_missing_content_type"})
-SEQUENCES = frozenset({"single_request_cleanup", "multiple_sequential_requests",
+SEQUENCES = frozenset({"phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict", "single_request_cleanup", "multiple_sequential_requests",
     "keep_alive_requests_if_supported", "clean_shutdown", "keepalive_allow_allow",
     "keepalive_allow_deny_allow", "early_mapping_failure_cleanup", "transaction_begin_failure_cleanup",
     "phase4_strict_http1_client_abort", "phase4_strict_host_survives",
