@@ -195,6 +195,8 @@ HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN = re.compile(
         r'return\s+ctx\s*->\s*response_headers_pending\s*\?\s*NGX_OK\s*'
         r':\s*ngx_http_next_header_filter\s*\(\s*r\s*\)\s*;')
 )
+# Streaming NGINX keeps the original processed-header return while retaining
+# the same checked encoding/header collection corridor.
 HEADER_RESPONSE_HEADER_COLLECTION_WRAPPER_CONTRACT_PATTERN = re.compile(
     r'if\s*\(\s*ngx_http_modsecurity_add_n_response_header\s*\(\s*'
     r'ctx\s*,\s*\(\s*const\s+unsigned\s+char\s*\*\s*\)\s*'
@@ -1687,6 +1689,18 @@ V105_HEADER_COLLECTION_CONTRACT_PATTERN = re.compile(
         r'r\s*->\s*filter_need_in_memory\s*=\s*1\s*;\s*',
         r'ngx_http_modsecurity_prepare_response_encoding\s*\(\s*r\s*,\s*ctx\s*\)\s*;\s*'
         r'ngx_http_clear_accept_ranges\s*\(\s*r\s*\)\s*;\s*', 1))
+V105_HEADER_COLLECTION_CONTRACT_PATTERN = re.compile(
+    "(?:" + V105_HEADER_COLLECTION_CONTRACT_PATTERN.pattern + "|" +
+    HEADER_RESPONSE_HEADER_COLLECTION_CONTRACT_PATTERN.pattern.replace(
+        r'r\s*->\s*filter_need_in_memory\s*=\s*1\s*;\s*',
+        r'ngx_http_modsecurity_prepare_response_encoding\s*\(\s*r\s*,\s*ctx\s*\)\s*;\s*'
+        r'ngx_http_clear_accept_ranges\s*\(\s*r\s*\)\s*;\s*', 1) + ")")
+BODY_RESPONSE_CHAIN_CALL_CONTRACT_PATTERN = re.compile(
+    "(?:" + BODY_RESPONSE_CHAIN_CALL_CONTRACT_PATTERN.pattern + "|" +
+    BODY_RESPONSE_CHAIN_CALL_CONTRACT_PATTERN.pattern.replace(
+        r'ngx_chain_t\s*\*\s*segment_start\s*=\s*in\s*;\s*'
+        r'ngx_chain_t\s*\*\s*segment_previous\s*=\s*NULL\s*;\s*', '', 1) + ")")
+
 V105_DELETED_OR_RESOLVED_HEADER_PATTERN = c_reviewed_contract_pattern(r"""
     if (header->hash == 0 || header == r->headers_out.server ||
         header == r->headers_out.date ||
@@ -3152,6 +3166,124 @@ body_filter_precommit_is_bounded = (
              HEADER_PRECOMMIT_TRACKED_RELEASE_CONTRACT_PATTERN.fullmatch(header_precommit_release) is not None))
     and header_precommit_guards_are_direct
 )
+
+
+# Explicit NGINX upstream scheduling; historical Parent revisions retain their
+# separate bounded-hold contract. No missing helper is accepted as evidence.
+STREAMING_DISPATCH_CONTRACT = r"""
+ngx_int_t
+ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
+{
+    ngx_http_modsecurity_ctx_t *ctx;
+    ngx_int_t status;
+
+    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    status = ngx_http_modsecurity_prepare_response_body_filter(r, in, &ctx);
+    if (status == NGX_DONE) {
+        return ngx_http_modsecurity_discard_replaced_response_body(r, ctx, in);
+    }
+    if (status == NGX_DECLINED) {
+        return ngx_http_next_body_filter(r, in);
+    }
+    if (status != NGX_OK) {
+        return status;
+    }
+    status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
+    if (status > NGX_OK && !r->header_sent) {
+        /* A later header filter may delay commitment. In that case the
+         * native rule can still replace the response in every P4 mode. */
+        ctx->intervention_triggered = 1;
+        if (ctx->intervention_redirect_location_installed &&
+            r->headers_out.location != NULL) {
+            return ngx_http_modsecurity_send_redirect(r, ctx, status);
+        }
+        ngx_http_modsecurity_keep_replacement_page(r);
+        status = ngx_http_filter_finalize_request(r,
+            &ngx_http_modsecurity_module, status);
+        if (status == NGX_AGAIN) {
+            ctx->response_replaced = 1;
+            ctx->replacement_page_pending = 1;
+        }
+    }
+    if (status == NGX_ERROR && r->upstream != NULL) {
+        /* Do not keep reading and caching a response rejected mid-body. */
+        r->upstream->cacheable = 0;
+    }
+    return status;
+}
+static ngx_int_t
+ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
+    ngx_chain_t *in, ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf;
+    int is_request_processed = 0;
+
+    mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+    for (ngx_chain_t *chain = in; chain != NULL; chain = chain->next)
+    {
+        ngx_int_t ret;
+        ngx_uint_t final_body_forwarded;
+        ngx_uint_t terminal_processed;
+
+        ret = ngx_http_modsecurity_append_response_chain_buffer(r, ctx, mcf,
+            chain);
+        if (ret != NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r, mcf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
+        /* A subrequest's last_in_chain is not the main response EOS. */
+        is_request_processed = chain->buf->last_buf ||
+            (r != r->main && chain->buf->last_in_chain);
+        if (!is_request_processed) {
+            continue;
+        }
+        ret = ngx_http_modsecurity_finalize_terminal_response_body(r, ctx, mcf,
+            in, &final_body_forwarded, &terminal_processed);
+        if (ret != NGX_OK || final_body_forwarded) {
+            return ret;
+        }
+        if (!terminal_processed) {
+            continue;
+        }
+        /* msc_process_response_body() finalizes the transaction. A later
+         * link in this same chain may carry a flush or transformed buffer;
+         * preserve it for NGINX, but never append it again. */
+        break;
+    }
+    if (!is_request_processed)
+    {
+        dd("buffer was not fully loaded! ctx: %p", ctx);
+    }
+    return ngx_http_next_body_filter(r, in);
+}
+static int
+ngx_http_modsecurity_phase4_response_started(const ngx_http_request_t *r,
+    const ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (r->header_sent) {
+        return 1;
+    }
+
+    return ctx != NULL && ctx->response_body_seen;
+}
+static ngx_int_t
+ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    return ngx_http_modsecurity_forward_headers(r, ctx);
+}
+"""
+STREAMING_DISPATCH_FUNCTIONS = (('body_c', 'ngx_int_t\nngx_http_modsecurity_body_filter('), ('body_c', 'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain('), ('body_c', 'static int\nngx_http_modsecurity_phase4_response_started('), ('header_c', 'static ngx_int_t\nngx_http_modsecurity_allow_response_headers('))
+
+body_filter_streaming_is_direct = (
+    re.search(r'^#define\s+NGX_HTTP_MODSECURITY_PHASE4_STREAMING\s+1$', common_h, re.M) is not None
+    and all(c_reviewed_contract_pattern(c_all_branch_function(STREAMING_DISPATCH_CONTRACT, signature)).fullmatch(
+        c_all_branch_function(body_c if part == 'body_c' else header_c, signature)) is not None
+        for part, signature in STREAMING_DISPATCH_FUNCTIONS)
+    and not re.search(r'\b(?:response_headers_pending|phase4_precommit_active|held_response|phase4_streaming_only)\b',
+                      c_noncode_views(body_c + header_c + module_c + common_h)[0])
+    and 'modsecurity_phase4_streaming_only' not in module_c
+)
 body_filter_legacy_is_direct = (
     BODY_FILTER_DIRECT_CHAIN_CONTRACT_PATTERN.fullmatch(body_filter) is not None
     and re.search(r'\b(?:response_headers_pending|phase4_precommit_active)\b',
@@ -3159,7 +3291,7 @@ body_filter_legacy_is_direct = (
 )
 body_filter_direct_chain_is_direct = (
     (body_filter_legacy_is_direct or body_filter_precommit_is_bounded
-     or body_filter_hold_is_bounded)
+     or body_filter_hold_is_bounded or body_filter_streaming_is_direct)
     and ((not header_encoding_is_reviewed and
           BODY_RESPONSE_REPLACED_CONTRACT_PATTERN.fullmatch(body_response_replaced) is not None)
          or BODY_RESPONSE_QUEUED_REPLACEMENT_CONTRACT_PATTERN.fullmatch(body_response_replaced) is not None)

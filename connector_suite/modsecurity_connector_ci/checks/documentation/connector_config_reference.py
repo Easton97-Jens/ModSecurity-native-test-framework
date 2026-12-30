@@ -414,6 +414,10 @@ def holds_responses(root: Path) -> bool:
 
 def phase4_hold_details(root: Path, connector: str) -> dict[str, str]:
     """Return the mode description of a connector that holds responses."""
+    if connector == "nginx" and re.search(
+            r"^#define\s+NGX_HTTP_MODSECURITY_PHASE4_STREAMING\s+1$",
+            _read(root, "connectors/nginx/src/ngx_http_modsecurity_common.h"), re.MULTILINE):
+        return {}
     if not holds_responses(root):
         return {}
     if "MSCONNECTOR_RESPONSE_HOLD_LIMIT" not in _read(root, RESPONSE_HOLD_CONSUMERS[connector]):

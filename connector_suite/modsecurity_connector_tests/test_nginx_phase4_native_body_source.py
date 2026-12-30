@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
 
 ROOT = connector_root()
 BODY = source_path('connectors/nginx/src/ngx_http_modsecurity_body_filter.c', root=ROOT)
@@ -26,6 +26,7 @@ PREAMBLE = r'''
 #include "msconnector/event_jsonl.h"
 #include "msconnector/native_result.h"
 #include "msconnector/options.h"
+#include "msconnector/late_intervention.h"
 #include "ngx_http_modsecurity_phase4_observation.h"
 typedef long ngx_int_t;
 typedef unsigned long ngx_uint_t;
@@ -35,10 +36,11 @@ typedef ngx_pool_t *ngx_http_modsecurity_pcre_pool_snapshot_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef struct { int error; void *log; } connection_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
+typedef struct { int cacheable; } upstream_t;
 typedef struct request_s {
     int header_sent, err_status; void *pool; connection_t *connection;
     struct { int status; ngx_str_t content_type; long content_length_n; } headers_out;
-    struct request_s *main; void *upstream;
+    struct request_s *main; upstream_t *upstream;
 } ngx_http_request_t;
 typedef struct { ngx_open_file_t *phase4_log_file; unsigned long phase4_mode; } ngx_http_modsecurity_conf_t;
 typedef struct { int unused; } Transaction;
@@ -112,6 +114,8 @@ static int ngx_http_modsecurity_process_intervention(Transaction *tx, ngx_http_r
     }
     return intervention_return;
 }
+static const char *ngx_http_modsecurity_phase4_abort_action(const ngx_http_request_t *r) { (void)r; return "abort_connection"; }
+static int ngx_http_modsecurity_phase4_log_event(ngx_http_request_t *r, const ngx_http_modsecurity_conf_t *mcf, const char *wanted, const char *actual, const char *reason) { (void)r; (void)mcf; (void)wanted; (void)actual; (void)reason; return NGX_OK; }
 static int ngx_http_modsecurity_phase4_handle_intervention(ngx_http_request_t *r, const ngx_http_modsecurity_conf_t *mcf) { (void)r; (void)mcf; return NGX_OK; }
 static int ngx_http_next_body_filter(ngx_http_request_t *r, ngx_chain_t *in) { (void)r; (void)in; ++forward_calls; return NGX_OK; }
 static int ngx_http_modsecurity_engine_call_begin(ngx_http_request_t *r, enum msconnector_phase phase, ngx_http_modsecurity_engine_call_measurement *measurement) { (void)r; (void)phase; (void)measurement; return begin_failure ? NGX_ERROR : NGX_OK; }
@@ -151,7 +155,7 @@ static int ngx_http_modsecurity_finalize_terminal_response_body(ngx_http_request
 MAIN = r'''
 int main(int argc, char **argv) {
     connection_t connection = {0};
-    ngx_http_request_t request = {0};
+    ngx_http_request_t request = {0}; upstream_t upstream = {0};
     static ngx_http_modsecurity_ctx_t ctx;
     ngx_open_file_t file = {7}; Transaction tx = {0}; ngx_chain_t chain = {0}; ngx_buf_t buffer = {0};
     ngx_uint_t forwarded = 0;
@@ -195,9 +199,9 @@ int main(int argc, char **argv) {
         buffer.data = data; buffer.bytes = 16; chain.buf = &buffer;
         ctx.response_body_bytes_seen = 16; native_retained = 16;
         request.headers_out.content_length_n = 16;
-        if (strcmp(argv[1], "chain-length") == 0) request.upstream = &request;
-        if (strcmp(argv[1], "chain-longer") == 0) { request.upstream = &request; request.headers_out.content_length_n = 17; }
-        if (strcmp(argv[1], "chain-encoded") == 0) { request.upstream = &request; ctx.response_body_encoded = 1; }
+        if (strcmp(argv[1], "chain-length") == 0) request.upstream = &upstream;
+        if (strcmp(argv[1], "chain-longer") == 0) { request.upstream = &upstream; request.headers_out.content_length_n = 17; }
+        if (strcmp(argv[1], "chain-encoded") == 0) { request.upstream = &upstream; ctx.response_body_encoded = 1; }
         if (strcmp(argv[1], "chain-held") == 0) { buffer.last_buf = 1; ctx.phase4_precommit_active = 1; ctx.response_headers_pending = 1; }
         if (strcmp(argv[1], "chain-release-fail") == 0) { ctx.response_headers_pending = 1; release_result = NGX_ERROR; }
         result = ngx_http_modsecurity_process_response_body_chain(&request, &chain, &ctx);
@@ -245,16 +249,25 @@ class NativeBodySourceTests(unittest.TestCase):
                  "ngx_http_modsecurity_response_length_reached", "ngx_http_modsecurity_process_response_body_chain")
         result_types = {"ngx_http_modsecurity_phase4_copy_content_type": "void",
                         "ngx_http_modsecurity_response_length_reached": "ngx_uint_t"}
+        cls.streaming = nginx_streams_responses(ROOT)
+        preamble = PREAMBLE
+        if cls.streaming:
+            names = tuple(name for name in names if name != "ngx_http_modsecurity_response_length_reached")
+            for name in ("ngx_http_modsecurity_release_response_headers", "ngx_http_modsecurity_forward_response_body_prefix"):
+                definition = function_definition(preamble, name)
+                preamble = preamble.replace(definition, "")
+        else:
+            preamble = preamble.replace(function_definition(preamble, "ngx_http_modsecurity_phase4_abort_action"), "")
         functions = "\n".join("static " + result_types.get(name, "ngx_int_t") + "\n" + function_definition(source, name) for name in names)
         fixture = Path(temp.name) / "source.c"
-        fixture.write_text(PREAMBLE + functions + MAIN)
+        fixture.write_text(preamble + functions + MAIN)
         cls.binaries = []
         for sanity in (0, 1):
             binary = Path(temp.name) / f"source-{sanity}"
             command = compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", f"-DMODSECURITY_SANITY_CHECKS={sanity}",
                                   "-I", str(source_path('common/include', root=ROOT)), "-I", str(source_path('connectors/nginx/src', root=ROOT)), str(fixture)]
             command += [str(source_path('common/src', root=ROOT) / name) for name in
-                        ("event.c", "event_jsonl.c", "json_escape.c", "http_status.c", "status.c", "transaction_state.c")]
+                        ("event.c", "event_jsonl.c", "json_escape.c", "http_status.c", "status.c", "transaction_state.c", "late_intervention.c")]
             command += ["-o", str(binary)]
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             if result.returncode:
@@ -319,23 +332,23 @@ class NativeBodySourceTests(unittest.TestCase):
             self.assertEqual(values[:4], [0, 0, 1, 1])
             self.assertEqual((values[9], events), (0, []))
 
-    def test_known_backend_length_ends_the_response_without_an_end_mark(self):
+    def test_backend_length_and_actual_eos_follow_the_selected_scheduling_contract(self):
         for binary in self.binaries:
             values, events = self.observe(binary, "chain-length")
-            self.assertEqual(values[:5], [0, 1, 1, 2, 1])
-            self.assertEqual(events[-1]["event"], "phase4_completion")
+            self.assertEqual(values[:5], [0, 1, 0, 1, 1] if self.streaming else [0, 1, 1, 2, 1])
+            self.assertEqual(any(event["event"] == "phase4_completion" for event in events), not self.streaming)
             for scenario in ("chain-static", "chain-longer", "chain-encoded"):
                 with self.subTest(scenario=scenario):
                     values, _ = self.observe(binary, scenario)
                     self.assertEqual(values[:5], [0, 1, 0, 1, 1])
 
-    def test_held_response_is_decided_before_anything_is_sent(self):
+    def test_terminal_chain_has_no_invented_header_release_in_streaming_nginx(self):
         for binary in self.binaries:
             values, _ = self.observe(binary, "chain-held")
             self.assertEqual(values[:5], [0, 1, 1, 2, 1])
-            self.assertEqual(values[11:], [1, 0], "headers released once, no early prefix")
+            self.assertEqual(values[11:], [0, 0] if self.streaming else [1, 0], "native scheduling adds no header-release gate")
             values, _ = self.observe(binary, "chain-release-fail")
-            self.assertEqual((values[0], values[4], values[11]), (-1, 0, 1))
+            self.assertEqual((values[0], values[4], values[11]), (0, 1, 0) if self.streaming else (-1, 0, 1))
 
     def test_empty_response_completion_does_not_invent_append_calls(self):
         for binary in self.binaries:

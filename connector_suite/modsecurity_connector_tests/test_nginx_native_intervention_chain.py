@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
 
 ROOT = connector_root()
 NATIVE = source_path('connectors/nginx/src', root=ROOT)
@@ -39,6 +39,7 @@ FUNCTIONS = {
         ("const char *", "ngx_http_modsecurity_phase4_message_id"),
         ("int", "ngx_http_modsecurity_phase4_visible_status"),
         ("const char *", "ngx_http_modsecurity_phase4_transport_result"),
+    ("const char *", "ngx_http_modsecurity_phase4_abort_action"),
         ("void", "ngx_http_modsecurity_phase4_copy_content_type"),
         ("void", "ngx_http_modsecurity_phase4_copy_intervention_identifier"),
         ("ngx_int_t", "ngx_http_modsecurity_phase4_log_event"),
@@ -78,9 +79,10 @@ typedef struct { int unused; } Transaction;
 typedef struct { int status, disruptive; char *url, *log; } ModSecurityIntervention;
 typedef struct { int error; void *log; } ngx_log_t;
 typedef struct { ngx_log_t *log; int error; } connection_t;
+typedef struct { int cacheable; } upstream_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
 typedef struct {
-    connection_t *connection;
+    connection_t *connection; upstream_t *upstream;
     ngx_pool_t *pool;
     int header_sent, filter_finalize, err_status;
     struct { int status; ngx_str_t content_type; } headers_out;
@@ -353,10 +355,14 @@ class NativeInterventionChainTests(unittest.TestCase):
         for path, functions in FUNCTIONS.items():
             source = (NATIVE / path).read_text(encoding="utf-8")
             definitions.extend("static " + result_type + "\n" + function_definition(source, name)
-                               for result_type, name in functions)
+                               for result_type, name in functions
+                               if name != "ngx_http_modsecurity_phase4_abort_action" or name in source)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         fixture = directory / "chain.c"
-        fixture.write_text(PREAMBLE + declarations + "\n" + "\n".join(definitions) + MAIN, encoding="utf-8")
+        preamble = PREAMBLE
+        if nginx_streams_responses(ROOT):
+            preamble = preamble.replace(function_definition(preamble, "ngx_http_modsecurity_abort_held_connection"), "")
+        fixture.write_text(preamble + declarations + "\n" + "\n".join(definitions) + MAIN, encoding="utf-8")
         cls.binary = directory / "chain"
         sources = ("transaction_state.c", "decision_action.c", "intervention.c", "block_statuses.c",
                    "http_status.c", "late_intervention.c", "rule_id.c")
@@ -386,24 +392,19 @@ class NativeInterventionChainTests(unittest.TestCase):
                 self.assertEqual(result["status_updates"], 0)
                 self.assertEqual(result["redirects"], 0)
 
-    def test_complete_held_safe_rule_preserves_pending_headers_and_engine_status(self):
-        for scenario in ("normal", "redirect"):
-            with self.subTest(scenario=scenario):
-                result = self.case(commitment="held", scenario=scenario)
-                self.assertEqual(result["result"], 0)
-                self.assertEqual(result["actual"], "log_only")
-                self.assertEqual(result["cause"], "none")
-                self.assertEqual((result["status_updates"], result["redirects"]), (0, 0))
-                self.assertEqual((result["cleanup"], result["forwards"]), (1, 0))
-
-    def test_complete_held_strict_rule_aborts_before_native_header_replacement(self):
-        for scenario in ("normal", "redirect"):
-            with self.subTest(scenario=scenario):
-                result = self.case(mode="strict", commitment="held", scenario=scenario)
-                self.assertEqual(result["result"], -1)
-                self.assertEqual((result["actual"], result["abort"]), ("abort_connection", 1))
-                self.assertEqual((result["status_updates"], result["redirects"]), (0, 0))
-                self.assertEqual((result["cleanup"], result["forwards"]), (1, 0))
+    def test_delayed_headers_preserve_native_dispatch_in_safe_and_strict(self):
+        for mode, scenario in itertools.product(("safe", "strict"), ("normal", "redirect")):
+            with self.subTest(mode=mode, scenario=scenario):
+                result = self.case(mode=mode, commitment="held", scenario=scenario)
+                if nginx_streams_responses(ROOT):
+                    self.assertEqual(result["result"], 302 if scenario == "redirect" else 403)
+                    self.assertEqual(result["redirects"], scenario == "redirect")
+                    self.assertEqual(result["forwards"], 0)
+                    self.assertEqual(result["cause"], "none")
+                else:
+                    self.assertEqual(result["result"], 0 if mode == "safe" else -1)
+                    self.assertEqual(result["actual"], "log_only" if mode == "safe" else "abort_connection")
+                self.assertEqual(result["cleanup"], 1)
 
     def test_complete_held_off_keeps_native_deny_and_redirect_dispatch(self):
         for scenario in ("normal", "redirect"):
@@ -454,6 +455,8 @@ class NativeInterventionChainTests(unittest.TestCase):
         # Phase-4 log names the rule once before the failure is recorded.
         self.assertEqual(result["events"], 1)
         self.assertEqual(result["forwards"], 0)
+        if nginx_streams_responses(ROOT):
+            self.assertEqual(result["cause"], "none")
 
     def test_before_commit_preserves_real_status_and_redirect(self):
         for mode, scenario in itertools.product(("off", "safe", "strict"), ("normal", "redirect")):
