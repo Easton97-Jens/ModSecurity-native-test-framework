@@ -7,7 +7,8 @@ import tempfile
 import unittest
 
 from modsecurity_test_framework.sonar_diagnostics_contract import (
-    ACTION_PATH, COMMIT, PARENT_REFERENCES, PREVIOUS_COMMIT, REFERENCE, UPSTREAM,
+    ACTION_PATH, COMMIT, LEGACY_REFERENCE, LEGACY_REPOSITORY, PARENT_REFERENCES,
+    PREVIOUS_COMMIT, REFERENCE, REPOSITORY, UPSTREAM,
     canonical_role, scanner_allowed, scanner_step, validate_frozen_metadata,
 )
 from modsecurity_test_framework.workflow_sources import (
@@ -37,7 +38,7 @@ class DiagnosticCallerTests(unittest.TestCase):
                         self.assertFalse(scanner_allowed(mutant, owner))
 
     def test_role_is_not_a_generic_repository_pin(self):
-        data = {"CI_SONAR_DIAGNOSTIC_REPOSITORY": "Easton97-Jens/ModSecurity-test-Framework",
+        data = {"CI_SONAR_DIAGNOSTIC_REPOSITORY": REPOSITORY,
                 "CI_SONAR_DIAGNOSTIC_ACTION_PATH": ACTION_PATH,
                 "CI_SONAR_DIAGNOSTIC_COMMIT": COMMIT}
         self.assertEqual(canonical_role(data), REFERENCE)
@@ -64,8 +65,10 @@ class DiagnosticCallerTests(unittest.TestCase):
                 validate_frozen_metadata(root, ACTION_PATH + "/action.yml", read_composite_action_source)
 
     def test_parent_may_call_the_previous_reviewed_revision_during_the_transition(self):
-        previous = REFERENCE.replace(COMMIT, PREVIOUS_COMMIT)
-        self.assertEqual(PARENT_REFERENCES, (REFERENCE, previous))
+        previous = f"{LEGACY_REPOSITORY}/{ACTION_PATH}@{PREVIOUS_COMMIT}"
+        self.assertEqual(PARENT_REFERENCES, (REFERENCE, LEGACY_REFERENCE, previous))
+        self.assertTrue(scanner_allowed(scanner_step("parent", reference=LEGACY_REFERENCE), "parent"))
+        self.assertFalse(scanner_allowed(dict(scanner_step("framework"), uses=LEGACY_REFERENCE), "framework"))
         step = scanner_step("parent", reference=previous)
         self.assertEqual(step["uses"], previous)
         self.assertTrue(scanner_allowed(step, "parent"))

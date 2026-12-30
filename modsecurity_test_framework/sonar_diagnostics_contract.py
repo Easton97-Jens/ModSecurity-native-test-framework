@@ -5,17 +5,22 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
-REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
+REPOSITORY = "Easton97-Jens/ModSecurity-native-test-framework"
+LEGACY_REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 ACTION_PATH = ".github/actions/sonar-private"
-COMMIT = "7bf0b2b47e077ea47459ce87828508c637b1269e"
+COMMIT = "ec731d5031295c96f9a0da18a0adf3fd9dd5e233"
 REFERENCE = f"{REPOSITORY}/{ACTION_PATH}@{COMMIT}"
-# The Parent calls its own earlier reviewed revision until its pin moves. The
-# two main.cjs files differ only in the Connector fixture of the Framework mode.
+# The previous two Parent calls retain their original repository and exact pins.
+# The new native Framework calls only its own newly reviewed immutable entrypoint.
 # MAIN_SHA256 names the main.cjs of this checkout.
 PREVIOUS_COMMIT = "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
-PARENT_REFERENCES = (REFERENCE, f"{REPOSITORY}/{ACTION_PATH}@{PREVIOUS_COMMIT}")
+LEGACY_REFERENCE = f"{LEGACY_REPOSITORY}/{ACTION_PATH}@7bf0b2b47e077ea47459ce87828508c637b1269e"
+PARENT_REFERENCES = (
+    REFERENCE, LEGACY_REFERENCE,
+    f"{LEGACY_REPOSITORY}/{ACTION_PATH}@{PREVIOUS_COMMIT}",
+)
 METADATA_SHA256 = "2f8f446c1ec1fe765060fdadb54c854f29f474f4eb0091e2001e43d6e6474229"
-MAIN_SHA256 = "59c88436771deb205c422352ed5001c9da9f0d6e2963cde4406c9d9e8d2a9c07"
+MAIN_SHA256 = "fdb301187eebcf685e7ceabfaded8f57cac9b9c44aa77a0952f033e8bb81a081"
 UPSTREAM = "SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65"
 SCANNER_VERSION = "8.2.0.6438"
 REVISION = "${{ github.event.pull_request.head.sha || github.sha }}"

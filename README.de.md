@@ -1,10 +1,23 @@
-# ModSecurity Test Framework
+# ModSecurity Native Test Framework
 
 **Sprache:** [English](README.md) | Deutsch
 
-Dieses Repository stellt den gemeinsamen YAML-Fallkorpus, Runner, Normalizer,
-Katalogchecks und Report-Generatoren für ModSecurity-Connector-Projekte bereit.
-Es implementiert keinen Webserver- oder Proxy-Connector.
+Diese unabhängige Wartungslinie enthält Fälle, Runner, Normalizer und Berichte
+für die vier nativen **C/C++-Connectoren**: Apache, NGINX, HAProxy HTX und
+gepatchtes lighttpd. Der Connector-Produktcode bleibt im
+[nativen Connector-Repository](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp).
+Das Framework enthält Test- und Hilfssprachen einschließlich Python und C/C++;
+im importierten nativen Quellbaum gibt es keine versionierten Rust-/Cargo-Dateien.
+
+Ausgangspunkt ist der öffentliche [ursprüngliche Framework-master](https://github.com/Easton97-Jens/ModSecurity-test-Framework/commit/24a03c0ab1c7810ddeb93ff5536490212698f5c9).
+Öffentliche Historie, Lizenz und Herkunft bleiben erhalten. Dessen Rust-Branches
+und bisheriges Sonar-Projekt verbleiben im ursprünglichen Repository. Dieses
+Repository verwendet `master` und ein eigenes [Sonar-Projekt](https://sonarcloud.io/project/overview?id=Easton97-Jens_ModSecurity-native-test-framework).
+
+Die Repository- und CI-Identitätsmigration wird geprüft. Der importierte
+Quellcommit belegt keine erfolgreiche CI oder Laufzeitabnahme im neuen Repository.
+MRTS bleibt ein getrenntes unverändertes Submodul. Die Parent-Übernahme erfolgt
+nach Prüfung der Framework-Revision über den offiziellen Submodul-Updater.
 
 ## Einstieg
 
