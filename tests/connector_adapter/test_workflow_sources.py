@@ -334,7 +334,8 @@ jobs:
                     result = subprocess.run(["bash", "-c", script], env=env, capture_output=True)
                     self.assertEqual(result.returncode == 0, succeeds, result.stderr)
             checked += 1
-        self.assertEqual(checked, 18)
+        # All Python-bootstrapping composites in the native source inventory.
+        self.assertEqual(checked, 16)
 
     def protected_sources(self):
         caller = """name: Actual protected caller

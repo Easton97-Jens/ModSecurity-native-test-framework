@@ -46,11 +46,15 @@ FETCHER = load_fetcher()
 
 class CiSecurityContractTest(unittest.TestCase):
     def test_current_workflows_meet_the_contract(self) -> None:
+        environment = dict(os.environ)
+        environment.pop("PYTHONPATH", None)
+        environment["PYTHONSAFEPATH"] = "1"
         result = subprocess.run(
             [sys.executable, str(CHECKER_PATH), "--root", str(ROOT)],
             check=False,
             capture_output=True,
             encoding="utf-8",
+            env=environment,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -1913,8 +1917,13 @@ jobs:
 
 class PrivateSonarSourceRoleTest(unittest.TestCase):
     def setUp(self) -> None:
+        from modsecurity_test_framework.sonar_diagnostics_contract import scanner_step
+
         self.path = ROOT / ".github/workflows/sonarqube.yml"
         self.data = CHECKER.load_yaml(self.path)
+        # Exercise the retained immutable scanner role independently of the
+        # Framework workflow's owner-selected Automatic Analysis gate.
+        self.data["jobs"]["sonarqube"]["steps"][-1] = scanner_step("framework")
         self.actions, _tools, errors = CHECKER.load_lock(LOCK_PATH)
         self.assertEqual(errors, [])
 
@@ -1925,10 +1934,33 @@ class PrivateSonarSourceRoleTest(unittest.TestCase):
         self.assertTrue(CHECKER.parsed_action_lock_errors(path, data, self.actions))
 
     def test_complete_current_role_passes_both_pin_passes(self) -> None:
-        text = self.path.read_text(encoding="utf-8")
+        current = CHECKER.load_yaml(self.path)
+        marker = (
+            "      - name: " + current["jobs"]["sonarqube"]["steps"][-1]["name"] + "\n"
+        )
+        prefix, separator, _gate = self.path.read_text(encoding="utf-8").partition(
+            marker
+        )
+        self.assertTrue(separator)
+        text = prefix + textwrap.indent(
+            CHECKER.yaml.safe_dump(
+                [self.data["jobs"]["sonarqube"]["steps"][-1]], sort_keys=False
+            ),
+            "      ",
+        )
+        self.assertEqual(CHECKER.yaml.safe_load(text), self.data)
         self.assertEqual(CHECKER.pin_errors(self.path, text, self.actions), [])
         self.assertEqual(
             CHECKER.parsed_action_lock_errors(self.path, self.data, self.actions), []
+        )
+
+        # Also validate the real Automatic Analysis workflow, not only the
+        # legacy role fixture above.
+        text = self.path.read_text(encoding="utf-8")
+        data = CHECKER.load_yaml(self.path)
+        self.assertEqual(CHECKER.pin_errors(self.path, text, self.actions), [])
+        self.assertEqual(
+            CHECKER.parsed_action_lock_errors(self.path, data, self.actions), []
         )
 
     def test_source_role_rejects_wrong_path_job_fields_and_duplicates(self) -> None:

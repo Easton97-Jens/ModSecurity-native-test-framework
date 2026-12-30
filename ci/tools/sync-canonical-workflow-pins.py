@@ -657,9 +657,9 @@ def _rewrite_remote_action_line(
         return line, None
     ref = match.group("ref")
     action, at, _ = ref.rpartition("@")
-    from modsecurity_test_framework.sonar_diagnostics_contract import canonical_role
+    from modsecurity_test_framework.sonar_diagnostics_contract import REPOSITORY, canonical_role
 
-    if action.startswith("Easton97-Jens/ModSecurity-test-Framework/"):
+    if action.startswith(REPOSITORY + "/"):
         expected = canonical_role(values)
         previous = expected.rsplit("@", 1)[0] + "@" + PREVIOUS_DIAGNOSTIC_COMMIT
         if ref == previous:

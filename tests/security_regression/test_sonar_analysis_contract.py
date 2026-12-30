@@ -25,6 +25,7 @@ def load(name, relative):
 
 
 CHECKER = load("sonar_workflow_checker", "ci/checks/security/check-github-actions-workflows.py")
+CI_CHECKER = load("sonar_ci_checker", "ci/checks/security/check-ci-security-contract.py")
 NATIVE = load("sonar_native", "ci/checks/analysis/prepare-sonar-cfamily.py")
 
 
@@ -82,7 +83,16 @@ class SonarSecretBoundaryTests(unittest.TestCase):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / ".github/workflows/sonarqube.yml"
                 path.parent.mkdir(parents=True)
-                serialized = CHECKER.yaml.safe_dump(document, sort_keys=False)
+                # Preserve block scalars for expressions and run bodies so the
+                # pin parser reaches the intended trust-boundary mutation.
+                class BlockDumper(CHECKER.yaml.SafeDumper):
+                    pass
+
+                BlockDumper.add_representer(str, lambda dumper, value:
+                    dumper.represent_scalar("tag:yaml.org,2002:str", value,
+                        style="|" if "\n" in value or "${{" in value else None))
+                serialized = CHECKER.yaml.dump(document, Dumper=BlockDumper,
+                                               sort_keys=False, default_flow_style=False)
                 if name == "workflow shell replaces source":
                     serialized = "\n".join(
                         "    shell: |\n      " + document["defaults"]["run"]["shell"]
@@ -102,6 +112,7 @@ class SonarSecretBoundaryTests(unittest.TestCase):
         document = CHECKER.yaml.safe_load(path.read_text())
         self.assertEqual(CHECKER.validate_pins(path), [])
         self.assertEqual(CHECKER.validate_permissions(path, document), [])
+        self.assertEqual(CI_CHECKER.github_token_reference_errors(path, path.read_text()), [])
 
     def test_native_package_bootstrap_rejects_unreviewed_apt_sources(self):
         original = valid_document()
@@ -140,7 +151,7 @@ class SonarSecretBoundaryTests(unittest.TestCase):
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, destination)
             common = root / "ci/lib/common.sh"
-            original = document["jobs"]["sonarqube"]["steps"][-1]["with"]["upstream-action"].split("@")[1]
+            original = document["jobs"]["sonarqube"]["steps"][0]["uses"].split("@")[1]
             common.write_text(common.read_text().replace(original, "a" * 40))
             with patch.object(CHECKER, "__file__", str(root / "ci/checks/security/check-github-actions-workflows.py")):
                 self.assertFalse(CHECKER.sonar_pr_secret_allowed(Path(".github/workflows/sonarqube.yml"), document))
@@ -149,16 +160,19 @@ class SonarSecretBoundaryTests(unittest.TestCase):
                 spec.loader.exec_module(module)
                 values = module.source_common(root)
                 (root / "ci/tooling/security-tools.lock.yml").write_bytes(module.lock_values(root, values))
-                document["jobs"]["sonarqube"]["steps"][-1]["with"]["upstream-action"] = "SonarSource/sonarqube-scan-action@" + "a" * 40
+                document["jobs"]["sonarqube"]["steps"][0]["uses"] = "actions/checkout@" + "a" * 40
                 self.assertTrue(CHECKER.sonar_pr_secret_allowed(Path(".github/workflows/sonarqube.yml"), document))
 
     def test_reviewed_same_repository_scanner_is_allowed(self):
         from modsecurity_test_framework.sonar_diagnostics_contract import scanner_step
+        # Preserve this existing selector while checking the chosen automatic path.
+        self.assertEqual(CHECKER.validate_workflow_trust_boundary(
+            Path(".github/workflows/sonarqube.yml"), valid_document(), True), [])
         for wrapped in (False, True):
             document = valid_document()
             document["jobs"]["sonarqube"]["steps"][-1] = scanner_step("framework", wrapped=wrapped)
-            self.assertEqual(CHECKER.validate_workflow_trust_boundary(
-                Path(".github/workflows/sonarqube.yml"), document, True), [])
+            self.assertTrue(CHECKER.validate_workflow_trust_boundary(
+                Path(".github/workflows/sonarqube.yml"), document, True))
             if wrapped:
                 for path in ("sonarqube.yml", "elsewhere/sonarqube.yml", ".github/other/sonarqube.yml"):
                     self.assertFalse(CHECKER.sonar_pr_secret_allowed(Path(path), document))
@@ -217,8 +231,13 @@ class SonarSecretBoundaryTests(unittest.TestCase):
             "run": "printenv", "env": {"TOKEN": "${{ secrets.SONAR_TOKEN }}"}})
         cases.append(("token reuse", document))
         document = valid_document()
-        document["jobs"]["sonarqube"]["steps"][-1]["with"]["args"] += " -Dsonar.exclusions=**"
-        cases.append(("argument injection", document))
+        document["jobs"]["sonarqube"]["steps"][-1]["run"] += "\necho unreviewed\n"
+        cases.append(("gate body injection", document))
+        for name, value in (("EXPECTED_REVISION", "master"), ("EXPECTED_PR", "17"),
+                            ("GITHUB_TOKEN", "${{ secrets.OTHER_TOKEN }}")):
+            document = valid_document()
+            document["jobs"]["sonarqube"]["steps"][-1]["env"][name] = value
+            cases.append((name, document))
         document = valid_document()
         document["jobs"]["other"] = deepcopy(document["jobs"]["sonarqube"])
         cases.append(("other job", document))
@@ -226,6 +245,8 @@ class SonarSecretBoundaryTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertTrue(CHECKER.validate_workflow_trust_boundary(
                     Path(".github/workflows/sonarqube.yml"), document, True))
+                self.assertTrue(CI_CHECKER.github_token_reference_errors(
+                    Path(".github/workflows/sonarqube.yml"), CHECKER.yaml.safe_dump(document)))
 
     def test_exception_does_not_apply_to_other_workflows(self):
         self.assertTrue(CHECKER.validate_workflow_trust_boundary(
@@ -459,9 +480,8 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
                 self.assertFalse(any(flag.startswith("-Wno-") for flag in flags))
             recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
             self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-            self.assertEqual(len(recipes["NATIVE_UNITS"]), 89)
+            self.assertEqual(len(recipes["NATIVE_UNITS"]), 48)
             self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
-            self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
             self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
             self.assertIn("connector_suite/adapters/apache/harness/apache_h2_observer.c", recipes["NATIVE_UNITS"])
 
@@ -475,6 +495,7 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
             capture = SimpleNamespace(
                 root=ROOT, suite=ROOT / "connector_suite", product=base / "selected product",
                 compiler="cc", cxx="c++", includes=[], headers=base / "sdk",
+                projection=base / "includes",
                 environment={"LC_ALL": "C"}, initial={str(source): "source-digest"})
 
             def compiler_witness(command, **kwargs):

@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
 concurrency:
   group: >-
@@ -104,7 +105,7 @@ jobs:
           test "$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)" = "$CONNECTOR_REVISION"
           test -z "$(git -C "$CONNECTOR_ROOT" status --porcelain --untracked-files=all)"
 
-      - name: Compile all Framework native sources for security analysis
+      - name: Compile all Framework native sources for build evidence
         run: |
           set -euo pipefail
           sh ci/checks/analysis/prepare-sonar-sdk.sh
@@ -124,16 +125,83 @@ jobs:
             --apache-include /usr/include/apache2 --apr-include /usr/include/apr-1.0 \
             --nginx-source "$nginx_source" --nginx-build "$nginx_source/objs"
 
-      - name: Analyze maintained languages and wait for the Quality Gate
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@7bf0b2b47e077ea47459ce87828508c637b1269e
+      - name: Verify Automatic Analysis Quality Gate for the exact commit
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_USER_HOME: ${{ runner.temp }}/framework-sonar-cache
-        with:
-          scannerVersion: 8.2.0.6438
-          owner-mode: framework
-          upstream-action: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
-          args: >-
-            -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
-            -Dsonar.working.directory=${{ runner.temp }}/framework-sonar-work
-            -Dsonar.cfamily.compile-commands=${{ runner.temp }}/framework-sonar-native/compile_commands.json
+          GITHUB_TOKEN: ${{ github.token }}
+          EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_PR: ${{ github.event.pull_request.number || '' }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const revision = process.env.EXPECTED_REVISION;
+          const project = 'Easton97-Jens_ModSecurity-native-test-framework';
+          const repository = 'Easton97-Jens/ModSecurity-native-test-framework';
+          const pullRequest = process.env.EXPECTED_PR || '';
+          const deadline = Date.now() + 600000;
+          const pause = () => new Promise(resolve => setTimeout(resolve, 10000));
+          async function readChecks() {
+            const url = new URL(`https://api.github.com/repos/${repository}/commits/${revision}/check-runs`);
+            url.search = new URLSearchParams({check_name: 'SonarCloud Code Analysis', filter: 'latest', per_page: '100'}).toString();
+            let response;
+            try {
+              response = await fetch(url, {
+                headers: {Accept: 'application/vnd.github+json', Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+                  'X-GitHub-Api-Version': '2022-11-28'}, redirect: 'error',
+                signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - Date.now()))),
+              });
+            } catch { return null; }
+            if (response.status === 429 || response.status >= 500) return null;
+            if (!response.ok) throw new Error(`api_http_${response.status}`);
+            let body;
+            try { body = await response.text(); } catch { return null; }
+            if (body.length > 2000000) throw new Error('response_too_large');
+            try { return JSON.parse(body); } catch { throw new Error('invalid_json'); }
+          }
+          function belongsToProject(run) {
+            if (run?.app?.id !== 12526 || run.app.slug !== 'sonarqubecloud'
+                || run.app.owner?.login !== 'SonarSource' || run.name !== 'SonarCloud Code Analysis') return false;
+            let details;
+            try { details = new URL(run.details_url); } catch { return false; }
+            return details.origin === 'https://sonarcloud.io' && details.pathname === '/dashboard'
+              && !details.username && !details.password && details.searchParams.get('id') === project
+              && (pullRequest ? details.searchParams.get('pullRequest') === pullRequest
+                : !details.searchParams.has('pullRequest') && (!details.searchParams.has('branch')
+                  || details.searchParams.get('branch') === 'master'));
+          }
+          try {
+            if (process.env.GITHUB_REPOSITORY !== repository || !/^[a-f0-9]{40}$/.test(revision || '')
+                || !process.env.GITHUB_TOKEN || /[\r\n]/.test(process.env.GITHUB_TOKEN)) throw new Error('invalid_binding');
+            if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+              if (!/^[1-9][0-9]*$/.test(pullRequest)) throw new Error('invalid_pull_request');
+            } else if (pullRequest || process.env.GITHUB_REF !== 'refs/heads/master'
+                || !['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)) throw new Error('invalid_branch');
+            let passed = false;
+            while (Date.now() < deadline) {
+              const result = await readChecks();
+              if (Date.now() >= deadline) break;
+              if (result !== null) {
+                if (!Array.isArray(result.check_runs) || result.check_runs.length > 100) throw new Error('invalid_checks');
+                const matches = result.check_runs.filter(belongsToProject);
+                if (matches.length > 1) throw new Error('ambiguous_checks');
+                if (matches.length === 1) {
+                  const run = matches[0];
+                  if (run.head_sha !== revision || !Number.isSafeInteger(run.id) || run.id <= 0) throw new Error('revision_mismatch');
+                  if (run.status === 'completed') {
+                    if (run.conclusion !== 'success' || run.output?.title !== 'Quality Gate passed') throw new Error('quality_gate_rejected');
+                    console.log(JSON.stringify({revision, project, checkRunId: run.id, status: 'OK', method: 'Automatic Analysis'}));
+                    passed = true;
+                    break;
+                  }
+                  if (!['queued', 'in_progress', 'pending', 'waiting', 'requested'].includes(run.status)) throw new Error('invalid_check_status');
+                }
+              }
+              await pause();
+            }
+            if (!passed) throw new Error('analysis_or_gate_timeout');
+          } catch (error) {
+            const reason = /^(invalid_binding|invalid_pull_request|invalid_branch|invalid_checks|ambiguous_checks|revision_mismatch|quality_gate_rejected|invalid_check_status|analysis_or_gate_timeout|response_too_large|invalid_json|api_http_[0-9]{3})$/.test(error.message)
+              ? error.message : 'gate_failed';
+            console.error(`::error::Exact-commit Sonar Quality Gate failed: ${reason}`);
+            process.exitCode = 1;
+          }
+          JS

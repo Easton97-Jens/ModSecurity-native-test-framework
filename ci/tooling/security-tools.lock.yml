@@ -259,6 +259,6 @@ tools:
     update_procedure: Verify the release tag-to-commit identity, release asset SHA-256, package tree root, entrypoint, and MIT license before updating this record and its validation evidence.
 diagnostic_actions:
   sonar-private:
-    repository: Easton97-Jens/ModSecurity-test-Framework
+    repository: Easton97-Jens/ModSecurity-native-test-framework
     action_path: .github/actions/sonar-private
-    immutable_commit: 7bf0b2b47e077ea47459ce87828508c637b1269e
+    immutable_commit: ec731d5031295c96f9a0da18a0adf3fd9dd5e233

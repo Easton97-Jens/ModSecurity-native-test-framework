@@ -740,10 +740,10 @@ function parentIncludes(temporaryRoot, revision) {
 function profileArguments(original, temporaryRoot, revision) {
   const mode = original['INPUT_OWNER-MODE'];
   if (mode === 'framework') {
-    demand(original.GITHUB_REPOSITORY === 'Easton97-Jens/ModSecurity-test-Framework');
+    demand(original.GITHUB_REPOSITORY === 'Easton97-Jens/ModSecurity-native-test-framework');
     demand(original.CONNECTOR_REVISION === FIXTURE && original.SONAR_USER_HOME === path.join(temporaryRoot, 'framework-sonar-cache'));
     return {mode, args: validateArguments(original.INPUT_ARGS ?? '', temporaryRoot, revision),
-      project: 'Easton97-Jens_ModSecurity-test-Framework', work_directory: path.join(temporaryRoot, 'framework-sonar-work'),
+      project: 'Easton97-Jens_ModSecurity-native-test-framework', work_directory: path.join(temporaryRoot, 'framework-sonar-work'),
       source_role: 'framework', configured_mode: 'COMPILE_COMMANDS', fixture_revision: FIXTURE};
   }
   const parent = /^parent-cpp(17|20|23)$/.exec(mode ?? '');

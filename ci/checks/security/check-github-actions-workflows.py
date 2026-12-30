@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+from hashlib import sha256
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 import re
 import runpy
 import sys
 from typing import Any
+
+# Resolve reviewed local contracts during direct CLI calls as well as tests.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 try:
     import yaml  # type: ignore[import-not-found]
@@ -47,6 +51,10 @@ RELEASE_COMMENT_RE = re.compile(
 WRITE_PERMISSION_VALUES = {"write", "admin", "write-all"}
 WORKFLOW_SUFFIXES = {".yaml", ".yml"}
 SONAR_WORKFLOW_FILENAME = "sonarqube.yml"
+SONAR_AUTOMATIC_PERMISSIONS = {"contents": "read", "checks": "read"}
+SONAR_AUTOMATIC_RUN_SHA256 = (
+    "fb72d5a22ba0cc950247d6dd7856b8e43c7027dbb6ecc82f71757db4d1f52451"
+)
 DEFAULT_TOP_LEVEL_PERMISSIONS = {"contents": "read"}
 ZERO_PERMISSION_TOP_LEVEL_WORKFLOWS = frozenset({"check-python-version.yml"})
 SECRET_REFERENCE_RE = re.compile(r"\bsecrets\s*[\[.]", re.IGNORECASE)
@@ -458,6 +466,8 @@ def validate_top_level_permissions(
     expected_permissions = (
         {}
         if path.name in ZERO_PERMISSION_TOP_LEVEL_WORKFLOWS
+        else SONAR_AUTOMATIC_PERMISSIONS
+        if path.name == SONAR_WORKFLOW_FILENAME
         else DEFAULT_TOP_LEVEL_PERMISSIONS
     )
     top_permissions = as_mapping(document.get("permissions"))
@@ -466,7 +476,9 @@ def validate_top_level_permissions(
         and dict(top_permissions or {}) == expected_permissions
     ):
         return []
-    expected = "{}" if not expected_permissions else "{contents: read}"
+    expected = ("{}" if not expected_permissions else
+                "{contents: read, checks: read}" if path.name == SONAR_WORKFLOW_FILENAME
+                else "{contents: read}")
     return [f"{path}: top-level permissions must be exactly '{expected}'"]
 
 
@@ -499,7 +511,7 @@ def sonar_document_header_allowed(document: Mapping[str, Any]) -> bool:
     """Require the reviewed scanner's complete document-level trust boundary."""
     if set(workflow_events(document)) != {"push", "pull_request", "workflow_dispatch"}:
         return False
-    if document.get("permissions") != {"contents": "read"}:
+    if document.get("permissions") != SONAR_AUTOMATIC_PERMISSIONS:
         return False
     if document.get("defaults") != {"run": {"shell": "bash"}} or "env" in document:
         return False
@@ -509,7 +521,7 @@ def sonar_document_header_allowed(document: Mapping[str, Any]) -> bool:
 
 
 def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
-    """Allow only the complete reviewed same-repository scanner execution path."""
+    """Allow only the complete reviewed same-repository build and automatic gate."""
     if path.name != SONAR_WORKFLOW_FILENAME:
         return False
     if not sonar_document_header_allowed(document):
@@ -603,7 +615,7 @@ def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
              'git -C "$CONNECTOR_ROOT" checkout --detach "$CONNECTOR_REVISION"\n'
              'test "$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)" = "$CONNECTOR_REVISION"\n'
              'test -z "$(git -C "$CONNECTOR_ROOT" status --porcelain --untracked-files=all)"\n'},
-     {'name': 'Compile all Framework native sources for security analysis',
+     {'name': 'Compile all Framework native sources for build evidence',
       'run': 'set -euo pipefail\n'
              'sh ci/checks/analysis/prepare-sonar-sdk.sh\n'
              'sdk="$BUILD_ROOT/ModSecurity_V3_build"\n'
@@ -620,23 +632,25 @@ def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
              '  --sdk "$sdk" \\\n'
              '  --connector-root "$CONNECTOR_ROOT" --connector-revision "$CONNECTOR_REVISION" \\\n'
              '  --apache-include /usr/include/apache2 --apr-include /usr/include/apr-1.0 \\\n'
-             '  --nginx-source "$nginx_source" --nginx-build "$nginx_source/objs"\n'},
-     {'name': 'Analyze maintained languages and wait for the Quality Gate',
-      'uses': actions["SONARQUBE_SCAN"],
-      'env': {'SONAR_TOKEN': '${{ secrets.SONAR_TOKEN }}',
-              'SONAR_USER_HOME': '${{ runner.temp }}/framework-sonar-cache'},
-      'with': {'scannerVersion': '8.2.0.6438',
-               'args': '-Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha '
-                       '}} -Dsonar.working.directory=${{ runner.temp }}/framework-sonar-work '
-                       '-Dsonar.cfamily.compile-commands=${{ runner.temp '
-                       '}}/framework-sonar-native/compile_commands.json'}}]
+             '  --nginx-source "$nginx_source" --nginx-build "$nginx_source/objs"\n'}]
     actual_steps = list(as_sequence(job.get("steps")))
-    if actual_steps == expected_steps:
-        return True
-    from modsecurity_test_framework.sonar_diagnostics_contract import scanner_step
-    expected_steps[-1] = scanner_step("framework", actions["SONARQUBE_SCAN"])
     return (tuple(path.parts[-3:]) == (".github", "workflows", SONAR_WORKFLOW_FILENAME)
-            and actual_steps == expected_steps)
+            and len(actual_steps) == len(expected_steps) + 1
+            and actual_steps[:-1] == expected_steps
+            and automatic_sonar_gate_allowed(actual_steps[-1]))
+
+
+def automatic_sonar_gate_allowed(step: Any) -> bool:
+    if not isinstance(step, dict) or set(step) != {"name", "env", "run"}:
+        return False
+    return (step["name"] == "Verify Automatic Analysis Quality Gate for the exact commit"
+            and step["env"] == {
+                "GITHUB_TOKEN": "${{ github.token }}",
+                "EXPECTED_REVISION": "${{ github.event.pull_request.head.sha || github.sha }}",
+                "EXPECTED_PR": "${{ github.event.pull_request.number || '' }}",
+            }
+            and isinstance(step["run"], str)
+            and sha256(step["run"].encode()).hexdigest() == SONAR_AUTOMATIC_RUN_SHA256)
 
 
 def validate_workflow_trust_boundary(
@@ -646,7 +660,9 @@ def validate_workflow_trust_boundary(
     events = workflow_events(document)
     if "pull_request_target" in events:
         errors.append(f"{path}: pull_request_target is prohibited")
-    if (is_pull_request_workflow and contains_secret_reference(document)
+    managed_sonar = (path.name == SONAR_WORKFLOW_FILENAME
+                     or document.get("name") == "SonarQube security analysis")
+    if (is_pull_request_workflow and (contains_secret_reference(document) or managed_sonar)
             and not sonar_pr_secret_allowed(path, document)):
         errors.append(
             f"{path}: pull_request workflows must not expose secrets to untrusted code"

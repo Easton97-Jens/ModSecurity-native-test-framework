@@ -15,6 +15,9 @@ from urllib.parse import urlparse
 
 import yaml
 
+# Direct CLI invocation must resolve the Framework's own reviewed contracts
+# without depending on an ambient PYTHONPATH supplied by a test runner.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from common_canonical_pins import canonical_action, load_canonical_ci_pins
 
@@ -51,7 +54,7 @@ CI_DEPENDENCY_SOURCE_INSTALLER_SHA256 = (
     "0b1316e8ce64803b91944243b7db4339e460b7b512715d1140da7b21b185e8a3"
 )
 CI_DEPENDENCY_BUILD_LOCK_SHA256 = (
-    "9d3438c190d5c316c7ed93e89a7175f2d6ad296a40e029949ed21fcb4c814fd6"
+    "4a8de2107204f552e9ada78847da8dabd1a7d2e82688c50ea1c9a6b15deeaaef"
 )
 OSV_TRUSTED_BASE_INSTALL_SHA256 = (
     "9db6116f3f62bf6b7ba498619cc994320c76f57012fb3ad567df1ce61d39b147"
@@ -1072,6 +1075,21 @@ def id_token_permission_errors(path: Path, text: str) -> list[str]:
 
 
 def github_token_reference_errors(path: Path, text: str) -> list[str]:
+    if path.name == "sonarqube.yml":
+        try:
+            checker = runpy.run_path(
+                str(Path(__file__).with_name("check-github-actions-workflows.py"))
+            )
+            document = yaml.safe_load(text)
+            if isinstance(document, dict) and checker["sonar_pr_secret_allowed"](
+                path, document
+            ):
+                return []
+        except OSError, ValueError, ImportError, yaml.YAMLError:
+            pass
+        return [
+            f"{path}: Automatic Analysis gate must match its complete reviewed contract"
+        ]
     if TOKEN_REFERENCE.search(text) and path.name not in TOKEN_REFERENCE_ALLOWLIST:
         return [f"{path}: GitHub token reference is not allow-listed for this workflow"]
     return []

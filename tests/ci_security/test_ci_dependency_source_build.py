@@ -280,7 +280,10 @@ class SourceDependencyBuildTests(unittest.TestCase):
                 elif mutation == "missing":
                     changed["wheels"].pop()
                 elif mutation == "source":
-                    changed["source_url"] = source.replace("6.0.3", "6.0.2")
+                    changed["source_url"] = source.replace(
+                        values["CI_CANONICAL_PYYAML_ARTIFACT"], "pyyaml-0.0.0.tar.gz"
+                    )
+                    self.assertNotEqual(changed["source_url"], source)
                 else:
                     changed["wheels"][0]["sha256"] = "invalid"
                 with patch.object(
