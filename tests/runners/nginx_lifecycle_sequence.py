@@ -18,6 +18,8 @@ else:
 
 
 SEQUENCES = {
+    "phase4_deny_after_commit_abort": (200, 200),
+    "phase4_deny_after_commit_abort_strict": (200, 200),
     "single_request_cleanup": (200,),
     "multiple_sequential_requests": (200, 403, 200),
     "keep_alive_requests_if_supported": (200, 403, 200),
@@ -52,7 +54,7 @@ KEEPALIVE_CASES = {
     "transport_keep_alive",
     "transport_sequential_requests",
 }
-STRICT_CASES = {"phase4_strict_http1_client_abort", "phase4_strict_host_survives",
+STRICT_CASES = {"phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict", "phase4_strict_http1_client_abort", "phase4_strict_host_survives",
                 "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection"}
 WRITE_CASES = {"response_short_write_resume", "response_write_would_block_resume"}
 LATE_CASES = STRICT_CASES | {"keepalive_safe_followup"} | WRITE_CASES

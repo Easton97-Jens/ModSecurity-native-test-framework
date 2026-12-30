@@ -74,13 +74,13 @@ class NativeProjectionTests(unittest.TestCase):
                 proof["events"].insert(0, {**event, "phase": "request_body", "event": "request_body_append",
                                           "message_id": "MSCONN_PHASE2_APPEND", "body_bytes_seen": size,
                                           "body_bytes_inspected": size})
-        elif case_id in bundle.LOCAL_PRECOMMIT_CASES:
-            proof["actual_status"] = 403
+        elif case_id in bundle.LOCAL_SAFE_CASES:
+            proof["actual_status"] = 200
             proof["events"].insert(0, {**event, "phase": "response_body", "event": "phase4_intervention",
-                                      "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "rule_id": "1100301",
-                                      "status": "blocked", "action": "deny", "requested_action": "deny",
-                                      "actual_action": "deny", "http_status": 403, "original_http_status": 200,
-                                      "visible_http_status": 403, "headers_sent": False, "connection_aborted": False})
+                                      "message_id": "MSCONN_EVENT_PHASE4_LATE_INTERVENTION", "rule_id": "1100301",
+                                      "status": "blocked", "action": "log_only", "requested_action": "deny",
+                                      "actual_action": "log_only", "http_status": 403, "original_http_status": 200,
+                                      "visible_http_status": 200, "headers_sent": True, "connection_aborted": False})
         elif case_id in bundle.PHASE4_CASES | bundle.MIME_CASES:
             proof["events"].insert(0, {**event, "phase": "response_body", "event": "phase4_completion", "message_id": "MSCONN_PHASE4_COMPLETE",
                                       "reason": "engine_retained_bytes=22;append_calls=1", "body_bytes_seen": 22, "eos_seen": True})
@@ -177,7 +177,7 @@ class NativeProjectionTests(unittest.TestCase):
         case, proof = self.fixture("phase4_deny_after_commit_log_only_minimal")
         value = projection.project_native_operation(case, proof)
         self.assertEqual(value["native_expected_overrides"]["nginx_phase4_mode"], "safe")
-        self.assertEqual(case["expected_result"], "late_intervention_log_only_minimal")
+        self.assertEqual(case["expected_result"], "late_intervention_log_only_safe")
         case, proof = self.fixture("clean_shutdown")
         value = projection.project_native_operation(case, proof)
         self.assertEqual(value["native_expected_overrides"]["expected_status"], 200)

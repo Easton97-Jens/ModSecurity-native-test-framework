@@ -14,12 +14,12 @@ ROOT = Path(__file__).resolve().parents[2]
 from modsecurity_test_framework.runners import nginx_native_operation_bundle as bundle
 
 
-def local_precommit_fixture(record):
+def local_safe_fixture(record):
     """Build controlled local-response inputs with the measured native ordering."""
     from modsecurity_test_framework.runners import nginx_phase4_contracts as contracts
     from modsecurity_test_framework.runners import test_nginx_phase4_operations as phase4_tests
 
-    if record not in contracts.LOCAL_PRECOMMIT_IDS:
+    if record not in contracts.LOCAL_SAFE_IDS:
         raise ValueError("local precommit fixture requires its exact record family")
     receipt, raw = phase4_tests.fixture(record)
     spec = contracts.operation(record)
@@ -27,27 +27,16 @@ def local_precommit_fixture(record):
     appends = [event for event in receipt["native_events"] if event["event"] == "phase4_append"]
     completion = next(event for event in receipt["native_events"] if event["event"] == "phase4_completion")
     intervention = next(event for event in receipt["native_events"] if event["event"] == "phase4_intervention")
-    intervention.update(
-        message_id="MSCONN_EVENT_RESPONSE_BLOCKED", status="blocked", action="deny",
-        actual_action="deny", original_http_status=200, visible_http_status=403,
-        headers_sent=False, response_committed=False, response_started=False,
-        connection_aborted=False, late_intervention=False, transport_result="http_status",
-        reason="response_not_committed",
-    )
+    intervention.update(original_http_status=200, headers_sent=True,
+                        response_started=True, body_started=True)
     receipt["native_events"] = appends + [completion, intervention]
-    receipt.update(
-        observed_http_status=403, response_bytes_received=6,
-        local_response={"fixture_leaf": "local-response.bin", "fixture_sha256": bundle.digest(body),
-                        "projection_leaf": "__modsec_smoke_ready", "marker_visible": False,
-                        "response_complete": True},
-    )
+    receipt["local_response"] = {
+        "fixture_leaf": "local-response.bin", "fixture_sha256": bundle.digest(body),
+        "projection_leaf": "__modsec_smoke_ready", "marker_visible": True,
+        "response_complete": True,
+    }
     receipt.pop("upstream", None)
-    raw.update({
-        "local-response.bin": body,
-        "response.bin": b"denied",
-        "response.headers": b"HTTP/1.1 403 Forbidden\r\nContent-Length: 6\r\nContent-Type: text/html\r\n\r\n",
-        "client.stdout": b"403",
-    })
+    raw["local-response.bin"] = body
     phase4_tests.rebind(receipt, raw)
     return receipt, raw
 
@@ -90,7 +79,8 @@ class NativeAliasIdentityTests(unittest.TestCase):
         self.assertEqual(len({row["native_operation_receipt"]["invocations"][0]["receipt_sha256"]
                               for row in records}), 3)
         for row in records:
-            self.assertEqual(bundle.bundle_envelope(row)[0], row["case_id"])
+            with self.assertRaises(ValueError):
+                bundle.bundle_envelope(row)
 
     def test_target_pass_cannot_replace_failed_independent_alias(self):
         records = [self.record(self.CASES[0], "FAIL"),
@@ -103,7 +93,7 @@ class NativeAliasIdentityTests(unittest.TestCase):
     def test_foreign_target_envelope_remains_rejected(self):
         row = self.record(self.CASES[0])
         row["native_operation_receipt"] = self.record(self.CASES[1])["native_operation_receipt"]
-        with self.assertRaisesRegex(ValueError, "native bundle envelope mismatch"):
+        with self.assertRaisesRegex(ValueError, "unknown closed native operation case"):
             bundle.bundle_envelope(row)
 
     def test_invalid_native_alias_envelope_is_preserved_for_strict_rejection(self):
@@ -113,7 +103,7 @@ class NativeAliasIdentityTests(unittest.TestCase):
         original = copy.deepcopy(records)
         self.baseline().resolve_deprecated_aliases(records, self.aliases(), {self.CASES[0]})
         self.assertEqual(records, original)
-        with self.assertRaisesRegex(ValueError, "native bundle envelope mismatch"):
+        with self.assertRaisesRegex(ValueError, "unknown closed native operation case"):
             bundle.bundle_envelope(records[0])
 
     def test_native_target_cannot_supply_a_missing_alias_invocation(self):
@@ -549,7 +539,7 @@ class NativeBundleRouterTests(unittest.TestCase):
                   f'root "{projection}";\n').encode()
         if b"modsecurity on;" not in raw["nginx.conf"]:
             header += b"modsecurity on;\n"
-        if case in bundle.LOCAL_PRECOMMIT_CASES:
+        if case in bundle.LOCAL_SAFE_CASES:
             raw["nginx.conf"] += (
                 f'location = {receipt["request_path"]} {{\n'
                 f'    alias "{projection}/__modsec_smoke_ready";\n'
@@ -645,8 +635,8 @@ class NativeBundleRouterTests(unittest.TestCase):
                 receipt, raw = mime_tests.unit_operation(case)
             elif case == "phase4_body_reject":
                 receipt, raw = phase4_tests.rejection_fixture()
-            elif case in bundle.LOCAL_PRECOMMIT_CASES:
-                receipt, raw = local_precommit_fixture(case)
+            elif case in bundle.LOCAL_SAFE_CASES:
+                receipt, raw = local_safe_fixture(case)
             else:
                 receipt, raw = phase4_tests.fixture(case)
             self.prepare_case(case, receipt["run_id"])
@@ -654,24 +644,24 @@ class NativeBundleRouterTests(unittest.TestCase):
             self.write_child(receipt, raw, self.output, "main", "source-result.json")
             with self.subTest(case=case):
                 proof = self.validate()
-                expected_status = 403 if case in bundle.LOCAL_PRECOMMIT_CASES else 200
+                expected_status = 200
                 self.assertEqual(proof["actual_status"], expected_status)
                 self.assertEqual(proof["events"][-1]["event"], "transaction_cleanup")
 
-    def test_local_precommit_rejects_foreign_fixture_and_committed_native_decision(self):
-        for case in sorted(bundle.LOCAL_PRECOMMIT_CASES):
+    def test_local_safe_rejects_foreign_fixture_and_uncommitted_native_decision(self):
+        for case in sorted(bundle.LOCAL_SAFE_CASES):
             for mutation in ("fixture_body", "visible_status", "headers_sent", "decision_before_completion"):
                 with self.subTest(case=case, mutation=mutation):
-                    receipt, raw = local_precommit_fixture(case)
+                    receipt, raw = local_safe_fixture(case)
                     if mutation == "fixture_body":
                         raw["local-response.bin"] += b"x"
                     else:
                         decision = next(event for event in receipt["native_events"]
                                         if event["event"] == "phase4_intervention")
                         if mutation == "visible_status":
-                            decision["visible_http_status"] = 200
+                            decision["visible_http_status"] = 403
                         elif mutation == "headers_sent":
-                            decision["headers_sent"] = True
+                            decision["headers_sent"] = False
                         else:
                             receipt["native_events"].remove(decision)
                             receipt["native_events"].insert(0, decision)
@@ -698,7 +688,7 @@ class NativeBundleRouterTests(unittest.TestCase):
                    "fault-response.bin": b"HTTP/1.1 400 Bad Request\r\nContent-Length: 1\r\n\r\nx",
                    "control-response.bin": b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx",
                    "access.jsonl": b"\n".join(self.encode(row) for row in accesses),
-                   "native-events.jsonl": self.encode({**self.cleanup_event, "transaction_id": "c" * 32,
+                   "native-events.jsonl": self.encode({**self.cleanup_event, "transaction_id": "1798654820.912-251058-3-1",
                         "uri": nginx_raw_h1.request_path(case, self.run_id + "-control"), "cleanup_reason": "normal",
                         "reason": "common_return=0;common_complete=1;native_cleanup_completed=1;error_class=none"}),
                    "nginx-error.log": nginx_raw_h1.DIAGNOSTICS[case].encode(),

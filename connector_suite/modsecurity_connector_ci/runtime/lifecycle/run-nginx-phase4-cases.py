@@ -26,11 +26,10 @@ def load(_name, path):
 HOST = load("phase4_owned_host", HERE / "run-nginx-valid-rules.py")
 from modsecurity_connector_ci.runtime.common.nginx_phase4_upstream import BoundedPhase4Upstream
 CLIENT_STDOUT = "client.stdout"
-# A response above the connector's 64 KiB hold and its append events.
+# Bounded large streaming response plus its actual append events.
 RAW_CAPTURE_LIMIT = 128 * 1024
-LOCAL_PRECOMMIT_CASES = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit",
-                                  "phase4_deny_before_commit_if_supported"})
-LOCAL_PRECOMMIT_MARKER = b"no-crs-response-body-marker"
+LOCAL_SAFE_CASES = frozenset({"phase4_safe_local_response"})
+LOCAL_SAFE_MARKER = b"no-crs-response-body-marker"
 
 
 def _validated_receipt_metadata(receipt_metadata, observations):
@@ -169,9 +168,9 @@ def actual_request(args, spec, output, environment, server):
         lengths = re.findall(rb"(?im)^Content-Length:[ \t]*([0-9]+)[ \t]*\r?$", headers)
         observed["local_response"] = {
             "fixture_leaf": "local-response.bin",
-            "fixture_sha256": HOST.BASE.digest(LOCAL_PRECOMMIT_MARKER),
+            "fixture_sha256": HOST.BASE.digest(LOCAL_SAFE_MARKER),
             "projection_leaf": sorted(HOST.PROJECTION.PROJECTED_FILENAMES)[0],
-            "marker_visible": LOCAL_PRECOMMIT_MARKER in response,
+            "marker_visible": LOCAL_SAFE_MARKER in response,
             "response_complete": exit_code == 0 and len(lengths) == 1 and int(lengths[0]) == len(response),
         }
     return observed
@@ -211,19 +210,19 @@ def run_operation(args, spec, *, input_path,
     binary_sha = HOST.BASE.snapshot_artifact(binary, output / "nginx-binary", executable=True)
     module_sha = HOST.BASE.snapshot_artifact(module, output / "nginx-module.so", executable=False)
     local_static = spec.get("response_origin") == "native_local_static"
-    if local_static and (args.case_id not in LOCAL_PRECOMMIT_CASES
-                         or tuple(spec["response_chunks"]) != (LOCAL_PRECOMMIT_MARKER.decode(),)
+    if local_static and (args.case_id not in LOCAL_SAFE_CASES
+                         or tuple(spec["response_chunks"]) != (LOCAL_SAFE_MARKER.decode(),)
                          or spec["pause_between_chunks"] or spec["nginx_phase4_mode"] != "safe"):
-        raise ValueError("local precommit invocation requires the closed marker, case and safe-mode contract")
-    if args.case_id in LOCAL_PRECOMMIT_CASES and not local_static:
-        raise ValueError("precommit case requires an actual native local static response")
+        raise ValueError("local safe invocation requires the closed marker, case and safe-mode contract")
+    if args.case_id in LOCAL_SAFE_CASES and not local_static:
+        raise ValueError("local safe case requires an actual native local static response")
     (output / "rules.conf").write_text(spec["rules"])
     if local_static:
-        (output / "local-response.bin").write_bytes(LOCAL_PRECOMMIT_MARKER)
+        (output / "local-response.bin").write_bytes(LOCAL_SAFE_MARKER)
     source = output / "docroot"
     source.mkdir(mode=0o700)
     for name in HOST.PROJECTION.PROJECTED_FILENAMES:
-        (source / name).write_bytes(LOCAL_PRECOMMIT_MARKER if local_static else b"phase4-owned-static\n")
+        (source / name).write_bytes(LOCAL_SAFE_MARKER if local_static else b"phase4-owned-static\n")
     parent = HOST.BASE.absolute_path(args.projection_parent)
     projection_name = "phase4-" + hashlib.sha256((args.run_id + ":" + args.case_id).encode()).hexdigest()[:24]
     projection = HOST.PROJECTION.prepare_projection(source_docroot=source, private_root=output,

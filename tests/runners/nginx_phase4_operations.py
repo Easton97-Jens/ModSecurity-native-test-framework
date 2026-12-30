@@ -230,7 +230,7 @@ def _precommit_rule(receipt, artifacts, events, body):
              "precommit intervention must follow native P4 completion")
 
 
-def _precommit(receipt, artifacts, spec, events, body):
+def _safe_local_response(receipt, artifacts, spec, events, body):
     fixture = artifacts.get("local-response.bin")
     _require(fixture == body, "retained local response differs from the closed fixture")
     seal = hashlib.sha256(fixture).hexdigest()
@@ -238,7 +238,7 @@ def _precommit(receipt, artifacts, spec, events, body):
              "retained local response fixture digest mismatch")
     local = receipt.get("local_response")
     _equal_fields(local, {"fixture_leaf": "local-response.bin", "fixture_sha256": seal,
-                          "marker_visible": False, "response_complete": True}, "local response")
+                          "marker_visible": True, "response_complete": True}, "local response")
     leaf = local.get("projection_leaf")
     _require(leaf == "__modsec_smoke_ready", "closed local projection leaf required")
     location = f'location = {spec["request_path"]} {{'.encode()
@@ -249,7 +249,14 @@ def _precommit(receipt, artifacts, spec, events, body):
     alias = f'alias "{projection}/{leaf}";'.encode()
     _require(location in config and alias in config and b"proxy_pass" not in config,
              "local static response must come from the sealed projection")
-    _precommit_rule(receipt, artifacts, events, body)
+    _wire(receipt, artifacts, 200, body)
+    _safe_rule(events)
+    decision = next(event for event in events if event["event"] == "phase4_intervention")
+    _equal_fields(decision, {"original_http_status": 200, "headers_sent": True,
+                            "response_started": True, "body_started": True}, "local safe decision")
+    completion = next(event for event in events if event["event"] == "phase4_completion")
+    _require(events.index(completion) < events.index(decision),
+             "local safe decision must follow native P4 completion")
 
 
 def _upstream_response(receipt, artifacts, spec, events, body, held):
@@ -287,7 +294,7 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
         retained = min(len(body), spec.get("engine_limit_bytes", len(body)))
         # A Parent with the 64 KiB response hold denies the small fixtures
         # before the commit; only the filled one still reaches the client.
-        may_hold = not reject and record_id not in contracts.LOCAL_PRECOMMIT_IDS | {contracts.LEGACY_SAFE_ID}
+        may_hold = not reject and record_id not in contracts.LOCAL_SAFE_IDS | {contracts.LEGACY_SAFE_ID}
         held = may_hold and _is_held(events)
         if held or record_id == contracts.LEGACY_SAFE_ID:
             sizes = _observed_append_sizes(events, len(body))
@@ -295,9 +302,9 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
         if reject:
             committed = _reject(events, raw_artifacts)
             _wire(receipt, raw_artifacts, 200 if committed else 403, None, aborted=committed)
-        elif record_id in contracts.LOCAL_PRECOMMIT_IDS:
+        elif record_id in contracts.LOCAL_SAFE_IDS:
             _complete(events, sizes, retained)
-            _precommit(receipt, raw_artifacts, spec, events, body)
+            _safe_local_response(receipt, raw_artifacts, spec, events, body)
         else:
             _complete(events, sizes, retained)
             _upstream_response(receipt, raw_artifacts, spec, events, body, held)

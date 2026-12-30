@@ -117,8 +117,6 @@ def selected_events(case_id, events, transactions):
         for event in selected:
             rule = "1100301" if event["event"] == "phase4_intervention" else ""
             message_id = _P4_MESSAGES[event["event"]]
-            if rule and case_id in bundle.LOCAL_PRECOMMIT_CASES:
-                message_id = "MSCONN_EVENT_RESPONSE_BLOCKED"
             bundle.exact(event, {"phase": "response_body", "message_id": message_id, "rule_id": rule}, "actual Phase4 Rule/phase")
         return selected
     # Cleanup is deliberately excluded: LOGGING allow proves cleanup outcome,

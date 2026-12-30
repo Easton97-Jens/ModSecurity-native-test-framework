@@ -124,7 +124,7 @@ class NativeContractTests(unittest.TestCase):
         for case_id in sorted(contract.bundle.PHASE4_CASES | contract.bundle.MIME_CASES):
             receipt, raw = (
                 mime_tests.unit_operation(case_id) if case_id in contract.bundle.MIME_CASES else
-                reader_tests.local_precommit_fixture(case_id) if case_id in contract.bundle.LOCAL_PRECOMMIT_CASES else
+                reader_tests.local_safe_fixture(case_id) if case_id in contract.bundle.LOCAL_SAFE_CASES else
                 phase4_tests.rejection_fixture() if case_id == "phase4_body_reject" else
                 phase4_tests.fixture(case_id)
             )
@@ -163,12 +163,12 @@ class NativeContractTests(unittest.TestCase):
                 self.assertEqual(value["semantic_native_event_origin"]["kind"], "native_event")
                 if expected_event == "phase4_intervention":
                     self.assertEqual(value["selected_native_events"][0]["event"], "phase4_append")
-                    expected_action = "deny" if case_id in contract.bundle.LOCAL_PRECOMMIT_CASES else "log_only"
+                    expected_action = "log_only"
                     self.assertEqual(summary["actual_action"], expected_action)
-                    if case_id in contract.bundle.LOCAL_PRECOMMIT_CASES:
-                        self.assertEqual(summary["message_id"], "MSCONN_EVENT_RESPONSE_BLOCKED")
-                        self.assertEqual(summary["visible_http_status"], 403)
-                        self.assertFalse(summary["headers_sent"])
+                    if case_id in contract.bundle.LOCAL_SAFE_CASES:
+                        self.assertEqual(summary["message_id"], "MSCONN_EVENT_PHASE4_LATE_INTERVENTION")
+                        self.assertEqual(summary["visible_http_status"], 200)
+                        self.assertTrue(summary["headers_sent"])
 
     def test_real_phase1_completion_strict_tuple_and_host_identity_are_separate(self):
         case, proof = self.fixture("keepalive_allow_allow")

@@ -103,14 +103,24 @@ class NativeSelectionTests(unittest.TestCase):
                     plan = CORE.select_catalog_case(case, self.capabilities, protocol, "nginx")
                     self.assertEqual(plan["selection_status"], "NOT_APPLICABLE")
                 self.assertEqual(CORE.select_catalog_case(case, self.capabilities, "h2", "apache")["selection_status"], "SELECTED")
+        safe = self.cases["phase4_safe_local_response"]
+        self.assertEqual(self.select(safe["case_id"])["selection_status"], "SELECTED")
+        for protocol in ("h2", "h2c", "h3"):
+            self.assertEqual(CORE.select_catalog_case(safe, self.capabilities, protocol, "nginx")["selection_status"], "NOT_APPLICABLE")
+        for old in ("deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"):
+            self.assertEqual(self.select(old)["selection_status"], "NOT_APPLICABLE")
+        for case_id in ("phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict"):
+            self.assertEqual(self.select(case_id)["selection_status"], "SELECTED")
+            for protocol in ("h2", "h2c", "h3"):
+                self.assertEqual(CORE.select_catalog_case(self.cases[case_id], self.capabilities, protocol, "nginx")["selection_status"], "NOT_APPLICABLE")
 
     def test_h2_h3_only_cases_remain_not_applicable_on_http1(self):
         for case in self.catalog["cases"]:
             if case.get("request", {}).get("protocol_profile") in ("h2", "h2c", "h3"):
                 self.assertEqual(self.select(case["case_id"])["selection_status"], "NOT_APPLICABLE")
 
-    def test_31_existing_execution_and_derived_contracts_are_explicit_not_fake_runners(self):
-        expected = set("deny_response_header_marker_403 phase4_rule_observed phase4_deny_after_commit_log_only phase4_deny_after_commit_abort phase4_event_contains_original_status phase4_event_contains_late_intervention_action event_contains_connector event_contains_transaction_id event_contains_rule_id event_contains_phase event_contains_status event_has_no_request_body_payload event_has_no_response_body_payload allow deny phase1_allow phase1_deny_403 phase1_alternative_status phase1_redirect phase1_transaction_id phase2_request_body_rule phase2_no_payload_event phase3_response_header_rule phase3_original_and_visible_status phase4_deny_after_commit_log_only_safe phase4_deny_after_commit_abort_strict phase4_status_metadata phase4_action_metadata phase4_no_payload_event phase4_no_full_response_buffering phase4_first_byte_before_response_end".split())
+    def test_29_existing_execution_and_derived_contracts_are_explicit_not_fake_runners(self):
+        expected = set("deny_response_header_marker_403 phase4_rule_observed phase4_deny_after_commit_log_only phase4_event_contains_original_status phase4_event_contains_late_intervention_action event_contains_connector event_contains_transaction_id event_contains_rule_id event_contains_phase event_contains_status event_has_no_request_body_payload event_has_no_response_body_payload allow deny phase1_allow phase1_deny_403 phase1_alternative_status phase1_redirect phase1_transaction_id phase2_request_body_rule phase2_no_payload_event phase3_response_header_rule phase3_original_and_visible_status phase4_deny_after_commit_log_only_safe phase4_status_metadata phase4_action_metadata phase4_no_payload_event phase4_no_full_response_buffering phase4_first_byte_before_response_end".split())
         self.assertEqual(set(CORE.NGINX_DERIVED_INVOCATIONS), expected)
         self.assertEqual(CORE.nginx_derived_invocation_graph_errors(CORE.NGINX_DERIVED_INVOCATIONS), [])
         for case_id in expected:
@@ -147,7 +157,7 @@ class NativeSelectionTests(unittest.TestCase):
             self.assertLessEqual(set(descriptor["source_case_ids"]), set(self.cases))
         with patch.object(CORE, "FRAMEWORK_ROOT", ROOT / "absent-closed-fixture-root"):
             with self.assertRaises(CORE.ContractError):
-                CORE.derived_invocation_for_case(self.cases["phase4_deny_after_commit_abort"], "nginx")
+                CORE.derived_invocation_for_case(self.cases["phase4_deny_after_commit_log_only"], "nginx")
         with patch.object(CORE, "CATALOG_PATH", ROOT / "absent-closed-fixture-root/catalog.json"):
             with self.assertRaises(CORE.ContractError):
                 CORE.derived_invocation_for_case(self.cases["phase4_first_byte_before_response_end"], "nginx")

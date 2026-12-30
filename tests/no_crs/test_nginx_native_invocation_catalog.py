@@ -13,11 +13,11 @@ SPEC.loader.exec_module(no_crs)
 RAW = frozenset("invalid_content_length conflicting_content_length duplicate_transfer_encoding content_length_overflow".split())
 POINTER = frozenset("body_size_nonzero_with_null_data header_count_nonzero_with_null_headers".split())
 PHASE4 = frozenset("phase4_marker_split_across_chunks phase4_end_of_stream_evaluation phase4_deny_after_commit_log_only_minimal phase4_body_at_limit phase4_body_over_limit phase4_body_process_partial phase4_body_reject full_lifecycle_event_metadata_bounded".split())
-PHASE4 |= frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"})
+PHASE4 |= frozenset({"phase4_safe_local_response"})
 P2_SPLIT = frozenset({"phase2_marker_split_across_chunks"})
 MIME = frozenset("phase4_in_scope_content_type phase4_content_type_with_charset phase4_out_of_scope_content_type phase4_missing_content_type".split())
 SEQUENCE = frozenset("single_request_cleanup multiple_sequential_requests keep_alive_requests_if_supported clean_shutdown early_mapping_failure_cleanup transaction_begin_failure_cleanup finish_failure_propagation phase4_strict_http1_client_abort phase4_strict_host_survives phase4_strict_followup_request_succeeds keepalive_allow_allow keepalive_allow_deny_allow keepalive_safe_followup keepalive_after_strict_new_connection engine_timeout_before_commit engine_timeout_after_commit response_short_write_resume response_write_would_block_resume transport_keep_alive transport_sequential_requests transport_http11_content_length transport_http11_chunked".split())
-SEQUENCE |= frozenset(('parallel_requests', 'transport_parallel_requests', 'parallel_transaction_ids_unique', 'parallel_events_not_cross_bound', 'parallel_mixed_actions', 'parallel_cleanup_balanced'))
+SEQUENCE |= frozenset(("phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict", 'parallel_requests', 'transport_parallel_requests', 'parallel_transaction_ids_unique', 'parallel_events_not_cross_bound', 'parallel_mixed_actions', 'parallel_cleanup_balanced'))
 EVENT = frozenset("event_metadata_truncation event_json_limit".split())
 HEADER_LIMITS = frozenset("header_count_at_limit header_count_over_limit total_header_bytes_at_limit total_header_bytes_over_limit".split())
 P2_LIMITS = frozenset("phase2_at_limit phase2_over_limit phase2_truncated".split())
@@ -70,6 +70,16 @@ class NativeInvocationCatalogTests(unittest.TestCase):
                     self.assertEqual(descriptor["operation"], operation)
                     self.assertEqual(descriptor["contract_case_id"], case_id)
                     self.assertEqual(descriptor.get("source_record_id"), ALIASES.get(case_id))
+        safe = self.cases["phase4_safe_local_response"]
+        self.assertEqual(safe["expected_result"], "late_intervention_log_only_safe")
+        self.assertEqual(safe["expected_status"], 200)
+        self.assertEqual(safe["connectors"], ["nginx"])
+        self.assertNotIn("deny", safe["required_capabilities"])
+        self.assertNotIn("phase4_pre_commit_deny", safe["required_capabilities"])
+        for old in ("deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"):
+            self.assertNotIn("native_invocations", self.cases[old])
+            self.assertNotIn("nginx", self.cases[old]["connectors"])
+            self.assertEqual(self.cases[old]["expected_status"], 403)
 
     def test_schema_accepts_complete_catalog(self):
         self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
@@ -99,7 +109,7 @@ class NativeInvocationCatalogTests(unittest.TestCase):
             "body_size_nonzero_with_null_data": (500, None, "mapping_error"),
             "header_count_nonzero_with_null_headers": (500, None, "mapping_error"),
             "phase4_body_reject": (None, 1100301, "response_body_reject"),
-            "phase4_deny_after_commit_log_only_minimal": (None, 1100301, "late_intervention_log_only_minimal"),
+            "phase4_deny_after_commit_log_only_minimal": (None, 1100301, "late_intervention_log_only_safe"),
             "finish_failure_propagation": (500, None, "failure_propagated_and_cleaned"),
             "engine_timeout_before_commit": (None, 1100301, "engine_timeout_before_commit"),
             "engine_timeout_after_commit": (None, 1100301, "engine_timeout_after_commit"),

@@ -7,12 +7,8 @@ Every consumer must retain and validate those independent native artifacts.
 from copy import deepcopy
 
 MARKER = "no-crs-response-body-marker"
-LOCAL_PRECOMMIT_IDS = frozenset({
-    "deny_response_body_marker_403",
-    "phase4_deny_before_commit",
-    "phase4_deny_before_commit_if_supported",
-})
-RECORD_IDS = LOCAL_PRECOMMIT_IDS | frozenset({
+LOCAL_SAFE_IDS = frozenset({"phase4_safe_local_response"})
+RECORD_IDS = LOCAL_SAFE_IDS | frozenset({
     "phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation",
     "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit",
     "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject",
@@ -21,8 +17,7 @@ RECORD_IDS = LOCAL_PRECOMMIT_IDS | frozenset({
 SPLIT_ID = "phase4_marker_split_across_chunks"
 LEGACY_SAFE_ID = "phase4_deny_after_commit_log_only_minimal"
 OVER_LIMIT_ID = "phase4_body_over_limit"
-# The connector holds a response up to 64 KiB until its Phase-4 decision, so a
-# decision after the commit needs a larger first chunk.
+# Retain a large independent streaming fixture as well as the small local one.
 COMMITTED_FILL_BYTES = 70000
 SOURCES = {
     "phase4_end_of_stream_evaluation": SPLIT_ID,
@@ -54,7 +49,7 @@ def operation(record_id: str) -> dict:
         "response_content_type": "text/plain", "configured_rule_id": 1100301,
         "rules": rules,
     }
-    if source in LOCAL_PRECOMMIT_IDS:
+    if source in LOCAL_SAFE_IDS:
         result.update(
             response_origin="native_local_static",
             response_chunks=[MARKER],

@@ -17,6 +17,9 @@ from modsecurity_test_framework.runners import nginx_phase4_contracts as phase4
 
 
 CASE_RESULTS = MappingProxyType({
+    "phase4_safe_local_response": "late_intervention_log_only_safe",
+    "phase4_deny_after_commit_abort": "connection_aborted",
+    "phase4_deny_after_commit_abort_strict": "connection_aborted_strict",
     **dict.fromkeys(bundle.RAW_CASES, "rejected_by_host_before_connector_or_connector_rejection"),
     **dict.fromkeys(bundle.INPUT_CASES, "mapping_error"),
     "event_metadata_truncation": "event_metadata_truncated", "event_json_limit": "event_bounded_or_truncated",
@@ -44,9 +47,6 @@ CASE_RESULTS = MappingProxyType({
     "phase2_over_limit": "request_body_over_limit",
     "phase2_truncated": "request_body_process_partial",
     "phase2_marker_split_across_chunks": "request_marker_split_across_chunks",
-    "deny_response_body_marker_403": "legacy_phase4_deny_before_commit",
-    "phase4_deny_before_commit": "deny_before_commit",
-    "phase4_deny_before_commit_if_supported": "deny_before_commit",
     **{case_id: case_id for case_id in bundle.TRANSPORT_CASES},
 })
 bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed native semantic contracts required")

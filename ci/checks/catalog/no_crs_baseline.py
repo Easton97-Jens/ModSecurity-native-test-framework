@@ -381,6 +381,7 @@ def response_body_enforcement_verified(pass_ids: Iterable[str], profile: str | N
 
 
 FULL_LIFECYCLE_REQUIRED_IDS = {
+    "phase4_safe_local_response",
     "phase1_allow",
     "phase1_deny_403",
     "phase1_alternative_status",
@@ -1794,8 +1795,6 @@ NGINX_DERIVED_INVOCATIONS = {
     "phase3_original_and_visible_status": {"operation":"explicit_contract_reuse","source_case_ids":["phase3_deny_before_commit"],"mapping":"append_explicit_reuse_records"},
     "phase3_response_header_rule": {"operation":"explicit_contract_reuse","source_case_ids":["deny_response_header_marker_403"],"mapping":"resolve_deprecated_aliases"},
     "phase4_action_metadata": {"operation":"explicit_contract_reuse","source_case_ids":["phase4_event_contains_late_intervention_action"],"mapping":"resolve_deprecated_aliases"},
-    "phase4_deny_after_commit_abort": {"operation":"parent_selected_host","source_case_ids":["phase4_deny_after_commit_abort"],"mapping":"append_selected_phase4_fixtures"},
-    "phase4_deny_after_commit_abort_strict": {"operation":"explicit_contract_reuse","source_case_ids":["phase4_deny_after_commit_abort"],"mapping":"append_explicit_reuse_records"},
     "phase4_deny_after_commit_log_only": {"operation":"parent_selected_host","source_case_ids":["phase4_deny_after_commit_log_only"],"mapping":"append_selected_phase4_fixtures"},
     "phase4_deny_after_commit_log_only_safe": {"operation":"explicit_contract_reuse","source_case_ids":["phase4_deny_after_commit_log_only"],"mapping":"native_runner_core_case_alias"},
     "phase4_event_contains_late_intervention_action": {"operation":"explicit_contract_reuse","source_case_ids":["phase4_deny_before_commit","phase4_deny_after_commit_log_only","phase4_deny_after_commit_log_only_minimal","phase4_deny_after_commit_log_only_safe","phase4_deny_after_commit_abort"],"mapping":"append_derived_phase4_records"},
@@ -1828,8 +1827,6 @@ NGINX_DERIVED_CONTRACT_INPUTS = {
     "phase3_original_and_visible_status": {"phase":3,"expected_result":"response_status_metadata","expected_status":403,"expected_rule_id":1100201,"request":{"reuses":"phase3_deny_before_commit"},"deprecated_alias_for":None},
     "phase3_response_header_rule": {"phase":3,"expected_result":"deny_or_late_intervention","expected_status":403,"expected_rule_id":1100201,"request":{"reuses":"deny_response_header_marker_403"},"deprecated_alias_for":"deny_response_header_marker_403"},
     "phase4_action_metadata": {"phase":4,"expected_result":"event_contains_late_intervention_action","expected_status":None,"expected_rule_id":1100301,"request":{"reuses":"phase4_event_contains_late_intervention_action"},"deprecated_alias_for":"phase4_event_contains_late_intervention_action"},
-    "phase4_deny_after_commit_abort": {"phase":4,"expected_result":"connection_aborted","expected_status":None,"expected_rule_id":1100301,"request":{"reuses":"phase4_rule_observed","intervention_mode":"abort_connection"},"deprecated_alias_for":None},
-    "phase4_deny_after_commit_abort_strict": {"phase":4,"expected_result":"connection_aborted_strict","expected_status":None,"expected_rule_id":1100301,"request":{"reuses":"phase4_deny_after_commit_abort","fixture":"full-lifecycle/phase4_late_intervention.yaml","late_intervention_mode":"strict"},"deprecated_alias_for":None},
     "phase4_deny_after_commit_log_only": {"phase":4,"expected_result":"late_intervention_log_only","expected_status":None,"expected_rule_id":1100301,"request":{"reuses":"phase4_rule_observed","intervention_mode":"log_only"},"deprecated_alias_for":None},
     "phase4_deny_after_commit_log_only_safe": {"phase":4,"expected_result":"late_intervention_log_only_safe","expected_status":None,"expected_rule_id":1100301,"request":{"fixture":"full-lifecycle/phase4_late_intervention.yaml","late_intervention_mode":"safe"},"deprecated_alias_for":None},
     "phase4_event_contains_late_intervention_action": {"phase":4,"expected_result":"event_contains_late_intervention_action","expected_status":None,"expected_rule_id":1100301,"request":{"reuses":"phase4_rule_observed"},"deprecated_alias_for":None},
@@ -1971,9 +1968,10 @@ def required_downstream_protocol(case: Mapping[str, Any], connector: str | None)
     request = case.get("request")
     required_protocol = str(request.get("protocol_profile") or "") if isinstance(request, Mapping) else ""
     if connector == "nginx" and not required_protocol:
-        from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_PRECOMMIT_CASES, PARALLEL_CASES, TRANSPORT_CASES
+        from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_SAFE_CASES, PARALLEL_CASES, TRANSPORT_CASES
 
-        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_PRECOMMIT_CASES | PARALLEL_CASES | TRANSPORT_CASES:
+        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_SAFE_CASES | PARALLEL_CASES | TRANSPORT_CASES | {
+                "phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict"}:
             required_protocol = "http1"
     return required_protocol
 

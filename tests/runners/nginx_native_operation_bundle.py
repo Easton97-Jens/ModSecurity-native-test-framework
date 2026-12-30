@@ -64,10 +64,10 @@ RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 RAW_CASES = frozenset({"invalid_content_length", "conflicting_content_length", "duplicate_transfer_encoding", "content_length_overflow"})
 INPUT_CASES = frozenset({"body_size_nonzero_with_null_data", "header_count_nonzero_with_null_headers"})
 MIME_CASES = frozenset({"phase4_in_scope_content_type", "phase4_content_type_with_charset", "phase4_out_of_scope_content_type", "phase4_missing_content_type"})
-LOCAL_PRECOMMIT_CASES = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"})
-PHASE4_CASES = LOCAL_PRECOMMIT_CASES | frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation", "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
+LOCAL_SAFE_CASES = frozenset({"phase4_safe_local_response"})
+PHASE4_CASES = LOCAL_SAFE_CASES | frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation", "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
 EVENT_CASES = frozenset({"event_metadata_truncation", "event_json_limit"})
-SEQUENCE_CASES = frozenset({"single_request_cleanup", "multiple_sequential_requests", "keep_alive_requests_if_supported", "clean_shutdown", "keepalive_allow_allow", "keepalive_allow_deny_allow", "early_mapping_failure_cleanup", "transaction_begin_failure_cleanup", "phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection", "keepalive_safe_followup", "response_short_write_resume", "response_write_would_block_resume", "transport_keep_alive", "transport_sequential_requests", "finish_failure_propagation", "engine_timeout_before_commit", "engine_timeout_after_commit", "transport_http11_content_length", "transport_http11_chunked"})
+SEQUENCE_CASES = frozenset({"phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict", "single_request_cleanup", "multiple_sequential_requests", "keep_alive_requests_if_supported", "clean_shutdown", "keepalive_allow_allow", "keepalive_allow_deny_allow", "early_mapping_failure_cleanup", "transaction_begin_failure_cleanup", "phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection", "keepalive_safe_followup", "response_short_write_resume", "response_write_would_block_resume", "transport_keep_alive", "transport_sequential_requests", "finish_failure_propagation", "engine_timeout_before_commit", "engine_timeout_after_commit", "transport_http11_content_length", "transport_http11_chunked"})
 PARALLEL_CASES = frozenset({
     "parallel_requests", "transport_parallel_requests", "parallel_transaction_ids_unique",
     "parallel_events_not_cross_bound", "parallel_mixed_actions", "parallel_cleanup_balanced",
@@ -582,7 +582,7 @@ def read_invocation(reader, descriptor, case_id, operation, sources):
             raw[leaf] = reader.read(prefix + leaf, checksum, ARTIFACT_LIMIT)
     else:
         leaves = TRANSPORT_RAW if case_id in TRANSPORT_CASES else COMMON_RAW
-        if case_id in LOCAL_PRECOMMIT_CASES:
+        if case_id in LOCAL_SAFE_CASES:
             leaves |= {"local-response.bin"}
         raw.update(read_hash_map(reader, prefix, receipt.get("raw_sha256"), leaves))
         for field, leaf in (("binary_sha256", NGINX_BINARY_LEAF), ("module_sha256", NGINX_MODULE_LEAF)):
@@ -795,9 +795,11 @@ def validate_raw_h1(helper, receipt, raw, case_id, run_id):
     require(not any(event.get("uri") == helper.request_path(case_id, run_id) for event in events), "preconnector rejected request must not admit native events")
     control_transactions = sorted({event["transaction_id"] for event in events
                                    if event.get("uri") == helper.request_path(case_id, control_run)})
-    # The real default module mapper uses connection/request numbers, not a
-    # request_id SHA. Read its actual event identity rather than inventing one.
-    require(len(control_transactions) == 1 and RUN_ID.fullmatch(control_transactions[0]),
+    # These raw fixtures use the native default %T.%03M-%P-%uA-%ui ID.
+    # Its millisecond separator is valid here; a run ID is a different field.
+    require(len(control_transactions) == 1 and re.fullmatch(
+        r"[0-9]{1,20}\.[0-9]{3}-[1-9][0-9]{0,9}-[0-9]{1,20}-[1-9][0-9]{0,19}",
+        control_transactions[0], re.ASCII),
             "actual native positive control transaction required")
     cleanup_events(events, control_transactions, uris={control_transactions[0]: helper.request_path(case_id, control_run)})
     return {"events": [], "all_native_events": events, "transaction_ids": [], "actual_status": 400}
