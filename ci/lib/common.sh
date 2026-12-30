@@ -406,9 +406,9 @@ EXPAT_PROMPT_EXPECTED_LATEST="$EXPAT_GIT_REF"
 # release and asset URLs derived from them rather than duplicating URLs in
 # workflow or lock files.
 CI_CANONICAL_PYTHON_VERSION="3.15.3"
-CI_CANONICAL_PYYAML_VERSION="6.0.3"
-CI_CANONICAL_PYYAML_SHA256="d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f"
-CI_CANONICAL_PYYAML_ARTIFACT="pyyaml-6.0.3.tar.gz"
+CI_CANONICAL_PYYAML_VERSION="6.0.5"
+CI_CANONICAL_PYYAML_SHA256="0a4ff1cc504d5eb9d6b29df2b701379809d9a98a6d30c09a0ae135feb9b3b5f4"
+CI_CANONICAL_PYYAML_ARTIFACT="pyyaml-6.0.5.tar.gz"
 CI_CANONICAL_PYYAML_PLATFORM="source-pure-python"
 CI_CANONICAL_NODE_VERSION="26.13.0"
 # Keep OSV compatibility limited to exact historical base/version tuples.

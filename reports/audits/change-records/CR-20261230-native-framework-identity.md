@@ -35,11 +35,13 @@ Prepare the narrowly bound native diagnostic entrypoint first, then pin its immu
 
 Existing diagnostic action, canonical source and generated lock, exact workflow contracts, same-revision fuzz source URL, project properties, focused tests and README pair. Only one paired Change Record. No product test selection expansion. The inherited CPython/common-version publishers remain restricted to the original repository and inactive here pending separate maintenance setup.
 
+During preparation, owner-merged dependency PR #1 advanced master to `1f0dee3e71734c0ad1fb6c620b9f6aa55a6214ad` with PyYAML 6.0.5 development requirements. The task branch incorporates that merge and aligns the existing canonical/CI source locks with that already selected version. The source archive URL and SHA-256 come from the [official PyPI release metadata](https://pypi.org/pypi/PyYAML/6.0.5/json). The four existing isolated backend wheel pins stay fixed; the real source-install test and updated dependency checks remain delivery gates. Wrong-source rejection tests still alter the actual selected source.
+
 ## Commands and results
 
 Initial public clone and empty-repository bootstrap verified at exact master24a; clean source and no tracked Rust/Cargo files. At source `3fb37e326e63ad83923e1ed428b4b42c4f498313`, all 127 targeted regressions pass: 44 Node diagnostics, 5 frozen callers, 21 Sonar scope/compiler contracts, 30 workflow-source cases, 14 canonical workflow-pin cases and 13 common-pin cases. The native inventory is checked against every source file; a real compiler object/argv probe remains mandatory. Canonical workflow generation, workflow/CI trust checks and the four targeted documentation checks pass. Earlier failed fixture/migration attempts are retained as history; no rejection check was disabled. The local quick-check exceeded the initial 600-second driver budget and is not qualified. A complete run with the repository's 25-minute budget and exact-head CI remain required; results belong in the PR delivery record.
 
-Offline Python is 3.15.3 with PyYAML 6.0.3, matching the versioned contracts. Offline Node is 22.22.1; the GitHub action still requires Node 24, so its live CI is a separate gate.
+Before incorporating dependency PR #1, offline Python was 3.15.3 with PyYAML 6.0.3. After incorporating it, a separate Framework environment successfully installs PyYAML 6.0.5 from the verified source through the unchanged repository installer. Its 13 source-installer, 16 canonical Python-pin and 13 common-pin regressions pass, together with the Python dependency/version contracts and Ruff checks. The final identity tests and exact-head CI must use this updated dependency contract. Offline Node is 22.22.1; the GitHub action still requires Node 24, so its live CI is a separate gate.
 
 ## Security impact
 
