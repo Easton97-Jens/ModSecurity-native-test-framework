@@ -78,6 +78,19 @@ Python/shell syntax, inventory/archive checks and the repository's checksum-
 locked, redacted exact-commit-range secret scan passed. Earlier failed caller
 setups and regression attempts remain retained.
 
+A second fresh 74/74 native operation-layer run passed on exact Framework
+head `2f8b21e279bbb742e63988a67a231b05d9dae687`, with no remaining processes or
+OOM events. These receipts retain their original source identities.
+
+The initial public PR lint found a stale generated package contract catalog.
+Regenerate it with `python ci/tools/generate-framework-contract-catalog.py`;
+`make test-contract-api` then passes all 31 methods, including the installed
+external-consumer CLI and the distinction between Safe log-only and complete
+finite-length terminal output. Inventory expectations remain exact: 169 No-CRS
+cases, 354 total public identities, and 201 YAML identities. This follow-up
+changes only generated API metadata, API regressions and this paired record;
+the native runtime sources and original receipts are unchanged.
+
 ## Security impact
 
 No product security remediation or new deep audit was performed. No gate,
@@ -108,6 +121,6 @@ qualification requires the official Framework pin and a fresh complete run.
 
 ## Final diff and review status
 
-Private task-owned candidate. Final metadata checks, native retests and current
-CI results must precede delivery. No merge, release or advisory publication is
-claimed. The separately prepared Reader-flush patch is excluded.
+Published as Draft Framework PR #4 after explicit maintainer approval. Current
+head-bound CI must pass before integration. No merge, release or advisory
+publication is claimed. The separately prepared Reader-flush patch is excluded.

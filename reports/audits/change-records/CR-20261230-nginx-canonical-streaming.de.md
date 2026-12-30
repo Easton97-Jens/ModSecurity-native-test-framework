@@ -83,6 +83,20 @@ Python-/Shell-Syntax, Inventar-/Archivprüfungen und der Repository-eigene, per
 Prüfsumme gesperrte und redigierte Secrets-Scan des exakten Commitbereichs
 bestehen. Frühere fehlerhafte Aufruferaufbauten und Regressionen bleiben erhalten.
 
+Ein zweiter frischer nativer Einzelprüflauf besteht 74/74 auf exakt Framework
+`2f8b21e279bbb742e63988a67a231b05d9dae687`, ohne Restprozesse oder OOM-Ereignisse.
+Diese Belege behalten ihre ursprüngliche Quellenidentität.
+
+Der erste öffentliche PR-Lint fand einen veralteten generierten Paket-
+Vertragskatalog. Erneuerung mit
+`python ci/tools/generate-framework-contract-catalog.py`; anschließend bestehen
+alle 31 Methoden von `make test-contract-api`, einschließlich installierter
+externer CLI und der Unterscheidung zwischen Safe-Log-only und vollständiger
+endlicher Abschlussantwort. Die Inventarerwartungen bleiben exakt: 169 No-CRS-
+Fälle, insgesamt 354 öffentliche Identitäten und 201 YAML-Identitäten. Dieser
+Nachtrag ändert nur generierte API-Metadaten, API-Regressionen und diesen
+gepaarten Record; native Runtime-Quellen und Originalbelege bleiben unverändert.
+
 ## Sicherheitsauswirkung
 
 Keine Produktsicherheitskorrektur und keine neue Tiefenprüfung. Gates,
@@ -115,7 +129,7 @@ benötigt den offiziellen Framework-Pin und einen neuen vollständigen Lauf.
 
 ## Finaler Diff- und Review-Status
 
-Privater aufgabeneigener Kandidat. Abschließende Metadatenprüfungen, native
-Wiederholungen und aktuelle CI müssen der Auslieferung vorausgehen. Kein Merge,
+Nach ausdrücklicher Maintainerfreigabe als Framework-Draft-PR #4 veröffentlicht.
+Die aktuelle headgebundene CI muss vor Integration bestehen. Kein Merge,
 Release und keine Advisory-Veröffentlichung werden behauptet. Der zuvor separat
 vorbereitete Reader-Flush-Patch bleibt ausgeschlossen.

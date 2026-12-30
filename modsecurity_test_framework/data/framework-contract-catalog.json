@@ -6636,6 +6636,71 @@
       "catalogs": [
         "no-crs-baseline"
       ],
+      "display_name": "Complete local Safe response with an actual post-commit Phase-4 log-only decision",
+      "expectation": {
+        "conditions": [
+          {
+            "action": "log_only",
+            "http_status": 200,
+            "kind": "intervention",
+            "rule_ids": [
+              1100301
+            ]
+          },
+          {
+            "fields": [
+              "event",
+              "message_id",
+              "rule_id",
+              "phase",
+              "http_status",
+              "requested_action",
+              "actual_action",
+              "original_http_status",
+              "visible_http_status",
+              "headers_sent",
+              "response_committed",
+              "connection_aborted",
+              "eos_seen",
+              "body_bytes_seen",
+              "body_bytes_inspected"
+            ],
+            "kind": "event"
+          }
+        ],
+        "kind": "compound"
+      },
+      "framework_test_id": "no-crs-baseline:phase4_safe_local_response",
+      "phase": 4,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "response_body_buffered",
+        "phase4",
+        "phase4_rule_evaluation",
+        "late_intervention",
+        "late_intervention_log_only",
+        "late_intervention_status_metadata",
+        "event_jsonl"
+      ],
+      "scenario_category": "full-lifecycle-late-intervention",
+      "sources": [
+        {
+          "kind": "no_crs_catalog",
+          "path": "tests/cases/no-crs-baseline/catalog.json"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": null,
+        "portable": null,
+        "requires_crs": false
+      },
+      "area": "no-crs-baseline",
+      "catalogs": [
+        "no-crs-baseline"
+      ],
       "display_name": "Phase-4 status metadata distinguishes requested and visible states",
       "expectation": {
         "conditions": [
@@ -10384,7 +10449,7 @@
       "catalogs": [
         "framework-yaml"
       ],
-      "display_name": "Canonical NGINX strict-mode post-commit Phase-4 connection abort",
+      "display_name": "Strict terminal Content-Length response with a native abort after complete delivery",
       "expectation": {
         "conditions": [
           {
@@ -10396,8 +10461,8 @@
             ]
           },
           {
-            "kind": "transport",
-            "state": "connection_aborted"
+            "kind": "response_body",
+            "state": "matched"
           },
           {
             "fields": [

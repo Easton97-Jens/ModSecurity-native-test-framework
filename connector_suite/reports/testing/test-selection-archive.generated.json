@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6562,
+  "on_demand_definition_count": 6563,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8958,6 +8958,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_external_json_only_cli_supports_all_operations",
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_full_no_crs_catalog_is_available",
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_package_catalog_covers_all_declared_framework_sources",
+        "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_streaming_safe_and_terminal_fixture_have_distinct_expectations",
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_existing_crs_profile_contract_is_available",
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_http_status_test_has_a_typed_expectation",
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_action_configuration_and_lifecycle_tests_remain_non_http",
@@ -8979,7 +8980,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_direct_legacy_module_load_no_longer_loses_its_sibling"
       ],
       "source": "framework/tests/contract_api/test_public_contract_api.py",
-      "source_sha256": "e35eba9026d971130aafd6179a0393f2b8fff8a8fe35e1c8d883a2af020862c9"
+      "source_sha256": "fa32937eb0fb448594f643d193d8aad4d4ceaf98b2a38ded6dbfcae5bf616c5e"
     },
     {
       "contains_selected_definitions": [],
