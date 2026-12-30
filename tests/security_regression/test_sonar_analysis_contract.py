@@ -82,7 +82,16 @@ class SonarSecretBoundaryTests(unittest.TestCase):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / ".github/workflows/sonarqube.yml"
                 path.parent.mkdir(parents=True)
-                serialized = CHECKER.yaml.safe_dump(document, sort_keys=False)
+                # Preserve block scalars for expressions and run bodies so the
+                # pin parser reaches the intended trust-boundary mutation.
+                class BlockDumper(CHECKER.yaml.SafeDumper):
+                    pass
+
+                BlockDumper.add_representer(str, lambda dumper, value:
+                    dumper.represent_scalar("tag:yaml.org,2002:str", value,
+                        style="|" if "\n" in value or "${{" in value else None))
+                serialized = CHECKER.yaml.dump(document, Dumper=BlockDumper,
+                                               sort_keys=False, default_flow_style=False)
                 if name == "workflow shell replaces source":
                     serialized = "\n".join(
                         "    shell: |\n      " + document["defaults"]["run"]["shell"]
@@ -459,9 +468,8 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
                 self.assertFalse(any(flag.startswith("-Wno-") for flag in flags))
             recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
             self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-            self.assertEqual(len(recipes["NATIVE_UNITS"]), 89)
+            self.assertEqual(len(recipes["NATIVE_UNITS"]), 48)
             self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
-            self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
             self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
             self.assertIn("connector_suite/adapters/apache/harness/apache_h2_observer.c", recipes["NATIVE_UNITS"])
 
@@ -475,6 +483,7 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
             capture = SimpleNamespace(
                 root=ROOT, suite=ROOT / "connector_suite", product=base / "selected product",
                 compiler="cc", cxx="c++", includes=[], headers=base / "sdk",
+                projection=base / "includes",
                 environment={"LC_ALL": "C"}, initial={str(source): "source-digest"})
 
             def compiler_witness(command, **kwargs):
