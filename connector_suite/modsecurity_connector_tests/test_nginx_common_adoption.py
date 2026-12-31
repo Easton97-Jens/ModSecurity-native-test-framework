@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.checker_fixture_repository import fixture_environment
+from modsecurity_connector_tests.c_source_contract import nginx_streams_responses
 
 
 ROOT = connector_root()
@@ -713,6 +714,8 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
     def test_precommit_const_request_has_identical_checker_result(self) -> None:
         if holds_responses():
             self.skipTest("bound Parent replaced the first-chain decision by the response hold")
+        if nginx_streams_responses(connector_root()):
+            self.skipTest("bound Parent decides no first chain")
 
         def signature(with_const):
             def mutate(repo):
@@ -811,6 +814,18 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
         if "ngx_http_modsecurity_allow_response_headers" not in source.read_text(encoding="utf-8"):
             self.skipTest("bound Parent uses the legacy direct-only path")
         signature = "static ngx_int_t\nngx_http_modsecurity_allow_response_headers"
+        if nginx_streams_responses(connector_root()):
+            # Native scheduling has no gate: any other result breaks the contract.
+            for replacement in ("return NGX_OK;", "return ngx_http_next_header_filter(r);"):
+                with self.subTest(streaming=replacement):
+                    self._assert_rejected(
+                        lambda repo, replacement=replacement: replace_in_function(
+                            repo / "connectors/nginx/src/ngx_http_modsecurity_header_filter.c",
+                            signature, "return ngx_http_modsecurity_forward_headers(r, ctx);",
+                            replacement),
+                        "NGINX response-body filter retains only the direct prepared chain path",
+                    )
+            return
         mode = ("!ngx_http_modsecurity_response_streams(r)" if holds_responses()
                 else "mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF")
         gate = "!mcf->phase4_streaming_only &&\n        "
@@ -2768,11 +2783,8 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
         )
 
     def test_early_return_before_header_mapper_is_rejected(self) -> None:
-        guard = (
-            "    if (ctx->intervention_triggered) {\n"
-            "        return ngx_http_next_header_filter(r);\n"
-            "    }\n\n"
-        )
+        # The first live statement after the intervention guard.
+        mapper = "    ngx_http_modsecurity_validate_response_mapper(ctx, r,\n"
         cases = (
             (
                 "preprocessor",
@@ -2799,8 +2811,8 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
                         / "ngx_http_modsecurity_header_filter.c",
                         "ngx_int_t\n"
                         "ngx_http_modsecurity_header_filter(ngx_http_request_t *r)\n{",
-                        guard,
-                        guard + insertion,
+                        mapper,
+                        insertion + mapper,
                     )
 
                 self._assert_rejected(
@@ -3882,9 +3894,8 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
                 self._assert_rejected(mutate, COLLECTION_TRAVERSAL_MESSAGE)
 
     def test_body_filter_cannot_invoke_chunk_before_direct_chain(self) -> None:
-        direct_chain = (
-            "    return ngx_http_modsecurity_process_response_body_chain(r, in, ctx);\n"
-        )
+        # The reviewed filters keep the chain's result to finish the response.
+        direct_chain = "    status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);\n"
         intermediate_caller = (
             "    static ngx_int_t (*const raw_chunk)(ngx_http_modsecurity_ctx_t *,\n"
             "        u_char *, size_t) = ngx_http_modsecurity_append_response_body_chunk;\n"

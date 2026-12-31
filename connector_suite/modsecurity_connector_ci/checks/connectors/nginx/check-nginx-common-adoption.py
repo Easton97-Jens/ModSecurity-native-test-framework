@@ -3280,6 +3280,7 @@ STREAMING_DISPATCH_FUNCTIONS = (('body_c', 'ngx_int_t\nngx_http_modsecurity_body
 
 body_filter_streaming_is_direct = (
     re.search(r'^#define\s+NGX_HTTP_MODSECURITY_PHASE4_STREAMING\s+1$', common_h, re.M) is not None
+    and header_encoding_is_reviewed and header_forwarding_is_reviewed
     and all(c_reviewed_contract_pattern(c_all_branch_function(STREAMING_DISPATCH_CONTRACT, signature)).fullmatch(
         c_all_branch_function(body_c if part == 'body_c' else header_c, signature)) is not None
         for part, signature in STREAMING_DISPATCH_FUNCTIONS)

@@ -42,6 +42,7 @@ class NginxAuditResultPointerTest(unittest.TestCase):
             PYTHON_BIN=sys.executable,
             CASE_CLI=str(self.case_cli),
             CASE_INFO_CAPTURE=str(self.capture),
+            LOG_DIR=str(self.root),
         )
         env.pop("AUDIT_LOG_FILE", None)
         if audit_log is not None:
@@ -56,7 +57,9 @@ class NginxAuditResultPointerTest(unittest.TestCase):
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
         args = json.loads(self.capture.read_text(encoding="utf-8"))
-        self.assertEqual(args[args.index("--output-root") + 1], str(self.output.parent))
+        # The validated log root bounds the result. A root taken from the result
+        # path itself would authorize every path.
+        self.assertEqual(args[args.index("--output-root") + 1], str(self.root))
         return args
 
     def test_result_uses_the_distinct_server_audit_log(self) -> None:

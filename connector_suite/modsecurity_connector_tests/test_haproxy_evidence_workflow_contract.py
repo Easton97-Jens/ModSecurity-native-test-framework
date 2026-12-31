@@ -9,6 +9,7 @@ and that the remaining privileged step keeps the same privilege boundary.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 
+import argparse
 import hashlib
 from pathlib import Path
 import re
@@ -120,6 +121,10 @@ class HaproxyEvidenceWorkflowContractTests(unittest.TestCase):
             str(source_path("ci/runtime/lifecycle/with-crs-no-mrts-profile.py", root=ROOT))
         )
         self.assertIn("haproxy", profile["UNQUALIFIED_NATIVE_CONNECTORS"])
+        # A listed name alone proves nothing: the receipt producer must refuse it.
+        for connector, reason in (("haproxy", "no verified host target"), ("other", "outside the qualified")):
+            with self.subTest(connector=connector), self.assertRaisesRegex(profile["ProfileError"], reason):
+                profile["produce"](argparse.Namespace(connector=connector))
 
     def test_only_privileged_step_drops_to_the_runner_before_checkout_python(self) -> None:
         overview = self.step_script("Write connector runtime overview")

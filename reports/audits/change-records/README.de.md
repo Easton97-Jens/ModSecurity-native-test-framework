@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Fehlschlagende Connector-Testmodule repariert (31.12.2026)](CR-20261231-connector-test-module-repair.de.md)
 - [Test für die Logdatei-Sperre in Apache (31.12.2026)](CR-20261231-apache-log-file-lock-test.de.md)
 - [Unbenutzter Connector-Code ist optional (2026-12-31)](CR-20261231-optional-unused-product-code.de.md)
 - [Capabilities für Audit-Log und Reload (31.12.2026)](CR-20261231-audit-log-config-reload-capabilities.de.md)

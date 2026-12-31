@@ -85,6 +85,24 @@ class RouteQualityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate catalog case identity"):
             DRIVER.selected_invocations([row, row], [])
 
+    def test_only_selected_cases_with_their_exact_descriptor_are_dispatched(self):
+        rows = [{"case_id": case, "native_invocations": {"nginx": contract}}
+                for case, contract in DRIVER.CONTRACTS.items()]
+        everything = list(DRIVER.CONTRACTS)
+        self.assertEqual(DRIVER.selected_invocations(rows, everything), everything)
+        self.assertEqual(DRIVER.selected_invocations(rows, everything[:1]), everything[:1])
+        self.assertEqual(DRIVER.selected_invocations(rows, []), [])
+        first = everything[0]
+        with self.assertRaisesRegex(ValueError, "missing from registry"):
+            DRIVER.selected_invocations(rows[1:], [first])
+        with self.assertRaisesRegex(ValueError, "lacks its required registry descriptor"):
+            DRIVER.selected_invocations([{"case_id": first}], [first])
+        changed = {"nginx": {**DRIVER.CONTRACTS[first], "operation": "other"}}
+        with self.assertRaisesRegex(ValueError, "differs from the closed host contract"):
+            DRIVER.selected_invocations([{"case_id": first, "native_invocations": changed}], [first])
+        with self.assertRaisesRegex(ValueError, "unknown native case"):
+            DRIVER.command("not_a_case", {}, "run", {}, {})
+
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
     def load_tests(loader, standard_tests, pattern):

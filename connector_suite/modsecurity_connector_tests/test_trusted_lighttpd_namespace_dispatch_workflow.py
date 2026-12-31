@@ -7,6 +7,8 @@ import json
 import re
 import unittest
 
+import yaml
+
 
 ROOT = connector_root()
 WORKFLOW = test_root() / '.github/workflows/connector-trusted-lighttpd-namespace.yml'
@@ -877,6 +879,30 @@ class TrustedLighttpdNamespaceDispatchWorkflowTest(unittest.TestCase):
         )
         self.assertEqual(revision, lock["framework_sha"])
         self.assertNotIn("run:", parent)
+        # BaseLoader keeps every scalar as text, including the "on" key.
+        caller = yaml.load(parent, Loader=yaml.BaseLoader)
+        self.assertEqual(list(caller["on"]), ["workflow_dispatch"])
+        inputs = caller["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual({name: (item["required"], item["type"]) for name, item in inputs.items()},
+                         {"target": ("true", "string"), "on_demand": ("true", "boolean")})
+        self.assertEqual(caller["permissions"], {})
+        self.assertEqual(list(caller["jobs"]), ["framework"])
+        job = caller["jobs"]["framework"]
+        self.assertEqual(set(job), {"permissions", "uses", "with"})
+        self.assertEqual(job["permissions"], {"contents": "read", "statuses": "write"})
+        self.assertEqual(job["with"], {name: "${{ inputs." + name + " }}" for name in inputs})
+
+    def test_both_target_forms_bind_base_and_head_to_the_canonical_repository(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        resolve = text.split("      - id: resolve-target\n", 1)[1].split("\n      - id: ", 1)[0]
+        for side in ("base", "head"):
+            with self.subTest(side=side):
+                self.assertEqual(
+                    re.findall(rf"\.{side}\.repo\.full_name\s*(.*?)\)?$", resolve, re.MULTILINE),
+                    ["== $expected_repository"] * 2,
+                )
+        self.assertEqual(resolve.count('.state == "open"'), 2)
+        self.assertEqual(resolve.count('.base.ref == "master"'), 2)
 
     def test_representative_boundary_mutations_fail_closed(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
