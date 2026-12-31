@@ -20,7 +20,11 @@ class ProtectedExactHeadWorkflowContractTests(unittest.TestCase):
         self.assertIn("workflow_call:", self.text)
         parent = PARENT_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", parent)
-        self.assertIn("ModSecurity-test-Framework/.github/workflows/connector-protected-nginx-exact-head.yml@", parent)
+        self.assertRegex(
+            parent,
+            r"(?m)^    uses: Easton97-Jens/ModSecurity-native-test-framework/\.github/workflows/"
+            r"connector-protected-nginx-exact-head\.yml@[0-9a-f]{40}$",
+        )
         self.assertIn("github.ref_protected == true", self.text)
         self.assertIn("github.repository == 'Easton97-Jens/ModSecurity-conector'", self.text)
         self.assertIn("github.actor == 'Easton97-Jens'", self.text)

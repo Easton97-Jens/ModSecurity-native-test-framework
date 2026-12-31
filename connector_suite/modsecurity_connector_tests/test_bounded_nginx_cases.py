@@ -6,6 +6,7 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import time
 from types import SimpleNamespace
@@ -166,7 +167,7 @@ class BoundedNginxCasesTests(unittest.TestCase):
             self.assertEqual(list(receipt.iterdir()), [])
 
     def test_native_complete_catalog_counts_and_variants(self):
-        for variant, count in (("no-crs", 60), ("with-crs", 61)):
+        for variant, count in (("no-crs", 59), ("with-crs", 60)):
             with self.subTest(variant=variant):
                 cases = COORDINATOR.discover_cases(variant)
                 self.assertEqual(len(cases), count)
@@ -180,10 +181,43 @@ class BoundedNginxCasesTests(unittest.TestCase):
         self.assertEqual(env["NO_CRS_BASELINE"], "")
         self.assertNotIn("LD_PRELOAD", env)
 
+    def test_every_python_helper_gets_only_the_two_exact_import_roots(self):
+        framework = COORDINATOR.FRAMEWORK
+        expected = {"CONNECTOR_ROOT": str(ROOT), "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+                    "TEST_ROOT": str(framework), "FRAMEWORK_ROOT": str(framework),
+                    "PYTHONPATH": f"{framework}:{framework / 'connector_suite'}",
+                    "PYTHONSAFEPATH": "1", "PYTHONNOUSERSITE": "1"}
+        with mock.patch.dict(os.environ, {"PYTHONPATH": "/evil", "PYTHONHOME": "/evil"}):
+            env = COORDINATOR.native_environment("no-crs")
+        self.assertEqual({key: env[key] for key in expected}, expected)
+        self.assertNotIn("PYTHONHOME", env)
+
+    def test_committed_identity_covers_every_executed_framework_source(self):
+        checked = []
+        with mock.patch.object(COORDINATOR.PINS, "verify_framework_revision_pins"), \
+                mock.patch.object(COORDINATOR, "verify_source_blobs",
+                                  side_effect=lambda root, prefixes: checked.append((root, prefixes))):
+            COORDINATOR.verify_committed_inputs("a" * 40)
+        self.assertEqual([root for root, _ in checked], [ROOT, COORDINATOR.FRAMEWORK])
+        for root, prefixes in checked:
+            tree = [str(path) for _, _, path in COORDINATOR.source_tree(root)]
+            for prefix in prefixes:
+                # A prefix without files would silently verify nothing.
+                self.assertTrue(any(path.startswith(prefix) for path in tree), prefix)
+        pins = str(Path(COORDINATOR.PINS.__file__).relative_to(ROOT))
+        self.assertTrue(pins.startswith(checked[0][1]), pins)
+        framework_prefixes = checked[1][1]
+        for source in (Path(COORDINATOR.__file__), COORDINATOR.HARNESS, COORDINATOR.CASE_CLI,
+                       Path(COORDINATOR.LAUNCHER.__file__),
+                       Path(COORDINATOR.GROUPS.__file__),
+                       COORDINATOR.FRAMEWORK / "modsecurity_test_framework/connector_context.py"):
+            relative = str(source.relative_to(COORDINATOR.FRAMEWORK))
+            self.assertTrue(relative.startswith(framework_prefixes), relative)
+
     def test_discovery_rejects_wrong_count_duplicate_and_escaping_case(self):
         safe = COORDINATOR.FRAMEWORK / "tests/cases/request/headers/phase1_header_block.yaml"
-        for cases in ([safe], [safe] * 60,
-                      [COORDINATOR.FRAMEWORK / "tests/cases" / f"case-{index}.yaml" for index in range(59)] + [Path("/etc/passwd.yaml")]):
+        for cases in ([safe], [safe] * 59,
+                      [COORDINATOR.FRAMEWORK / "tests/cases" / f"case-{index}.yaml" for index in range(58)] + [Path("/etc/passwd.yaml")]):
             with self.subTest(cases=cases[-1]), mock.patch.object(COORDINATOR, "run_fixed", return_value=("\n".join(map(str, cases)) + "\n").encode()), mock.patch.object(COORDINATOR, "regular_bytes", return_value=b"name: fixture"):
                 with self.assertRaises((COORDINATOR.CaseRunError, COORDINATOR.LAUNCHER.FunctionalALaunchError)):
                     COORDINATOR.discover_cases("no-crs")
@@ -205,13 +239,18 @@ class BoundedNginxCasesTests(unittest.TestCase):
 
     def test_case_environment_keeps_fixed_entry_and_private_paths(self):
         case = COORDINATOR.FRAMEWORK / "tests/cases/request/headers/phase1_header_block.yaml"
-        values = COORDINATOR.case_environment({"LD_PRELOAD": "evil", "PYTHONPATH": "evil", "BASH_ENV": "evil",
+        revision = os.environ["CONNECTOR_REVISION"]
+        values = COORDINATOR.case_environment({"CONNECTOR_REVISION": revision, "SMOKE_RUN_ID": "run-1",
+                                               "TEST_ROOT": str(COORDINATOR.FRAMEWORK), "LD_PRELOAD": "evil", "PYTHONPATH": "evil", "BASH_ENV": "evil",
                                                "PYTHON": "/evil/python", "CURL": "/evil/curl", "TEST_CASE": "/evil/case"},
                                               case, Path("/private/cases/case-000"), 0)
         self.assertEqual(values["TEST_CASE"], str(case))
         self.assertEqual(values["PYTHON"], "/usr/bin/python3")
         self.assertEqual(values["CURL"], "/usr/bin/curl")
         self.assertEqual(values["RUN_ONE_CASE"], "1")
+        # The harness refuses to start without these three explicit identities.
+        self.assertEqual((values["CONNECTOR_REVISION"], values["TEST_ROOT"], values["SMOKE_RUN_ID"]),
+                         (revision, str(COORDINATOR.FRAMEWORK), "run-1"))
         self.assertEqual(values["NGINX_HOSTED_FUNCTIONAL_A"], "1")
         self.assertEqual(values["LOG_DIR"], "/private/cases/case-000/harness/logs")
         for key in ("LD_PRELOAD", "PYTHONPATH", "BASH_ENV"):
@@ -324,8 +363,14 @@ class BoundedNginxCasesTests(unittest.TestCase):
             with mock.patch.object(COORDINATOR.LAUNCHER, "build_root_command", return_value=base), mock.patch.object(COORDINATOR, "runtime_digest", return_value="1" * 64), mock.patch.object(COORDINATOR, "catalog_digest", return_value="2" * 64):
                 command = COORDINATOR.build_root_command({"VERIFIED_RUN_ROOT": str(root), "BUILD_ROOT": str(build), "SOURCE_ROOT": str(source), "SECRET": "must-not-cross"}, "no-crs", [])
             self.assertEqual(command[:4], ["/usr/bin/sudo", "-n", "/usr/bin/env", "-i"])
-            self.assertEqual(command[-6:], ["/usr/bin/python3", "-I", str(source_path('ci/runtime/lifecycle/run-bounded-nginx-cases.py', root=ROOT)), "--root-runtime", "--variant", "no-crs"])
+            self.assertEqual(command[-6:], ["/usr/bin/python3", "-P", str(source_path('ci/runtime/lifecycle/run-bounded-nginx-cases.py', root=ROOT)), "--root-runtime", "--variant", "no-crs"])
             self.assertFalse(any("SECRET" in item or "must-not-cross" in item for item in command))
+            # The root entry must be able to import with nothing but its own environment.
+            assignments = [item for item in command[4:-6]]
+            started = subprocess.run(["/usr/bin/env", "-i", *assignments, *command[-6:-3], "--help"],
+                                     cwd="/", capture_output=True, text=True, timeout=30, check=False)
+            self.assertEqual(started.returncode, 0, started.stderr)
+            self.assertIn("--variant", started.stdout)
 
     def test_invalid_root_variant_is_rejected_before_launcher_or_path_actions(self):
         with mock.patch.object(COORDINATOR.LAUNCHER, "build_root_command") as launcher:
@@ -457,7 +502,8 @@ class BoundedNginxCasesTests(unittest.TestCase):
             self.assertIs(COORDINATOR.PINS._git, COORDINATOR.git_value)
 
     def test_modified_transitive_runtime_path_helper_blocks_before_root_handoff(self):
-        relative = Path("ci/lib/runtime_path_utils.py")
+        relative = Path("connector_suite/modsecurity_connector_ci/lib/runtime_path_utils.py")
+        self.assertTrue((COORDINATOR.FRAMEWORK / relative).is_file())
         with tempfile.TemporaryDirectory() as temporary:
             repository = Path(temporary)
             target = repository / relative
@@ -465,11 +511,12 @@ class BoundedNginxCasesTests(unittest.TestCase):
             target.write_bytes(b"modified helper")
             with mock.patch.object(COORDINATOR, "source_tree", return_value=[("100644", "a" * 40, relative)]), mock.patch.object(COORDINATOR, "git_value", return_value=b"committed helper"):
                 with self.assertRaises(COORDINATOR.CaseRunError):
-                    COORDINATOR.verify_source_blobs(repository, ("ci/lib/runtime_path_utils.py",))
+                    COORDINATOR.verify_source_blobs(repository, (str(relative),))
         with mock.patch.object(COORDINATOR.PINS, "verify_framework_revision_pins"), mock.patch.object(COORDINATOR, "verify_source_blobs") as verify:
             COORDINATOR.verify_committed_inputs("a" * 40)
-            parent_call = verify.call_args_list[0]
-            self.assertIn("ci/lib/runtime_path_utils.py", parent_call.args[1])
+            framework_call = verify.call_args_list[1]
+            self.assertEqual(framework_call.args[0], COORDINATOR.FRAMEWORK)
+            self.assertTrue(str(relative).startswith(framework_call.args[1]))
 
     def test_crs_include_tree_refuses_untracked_fifo_before_native_configuration(self):
         with tempfile.TemporaryDirectory() as temporary:

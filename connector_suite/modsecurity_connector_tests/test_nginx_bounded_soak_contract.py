@@ -1,5 +1,5 @@
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path, test_root
 
 import re
 import unittest
@@ -7,7 +7,11 @@ import unittest
 
 ROOT = connector_root()
 HARNESS = source_path('connectors/nginx/harness/run_nginx_smoke.sh', root=ROOT)
-MAKEFILE = source_path('Makefile', root=ROOT)
+CONNECTOR_MAKEFILE = ROOT / 'Makefile'
+MAKEFILE = test_root() / 'connector_suite/connector.mk'
+# The Connector owns no copy of these targets; it only delegates to the pinned suite.
+DELEGATION = '$(MAKE) --no-print-directory -f "$(TEST_ROOT)/connector_suite/connector.mk" -C "$(CONNECTOR_ROOT)" "$@"'
+ON_DEMAND_GUARD = "$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))\n"
 
 
 class NginxBoundedSoakContractTest(unittest.TestCase):
@@ -123,11 +127,16 @@ class NginxBoundedSoakContractTest(unittest.TestCase):
     def test_opt_in_make_target_uses_the_existing_framework_wrapper_only(self) -> None:
         makefile = MAKEFILE.read_text(encoding="utf-8")
         target = re.search(
-            r"(?ms)^soak-nginx: check-framework prepare-runtime-components\n(?P<recipe>\t[^\n]+)$",
+            r"(?ms)^soak-nginx: check-framework prepare-runtime-components\n(?P<recipe>(?:\t[^\n]+\n)+)",
             makefile,
         )
         self.assertIsNotNone(target)
         recipe = target.group("recipe")
+        self.assertTrue(recipe.startswith("\t" + ON_DEMAND_GUARD), recipe)
+        self.assertEqual(recipe.count("\n"), 2)
+        connector_makefile = CONNECTOR_MAKEFILE.read_text(encoding="utf-8")
+        self.assertIn(DELEGATION, connector_makefile)
+        self.assertNotIn("soak-nginx", connector_makefile)
         for required in (
             "MSCONNECTOR_SMOKE_STAGE=bounded_soak",
             "MODSECURITY_TEST_VARIANT=no-crs",

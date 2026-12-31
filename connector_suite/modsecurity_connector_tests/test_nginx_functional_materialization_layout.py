@@ -289,11 +289,15 @@ class NginxFunctionalMaterializationLayoutTest(unittest.TestCase):
                 '"$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-native-first-byte.sh"',
                 '"' + str(first_byte) + '"',
             )
+            call_logs = invocation / "first-byte-call-logs"
+            call_logs.mkdir()
             environment = {
                 "PATH": os.defpath, "PYTHON": sys.executable,
                 "PYTHONDONTWRITEBYTECODE": "1",
                 "CONNECTOR_ROOT": str(ROOT), "FRAMEWORK_ROOT": str(FRAMEWORK_ROOT),
                 "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+                "NO_CRS_RUN_ID": "path-test",
+                "LOG_DIR": str(call_logs),
                 "TEST_ROOT": str(FRAMEWORK_ROOT),
                 "PYTHONSAFEPATH": "1",
                 "PYTHONPATH": str(FRAMEWORK_ROOT) + os.pathsep + str(FRAMEWORK_ROOT / "connector_suite"),
@@ -316,9 +320,13 @@ class NginxFunctionalMaterializationLayoutTest(unittest.TestCase):
                 ["sh", "-eu", "-c", call], env=environment,
                 check=False, capture_output=True, text=True,
             )
-            self.assertEqual(result.returncode, 78, result.stderr)
-            self.assertIn("materialized-first-byte=", result.stdout)
-            self.assertIn("control-root=" + environment["CONNECTOR_RUN_ROOT"], result.stdout)
+            # The runner keeps both streams in its own bounded log files.
+            self.assertEqual((result.stdout, result.stderr), ("", ""))
+            stdout = (call_logs / "native-first-byte.stdout.log").read_text(encoding="utf-8")
+            stderr = (call_logs / "native-first-byte.stderr.log").read_text(encoding="utf-8")
+            self.assertEqual(result.returncode, 78, stderr)
+            self.assertIn("materialized-first-byte=", stdout)
+            self.assertIn("control-root=" + environment["CONNECTOR_RUN_ROOT"], stdout)
             output_root = Path(paths["STAGE_BUILD_ROOT"])
             rules = Path(paths["STAGE_RUNTIME_ROOT"]) / "first-byte-nginx/conf/modsecurity-smoke.conf"
             self.assertTrue(rules.is_file())

@@ -1,6 +1,10 @@
 """Real loopback HTTP controls for the NGINX case request driver."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path, test_root
 
+import json
+import os
+from pathlib import Path
+import sys
 import unittest
 
 if __package__:
@@ -10,12 +14,25 @@ else:
 
 
 HARNESS = source_path("connectors/nginx/harness/run_nginx_smoke.sh", root=connector_root())
+CASE = test_root() / "tests/cases/no-crs-baseline/empty_header_value.yaml"
 
 
 class NginxEmptyHeaderDriverTest(header_driver_test_support.RealHeaderDriverCase):
     harness = HARNESS
     shell_helpers = "validate_nginx_request_output_path() { :; }\n"
-    environment_options = {"NGINX_DOWNSTREAM_PROTOCOL": "http1", "SEND_CASE_MAX_TIME_SECONDS": "2"}
+    environment_options = {"NGINX_DOWNSTREAM_PROTOCOL": "http1", "SEND_CASE_MAX_TIME_SECONDS": "2",
+                           "PYTHON_BIN": sys.executable, "CASE_CLI": str(test_root() / "tests/runners/case_cli.py"),
+                           "TEST_CASE": str(CASE), "RESULT_RUN_ID": "header-driver-1",
+                           "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+                           "PYTHONPATH": str(test_root()), "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+
+    def after_request(self, attempt: Path) -> None:
+        # The real driver brackets this one request with the real case CLI.
+        window = json.loads((attempt / "request-window.json").read_text(encoding="utf-8"))
+        self.assertEqual(window["state"], "completed")
+        self.assertEqual((window["run_id"], window["source_revision"]),
+                         ("header-driver-1", os.environ["CONNECTOR_REVISION"]))
+        self.assertEqual(window["event_log"], str(attempt / "phase4.log"))
 
 
 

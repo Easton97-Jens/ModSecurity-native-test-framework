@@ -1,7 +1,7 @@
 """Static and local-contract coverage for the opt-in NGINX Memcheck path."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source, test_root
 
 import json
 import os
@@ -16,7 +16,11 @@ from unittest import mock
 ROOT = connector_root()
 HARNESS = source_path('connectors/nginx/harness/run_nginx_smoke.sh', root=ROOT)
 TEMPLATE = source_path('connectors/nginx/harness/nginx_smoke.conf', root=ROOT)
-MAKEFILE = source_path('Makefile', root=ROOT)
+CONNECTOR_MAKEFILE = ROOT / 'Makefile'
+MAKEFILE = test_root() / 'connector_suite/connector.mk'
+# The Connector owns no copy of these targets; it only delegates to the pinned suite.
+DELEGATION = '$(MAKE) --no-print-directory -f "$(TEST_ROOT)/connector_suite/connector.mk" -C "$(CONNECTOR_ROOT)" "$@"'
+ON_DEMAND_GUARD = "$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))\n"
 SUMMARIZER = source_path('ci/runtime/common/summarize-nginx-memcheck.py', root=ROOT)
 SUPPRESSIONS = source_path('connectors/nginx/harness/valgrind-nginx-core-1.31.2.supp', root=ROOT)
 
@@ -278,16 +282,22 @@ class NginxMemcheckHarnessContractTests(unittest.TestCase):
         self.assertIn("raw-payload-free", self.summarizer)
 
     def test_make_target_is_opt_in_h1_and_uses_existing_wrapper(self) -> None:
-        self.assertIn(".PHONY: memcheck-nginx", self.makefile)
+        self.assertRegex(self.makefile, r"(?m)^\.PHONY:.*\bmemcheck-nginx\b")
         target = self.makefile.split("memcheck-nginx: check-framework prepare-runtime-components", 1)[1]
-        target = target.split("\n\nsmoke-envoy:", 1)[0]
+        target = target.split("\n\n", 1)[0]
+        self.assertTrue(target.startswith("\n\t" + ON_DEMAND_GUARD), target)
+        connector_makefile = CONNECTOR_MAKEFILE.read_text(encoding="utf-8")
+        self.assertIn(DELEGATION, connector_makefile)
+        self.assertNotIn("memcheck-nginx", connector_makefile)
         self.assertIn("NGINX_MEMCHECK=1", target)
         self.assertIn("MSCONNECTOR_SMOKE_STAGE=bounded_soak", target)
         self.assertIn("NGINX_PROTOCOL_PROFILE=h1", target)
         self.assertIn("NGINX_DOWNSTREAM_PROTOCOL=http1", target)
         self.assertIn("NGINX_SOAK_CONCURRENCY=1", target)
         self.assertIn('sh "$(FRAMEWORK_ROOT)/ci/runtime/run-nginx-smoke.sh"', target)
-        self.assertNotIn("memcheck-nginx", self.makefile.split("test:", 1)[1].split("\n", 1)[0])
+        self.assertNotRegex(
+            self.makefile, r"(?m)^(?:test|smoke-nginx|quick-check):[^\n]*\bmemcheck-nginx\b"
+        )
 
     def test_summarizer_keeps_log_pid_matching_ascii_only(self) -> None:
         self.assertIsNotNone(SUMMARIZER_MODULE.LOG_NAME_RE.fullmatch("valgrind.101.log"))
