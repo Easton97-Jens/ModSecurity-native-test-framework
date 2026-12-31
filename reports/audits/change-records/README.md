@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Test for the Apache log file lock (2026-12-31)](CR-20261231-apache-log-file-lock-test.md)
 - [Unused Connector code is optional (2026-12-31)](CR-20261231-optional-unused-product-code.md)
 - [Capabilities for audit log and reload (2026-12-31)](CR-20261231-audit-log-config-reload-capabilities.md)
 - [Private matrix and CI follow-up (2026-12-27; unpublished)](CR-20261227-matrix-ci-follow-up.md)
