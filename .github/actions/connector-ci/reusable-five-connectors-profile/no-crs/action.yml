@@ -85,7 +85,19 @@ runs:
         parent_commit=$(git rev-parse HEAD)
         framework_commit=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
         test "$parent_commit" = "$GITHUB_SHA"
-        verified_root="$RUNNER_TEMP/ModSecurity-conector-verified/$CI_PROFILE/$parent_commit/$framework_commit/$CONNECTOR/$NO_CRS_RUN_ID"
+        if [ "$CONNECTOR" = nginx ]; then
+          # The NGINX smoke needs a root master and refuses outputs below a
+          # runner-owned ancestor. Give this job one fresh root-owned directory
+          # that others can enter but not list. The build stays unprivileged.
+          test "$(/usr/bin/stat -c '%u:%a' /tmp)" = 0:1777
+          test ! -L /tmp
+          nginx_root=$(/usr/bin/sudo -n /usr/bin/mktemp -d /tmp/ModSecurity-conector-nginx-no-crs.XXXXXX)
+          /usr/bin/sudo -n /bin/chmod 711 "$nginx_root"
+          verified_root="$nginx_root/verified"
+          /usr/bin/sudo -n /usr/bin/install -d -m 700 -o "$(/usr/bin/id -u)" -g "$(/usr/bin/id -g)" "$verified_root"
+        else
+          verified_root="$RUNNER_TEMP/ModSecurity-conector-verified/$CI_PROFILE/$parent_commit/$framework_commit/$CONNECTOR/$NO_CRS_RUN_ID"
+        fi
         build_root="$verified_root/build"
         verified_evidence_root="$verified_root/evidence"
         evidence_root="$verified_evidence_root/no-crs-evidence"
@@ -208,7 +220,12 @@ runs:
       shell: bash -e {0}
       run: |
         set -euo pipefail
-        RUNTIME_EVIDENCE_ROOT="$EVIDENCE_ROOT" make "runtime-smoke-$CONNECTOR"
+        if [ "$CONNECTOR" = nginx ]; then
+          # Only this step uses root; see the script for its boundary.
+          /bin/bash modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-no-crs-isolated.sh
+        else
+          RUNTIME_EVIDENCE_ROOT="$EVIDENCE_ROOT" make "runtime-smoke-$CONNECTOR"
+        fi
 
     - name: Validate canonical evidence and profile receipt
       env:
