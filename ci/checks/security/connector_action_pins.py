@@ -31,9 +31,15 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
         "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
-        "current_sha256": "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
-        "reason": "Reject candidate symlinks before trusted checkout and keep candidate Python imports outside the verified Framework subtree.",
-        "change_record": "CR-20261212-offline-provenance-and-subcases",
+        "current_sha256": "babdfe9df8dba4486f4e4313fc8ac49bece3f9ab3ccf03f4d8a6cad0e867e54e",
+        "reason": "Reject candidate symlinks before trusted checkout and keep candidate Python imports outside the verified Framework subtree. Bind the guard, sources and status target to the current repository names.",
+        "change_record": "CR-20261231-connector-repository-name",
+    },
+    ".github/workflows/connector-protected-nginx-exact-head.yml": {
+        "baseline_sha256": "69075c4982577e1142ac25b418daf067c25195bb45a1bea14743afbead277c76",
+        "current_sha256": "fa7f7da81c2991bb7fa97ab3d05fa91c535c7c60b42d2056c6223babbaf4046d",
+        "reason": "Bind the guard, protected base identity and candidate checkout to the current Connector repository name.",
+        "change_record": "CR-20261231-connector-repository-name",
     },
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml": {
         "baseline_sha256": "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",

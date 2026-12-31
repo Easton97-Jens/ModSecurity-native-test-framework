@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Aktueller Name des Connector-Repositorys (31.12.2026)](CR-20261231-connector-repository-name.de.md)
 - [Fehlschlagende Connector-Testmodule repariert (31.12.2026)](CR-20261231-connector-test-module-repair.de.md)
 - [Root-Bereich für den NGINX-No-CRS-Smoke (31.12.2026)](CR-20261231-nginx-no-crs-root-area.de.md)
 - [Test für die Logdatei-Sperre in Apache (31.12.2026)](CR-20261231-apache-log-file-lock-test.de.md)

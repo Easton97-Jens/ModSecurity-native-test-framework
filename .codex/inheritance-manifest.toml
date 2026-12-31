@@ -32,7 +32,7 @@ parent_sha256 = "9de88fcd03ba2eb797f85061499630c09d7afcc7eeba51e34a69a432c2b2018
 
 [[inherit]]
 id = "PARENT-GIT-POLICY"
-parent_sha256 = "2fe01fa7920e57110327d4bd37e32134757d6b24539184c3cb2252107a95c89a"
+parent_sha256 = "6cae2fc812c9eeee977f96dda2f629e7a9e8dbfc7aea9ecfdd0480517534d593"
 
 [[inherit]]
 id = "PARENT-DELIVERY-AND-CI"

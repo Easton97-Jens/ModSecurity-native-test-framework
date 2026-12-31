@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0ff29b348de1e0083169ec7c19031f280f325b26b17e91f287a98f922179edec",
+  "inventory_sha256": "1babcf3aa63760e58b2035f0ef79e8e7b5a98dc84fd775717fa8ed961ca2bf0c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -4528,7 +4528,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_result_collector.CollectorTests.test_rejects_dispatcher_base_replacement_after_root_attestation"
       ],
       "source": "tests/test_nginx_exact_head_result_collector.py",
-      "source_sha256": "cb369e99e6ed405350a3da50c6b89b4ed931f7846ca4d8d551ee113e4dd09e25"
+      "source_sha256": "877b828f8f183a853d8d5854c530352690b6e742520b064656027bcf22144f03"
     },
     {
       "contains_selected_definitions": [],
@@ -4583,7 +4583,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_partial_subordinate_mapping_rolls_back_and_unbound_worker_is_not_signalled"
       ],
       "source": "tests/test_nginx_exact_head_root_launcher.py",
-      "source_sha256": "da02c61ad58ab7796e87aeab29048ac4dc22152db1ab93744a62e22609a0ea06"
+      "source_sha256": "453d3961626f2e8dab889d03bd477d3caafbd8c8caed019fbc52c603fcbde9b3"
     },
     {
       "contains_selected_definitions": [],
@@ -6456,7 +6456,7 @@
         "modsecurity_connector_tests.test_protected_nginx_exact_head_workflow.ProtectedExactHeadWorkflowContractTests.test_mutation_removes_each_required_guard"
       ],
       "source": "tests/test_protected_nginx_exact_head_workflow.py",
-      "source_sha256": "61d849be6d5466a69b5f645caa381b8ca7b1b2cd19ba61f897884ef957aea75e"
+      "source_sha256": "975bb1382242d0101e4b0a131a4383c07b1fad4d214484d035650ea8afb14cd6"
     },
     {
       "contains_selected_definitions": [],
@@ -7771,7 +7771,7 @@
         "modsecurity_connector_tests.test_trusted_lighttpd_namespace_dispatch_workflow.TrustedLighttpdNamespaceDispatchWorkflowTest.test_representative_boundary_mutations_fail_closed"
       ],
       "source": "tests/test_trusted_lighttpd_namespace_dispatch_workflow.py",
-      "source_sha256": "9e82c8a95a7d1fad8de2915c0a8561edf6ae94e82c1aa50817a7b89550124507"
+      "source_sha256": "cb1accc87c1498e7dfe827b3eecf012871febb0b25114bd7d4b79a5a3dd93428"
     },
     {
       "contains_selected_definitions": [],
@@ -8385,7 +8385,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "aaca8cb31508a88fbec57a1546195be6e3b16593948e2e6f2cc06011df66b7f5"
+      "source_sha256": "2146642b87784b6c1ada7b76dff9b1ea366afd07e85a5cc0de5103976afa2b5a"
     },
     {
       "contains_selected_definitions": [],

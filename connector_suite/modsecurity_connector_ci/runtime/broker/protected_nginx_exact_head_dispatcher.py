@@ -17,9 +17,9 @@ import sys
 from typing import Any
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-CANONICAL_REPOSITORY = "Easton97-Jens/ModSecurity-conector"
-API_ROOT = "https://api.github.com/repos/Easton97-Jens/ModSecurity-conector/pulls/"
-USER_AGENT = "ModSecurity-conector-protected-exact-head-dispatcher"
+CANONICAL_REPOSITORY = "Easton97-Jens/ModSecurity-native-c-cpp"
+API_ROOT = "https://api.github.com/repos/Easton97-Jens/ModSecurity-native-c-cpp/pulls/"
+USER_AGENT = "ModSecurity-native-c-cpp-protected-exact-head-dispatcher"
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_RUN_ID_BYTES = 128
 SHA40_RE = re.compile(r"^(?a:[\da-f]{40})$")

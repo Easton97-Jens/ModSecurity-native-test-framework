@@ -20,7 +20,7 @@ from modsecurity_connector_ci.runtime.broker import protected_nginx_exact_head_b
 
 SHA = "a" * 40
 DIGEST = "b" * 64
-REPO = "Easton97-Jens/ModSecurity-conector"
+REPO = "Easton97-Jens/ModSecurity-native-c-cpp"
 
 
 class CollectorPinContractTests(unittest.TestCase):
