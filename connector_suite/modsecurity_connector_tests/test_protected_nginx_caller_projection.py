@@ -11,7 +11,6 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 import types
 import unittest
@@ -23,6 +22,7 @@ from modsecurity_test_framework import protected_nginx_caller as PROJECTION
 FRAMEWORK = Path(__file__).resolve().parents[2]
 BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
 BROKER_FRAMEWORK_SHA = "99a7985c1be92a2297b1b59208f64df6768f2cbf"
+BROKER_SOURCE = "connector_suite/modsecurity_connector_ci/runtime/broker/nginx_root_broker.py"
 BROKER_SOURCE_SHA256 = "4c85bf823f7c9109706394b422b46a77e24e80808571cb13c7bf1a0a47abf2eb"
 
 
@@ -36,9 +36,10 @@ class ProtectedCallerProjectionTests(unittest.TestCase):
         cls.parent = Path(selected)
         if not (cls.parent / "ci/tools/sync-framework-component-versions.py").is_file():
             raise ValueError("Parent integration tests require the actual Parent checkout")
-        raw = subprocess.check_output([
-            "git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-C", str(cls.parent),
-            "show", BROKER_SHA + ":ci/runtime/broker/nginx_root_broker.py"], timeout=30)
+        # The Framework owns the broker source since the ownership move. The digest
+        # proves that these are the exact bytes of the immutable broker commit,
+        # which only exists in the history of the former Connector repository.
+        raw = (FRAMEWORK / BROKER_SOURCE).read_bytes()
         if hashlib.sha256(raw).hexdigest() != BROKER_SOURCE_SHA256:
             raise ValueError("immutable broker source identity mismatch")
         cls.broker = types.ModuleType("immutable_nginx_caller_contract")

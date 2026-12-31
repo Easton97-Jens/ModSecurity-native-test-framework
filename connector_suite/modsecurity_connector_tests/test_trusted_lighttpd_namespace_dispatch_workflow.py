@@ -3,8 +3,11 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root
 
+import json
 import re
 import unittest
+
+import yaml
 
 
 ROOT = connector_root()
@@ -860,8 +863,46 @@ class TrustedLighttpdNamespaceDispatchWorkflowTest(unittest.TestCase):
         self.assertIn("        type: boolean\n        default: false", parent)
         self.assertNotIn("  pull_request:", parent)
         self.assertNotIn("  pull_request_target:", parent)
-        self.assertIn("ModSecurity-test-Framework/.github/workflows/connector-trusted-lighttpd-namespace.yml@", parent)
+        # The privileged job must come from the canonical Framework at the exact
+        # commit that the Connector also pins as its submodule.
+        calls = re.findall(r"^[ -]*uses:\s*(\S+)", parent, re.MULTILINE)
+        self.assertEqual(len(calls), 1)
+        reference, _, revision = calls[0].partition("@")
+        self.assertEqual(
+            reference,
+            "Easton97-Jens/ModSecurity-native-test-framework/.github/workflows/"
+            "connector-trusted-lighttpd-namespace.yml",
+        )
+        self.assertRegex(revision, r"\A[0-9a-f]{40}\Z")
+        lock = json.loads(
+            (ROOT / "ci/tooling/project-versions.lock.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(revision, lock["framework_sha"])
         self.assertNotIn("run:", parent)
+        # BaseLoader keeps every scalar as text, including the "on" key.
+        caller = yaml.load(parent, Loader=yaml.BaseLoader)
+        self.assertEqual(list(caller["on"]), ["workflow_dispatch"])
+        inputs = caller["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual({name: (item["required"], item["type"]) for name, item in inputs.items()},
+                         {"target": ("true", "string"), "on_demand": ("true", "boolean")})
+        self.assertEqual(caller["permissions"], {})
+        self.assertEqual(list(caller["jobs"]), ["framework"])
+        job = caller["jobs"]["framework"]
+        self.assertEqual(set(job), {"permissions", "uses", "with"})
+        self.assertEqual(job["permissions"], {"contents": "read", "statuses": "write"})
+        self.assertEqual(job["with"], {name: "${{ inputs." + name + " }}" for name in inputs})
+
+    def test_both_target_forms_bind_base_and_head_to_the_canonical_repository(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        resolve = text.split("      - id: resolve-target\n", 1)[1].split("\n      - id: ", 1)[0]
+        for side in ("base", "head"):
+            with self.subTest(side=side):
+                self.assertEqual(
+                    re.findall(rf"\.{side}\.repo\.full_name\s*(.*?)\)?$", resolve, re.MULTILINE),
+                    ["== $expected_repository"] * 2,
+                )
+        self.assertEqual(resolve.count('.state == "open"'), 2)
+        self.assertEqual(resolve.count('.base.ref == "master"'), 2)
 
     def test_representative_boundary_mutations_fail_closed(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")

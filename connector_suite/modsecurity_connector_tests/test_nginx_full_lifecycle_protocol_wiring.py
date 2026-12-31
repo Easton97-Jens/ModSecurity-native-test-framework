@@ -130,9 +130,22 @@ class NginxFullLifecycleProtocolWiringTest(unittest.TestCase):
         self.assertEqual(initialized["cases"], plan["cases"])
         return plan
 
+    def assert_http1_selection(self, plan: dict[str, Any]) -> None:
+        """Pin the count and the four cases that decide it."""
+        self.assertEqual(plan["counts"]["SELECTED"], 128)
+        selections = {case["case_id"]: case["selection_status"] for case in plan["cases"]}
+        self.assertEqual(plan["counts"]["SELECTED"], list(selections.values()).count("SELECTED"))
+        # NGINX proves its local Phase-4 deny with its own case. The three cases
+        # about an upstream deny before the commit belong to the other hosts.
+        for case_id in ("phase4_safe_local_response", "audit_log_contains_rule_id"):
+            self.assertEqual(selections[case_id], "SELECTED", case_id)
+        for case_id in ("deny_response_body_marker_403", "phase4_deny_before_commit",
+                        "phase4_deny_before_commit_if_supported"):
+            self.assertEqual(selections[case_id], "NOT_APPLICABLE", case_id)
+
     def test_standard_make_caller_uses_existing_http1_default(self) -> None:
         plan = self.assert_native_plan(self.invoke(), "http1")
-        self.assertEqual(plan["counts"]["SELECTED"], 129)
+        self.assert_http1_selection(plan)
         calls = [json.loads(line) for line in self.calls.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([call["downstream"] for call in calls], ["http1", "http1"])
 
@@ -144,7 +157,7 @@ class NginxFullLifecycleProtocolWiringTest(unittest.TestCase):
 
     def test_http1_plan_excludes_h2_h3_even_with_capable_fixture(self) -> None:
         plan = self.assert_native_plan(self.invoke(fixture_capabilities=True), "http1")
-        self.assertEqual(plan["counts"]["SELECTED"], 129)
+        self.assert_http1_selection(plan)
         catalog = json.loads((FRAMEWORK / "tests/cases/no-crs-baseline/catalog.json").read_text(encoding="utf-8"))
         selections = {case["case_id"]: case for case in plan["cases"]}
         protocol_cases = [

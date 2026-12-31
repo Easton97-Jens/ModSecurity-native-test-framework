@@ -24,11 +24,13 @@ FUNCTIONS = (
     "apache_intervention_message_id", "apache_intervention_content_type",
     "apache_intervention_body_bytes_seen", "apache_intervention_body_bytes_inspected",
     "apache_intervention_set_http", "apache_event_sink_result", "apache_intervention_write_event",
+    "apache_phase4_response_committed", "apache_response_announced_length",
+    "apache_phase4_holds_response",
     "apache_log_intervention_event", "apache_contract_failure_event_name",
     "apache_contract_failure_reason", "apache_emit_contract_failure_event_with_action",
     "apache_emit_contract_failure_event", "msc_finalize_request_body",
     "apache_add_response_headers", "apache_output_filter_process_headers",
-    "apache_phase4_response_committed", "apache_phase4_abort_response_connection",
+    "apache_phase4_abort_response_connection",
     "apache_phase4_fail_closed", "apache_phase4_finish_response_body",
     "apache_phase4_release_response_brigade",
 )
@@ -40,6 +42,7 @@ PREAMBLE = r'''
 #include "msconnector/event.h"
 #include "msconnector/event_jsonl.h"
 #include "msconnector/native_result.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/rule_id.h"
 #include "connectors/profile_registry.h"
 

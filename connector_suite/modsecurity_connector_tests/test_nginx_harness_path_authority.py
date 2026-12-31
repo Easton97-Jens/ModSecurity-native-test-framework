@@ -105,6 +105,7 @@ class NginxHarnessPathAuthorityTests(unittest.TestCase):
                 "RUNTIME_BASE": str(build_root / "runtime"),
                 "RESULTS_DIR": str(build_root / "results"),
                 "RUN_ONE_CASE": "0",
+                "NO_CRS_RUN_ID": "path-authority-1",
                 "MSCONNECTOR_SMOKE_STAGE": "config_load",
                 variable: str(outside_path),
             }
@@ -140,32 +141,59 @@ class NginxHarnessPathAuthorityTests(unittest.TestCase):
             env = {**os.environ, "PYTHON_BIN": sys.executable,
                    "CASE_CLI": str(framework / "tests/runners/case_cli.py"),
                    "BUILD_ROOT": str(build), "NGINX_HARNESS_WORK_ROOT": str(private),
+                   "LOG_DIR": str(logs),
+                   "RESULT_RUN_ID": "path-authority-1",
                    "MODSECURITY_TEST_VARIANT": "no-crs", "PYTHONDONTWRITEBYTECODE": "1"}
 
             def write_metadata(output: Path, actual_status: str) -> subprocess.CompletedProcess[str]:
-                arguments = (str(case), "blocked" if not actual_status else "pass", actual_status,
-                             str(output), "http_status", "host preflight blocked" if not actual_status else "")
+                arguments = (str(case), "fail" if not actual_status else "pass", actual_status,
+                             str(output), "http_status", "client request failed" if not actual_status else "")
                 return subprocess.run(["sh", "-eu", "-c", function + "\nwrite_case_result " +
                     " ".join(shlex.quote(argument) for argument in arguments)],
                     cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
 
+            def bracket_request(directory: Path) -> None:
+                # The case child writes this receipt around its one request.
+                for phase in ("begin", "end"):
+                    window = subprocess.run([sys.executable, env["CASE_CLI"], "request-window",
+                        "--phase", phase, "--case", str(case),
+                        "--event-log", str(directory / "phase4.log"),
+                        "--receipt", str(directory / "request-window.json"),
+                        "--output-root", str(directory), "--run-id", env["RESULT_RUN_ID"],
+                        "--source-revision", env["CONNECTOR_REVISION"]],
+                        cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(window.returncode, 0, window.stderr)
+
             for actual_status in ("", "403"):
-                output = logs / ("blocked" if not actual_status else "observed") / "result.json"
+                output = logs / ("failed" if not actual_status else "observed") / "result.json"
+                output.parent.mkdir()
+                bracket_request(output.parent)
                 result = write_metadata(output, actual_status)
                 with self.subTest(actual_status=actual_status):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     data = json.loads(output.read_text())
-                    self.assertEqual(data["status"], "blocked" if not actual_status else "pass")
+                    self.assertEqual(data["status"], "fail" if not actual_status else "pass")
                     self.assertEqual(data["executed_connector"], "nginx")
+            # A child that never sent its request has no receipt, so it cannot
+            # obtain a result even inside the authorized log root.
+            unsent = logs / "unsent" / "result.json"
+            unsent.parent.mkdir()
+            result = write_metadata(unsent, "403")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("request-window.json", result.stderr)
+            self.assertFalse(unsent.exists())
             outside = verified / "outside-private-work"
-            escape = private / "escape"
+            outside.mkdir()
+            bracket_request(outside)
+            received = sorted(path.name for path in outside.iterdir())
+            escape = logs / "escape"
             escape.symlink_to(outside, target_is_directory=True)
             for output in (outside / "result.json", escape / "result.json"):
                 result = write_metadata(output, "")
                 with self.subTest(output=output):
                     self.assertNotEqual(result.returncode, 0)
-                    self.assertIn("write path escapes output root", result.stderr)
-                    self.assertFalse(outside.exists())
+                    self.assertIn("must stay inside the explicit output root", result.stderr)
+                    self.assertEqual(sorted(path.name for path in outside.iterdir()), received)
             self.assertTrue(escape.is_symlink())
         # The real entrypoint validates the work root before the multi-case
         # parent can project metadata for a blocked child process.

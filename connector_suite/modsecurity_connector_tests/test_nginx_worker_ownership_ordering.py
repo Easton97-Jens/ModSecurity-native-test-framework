@@ -1,7 +1,7 @@
 """Root materialization must precede NGINX worker ownership handoff."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path, test_root
 
 import grp
 import os
@@ -108,6 +108,10 @@ class NginxWorkerOwnershipOrderingTests(unittest.TestCase):
             environment = {
                 "PATH": os.defpath, "CURRENT_UID": "0", "PYTHON_BIN": sys.executable,
                 "PYTHONDONTWRITEBYTECODE": "1", "BUILD_ROOT": str(build),
+                # The real harness exports exactly these two Framework roots.
+                "CONNECTOR_ROOT": str(ROOT), "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+                "TEST_ROOT": str(test_root()), "PYTHONSAFEPATH": "1",
+                "PYTHONPATH": f"{test_root()}{os.pathsep}{test_root() / 'connector_suite'}",
                 "VERIFIED_RUN_ROOT": str(verified), "NGINX_HARNESS_PARENT": str(build),
                 "NGINX_HARNESS_WORK_ROOT": str(harness), "RUNTIME_BASE": str(harness / "runtime"),
                 "RUNTIME_ROOT": str(runtime), "LOG_DIR": str(logs),

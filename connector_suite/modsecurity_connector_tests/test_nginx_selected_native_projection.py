@@ -1,5 +1,5 @@
 """Real projection helper via controlled dispatcher collaborators, not host proof."""
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 from modsecurity_test_framework.storage import storage_root
 import hashlib
 import json
@@ -42,8 +42,27 @@ class SelectedNativeProjectionTests(unittest.TestCase):
             for case in self.cases]}))
         runners = self.framework / "tests/runners"
         runners.mkdir()
-        (runners / "nginx_native_operation_bundle.py").write_text(
-            'def required_source_paths(case):\n return frozenset({"parent:ci/runtime/lifecycle/run-selected-nginx-native-operations.py"})\n')
+        reviewed_reader = test_root() / "tests/runners/nginx_native_operation_bundle.py"
+        reader = load_source(reviewed_reader)
+        product = self.base / "parent"
+        for name in set().union(*(reader.required_source_paths(case) for case in self.cases)):
+            owner, relative = name.split(":", 1)
+            original = source_path(relative, root=ROOT) if owner == "parent" else test_root() / relative
+            copy = (product if owner == "parent" else self.framework) / relative
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_bytes(original.read_bytes())
+        fixture_reader = runners / "nginx_native_operation_bundle.py"
+
+        def reviewed_reader_api(path):
+            # Only the reviewed module may be imported, so admit exact copies.
+            self.assertEqual(path, fixture_reader)
+            self.assertEqual(path.read_bytes(), reviewed_reader.read_bytes())
+            return reader
+
+        for name, value in (("ROOT", product), ("load_source", reviewed_reader_api)):
+            patcher = patch.object(DISPATCH, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.environment = dict(FRAMEWORK_ROOT=str(self.framework), BUILD_ROOT=str(self.build),
             RESULTS_DIR=str(self.results), VERIFIED_RUN_ROOT=str(self.private),
             NGINX_PREFIX=str(self.base / "prefix"), NO_CRS_RUN_ID="projection-run",
@@ -164,14 +183,20 @@ class SelectedNativeProjectionTests(unittest.TestCase):
         paths = {"prefix": self.base / "prefix", "framework": self.framework,
                  "output": self.build / "not-created", "projection": self.parent}
         environment = {key: str(self.base / "fixture.so") for key in DISPATCH.FAULT_ENV.values()}
+        without_projection = set()
         for case in DISPATCH.CONTRACTS:
             with self.subTest(case=case):
                 argv = DISPATCH.command(case, paths, "projection-run", identities, environment)
                 self.assertEqual(argv[argv.index("--run-id") + 1], "projection-run")
-                if case in DISPATCH.RAW:
-                    self.assertNotIn("--projection-parent", argv)
+                # A driver that serves no projected docroot has no such option.
+                accepts_projection = 'add_argument("--projection-parent"' in Path(argv[1]).read_text()
+                self.assertEqual("--projection-parent" in argv, accepts_projection)
+                if not accepts_projection:
+                    without_projection.add(case)
                 else:
                     self.assertEqual(argv[argv.index("--projection-parent") + 1], str(self.parent))
+        self.assertEqual(without_projection, DISPATCH.RAW | {
+            "phase2_at_limit", "phase2_over_limit", "phase2_truncated", "phase2_marker_split_across_chunks"})
 
     def test_existing_separate_firstbyte_child_remains_untouched(self):
         seed = self.build / "firstbyte-private"

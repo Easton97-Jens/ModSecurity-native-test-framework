@@ -1,6 +1,7 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -51,24 +52,39 @@ class NginxPhase4RunnerWiringTest(unittest.TestCase):
         self.assertIn("no-crs-response-body-marker", phase4_log["not_contains"])
         self.assertIn('"intervention_log":', phase4_log["not_contains"])
 
-    def test_strict_fixture_asserts_abort_transport_not_a_rewritten_403(self) -> None:
+    def test_strict_fixture_records_the_native_abort_not_a_rewritten_403(self) -> None:
         case = self.load_fixture("nginx_phase4_deny_after_commit_abort.yaml")
         expect = case["expect"]
         phase4_log = expect["phase4_log"]
 
-        self.assertEqual(case["name"], "phase4_deny_after_commit_abort")
+        self.assertEqual(case["name"], "phase4_strict_terminal_content_length")
         self.assertTrue(case["no_crs_baseline"])
         self.assertEqual(case["nginx"]["phase4_mode"], "strict")
         self.assertEqual(expect["status"], 200)
-        self.assertEqual(expect["transport"], "connection_aborted")
+        # The declared Content-Length can be complete before the abort. Only the
+        # synchronized native sequence proves an abort that the client sees.
+        self.assertEqual(expect["transport"], "http_status")
+        self.assertEqual(case["expected_result"], "strict_terminal_content_length")
         self.assertIn("event", case["expected_event_fields"])
         self.assertIn("message_id", case["expected_event_fields"])
         self.assertIn('"message_id":"MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200"', phase4_log["contains"])
         self.assertIn('"actual_action":"abort_connection"', phase4_log["contains"])
-        self.assertIn('"visible_http_status":200', phase4_log["contains"])
+        self.assertIn('"visible_http_status":0', phase4_log["contains"])
+        self.assertIn('"original_http_status":200', phase4_log["contains"])
         self.assertIn('"connection_aborted":true', phase4_log["contains"])
         self.assertIn('"transport_result":"connection_aborted"', phase4_log["contains"])
         self.assertIn("no-crs-response-body-marker", phase4_log["not_contains"])
+
+    def test_client_visible_abort_is_owned_by_the_native_sequence(self) -> None:
+        _, framework_root = self.trusted_runner_context()
+        catalog = json.loads((framework_root / "tests/cases/no-crs-baseline/catalog.json").read_text(encoding="utf-8"))
+        cases = {case["case_id"]: case for case in catalog["cases"]}
+        for case_id in ("phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict"):
+            invocation = cases[case_id]["native_invocations"]["nginx"]
+            self.assertEqual((invocation["operation"], invocation["contract_case_id"]), ("request_sequence", case_id))
+        harness = source_path('connectors/nginx/harness/run_nginx_smoke.sh', root=ROOT).read_text(encoding="utf-8")
+        branch = harness.split("            phase4_deny_after_commit_abort)\n", 1)[1].split(";;", 1)[0]
+        self.assertNotIn("append_smoke_case", branch)
 
     def test_generic_case_environment_carries_only_the_reviewed_mode(self) -> None:
         case = self.load_fixture("nginx_phase4_deny_after_commit_log_only.yaml")

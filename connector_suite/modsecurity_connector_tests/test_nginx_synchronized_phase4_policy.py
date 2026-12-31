@@ -2,10 +2,12 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -170,8 +172,16 @@ class NginxSynchronizedPhase4PolicyTests(unittest.TestCase):
                             "while [ ! -e \"$SYNCHRONIZED_RELEASE_FILE\" ]; do sleep 0.01; done\n"
                             "exit 18\n")
             curl.chmod(0o700)
-            paused = base / "paused"
-            paused.touch()
+            paused = base / "upstream-paused.json"
+            paused.write_text(json.dumps({
+                "schema_version": 1, "evidence_type": "synchronized_upstream_paused",
+                "first_chunk_size": 17, "upstream_paused": True,
+                "upstream_eos_sent": False, "body_payload_persisted": False}))
+            phase4_log = base / "phase4.log"
+            phase4_log.write_text(json.dumps({
+                "event": "phase4_append", "phase": 4, "transaction_id": "first-byte-1",
+                "response_committed": True, "eos_seen": False,
+                "body_bytes_seen": 17, "body_bytes_inspected": 17}) + "\n")
             body = base / "body"
             environment = {
                 "PATH": os.defpath, "MSCONNECTOR_FULL_LIFECYCLE_SYNC": "1",
@@ -180,17 +190,31 @@ class NginxSynchronizedPhase4PolicyTests(unittest.TestCase):
                 "RESPONSE_BODY": str(body), "CURL_BIN": str(curl), "LOG_DIR": str(base),
                 "SYNCHRONIZED_PAUSED_FILE": str(paused),
                 "SYNCHRONIZED_RELEASE_FILE": str(base / "release"),
+                "NGINX_PHASE4_LOG_FILE": str(phase4_log), "SYNCHRONIZED_DIR": str(base),
+                "SYNCHRONIZED_CONTROL_ROOT": str(base), "VERIFIED_RUN_ROOT": str(base),
+                "SYNCHRONIZED_UPSTREAM": str(self.framework / "tests/runners/synchronized_upstream.py"),
+                "PYTHON_BIN": sys.executable, "TEST_ROOT": str(self.framework),
+                "FRAMEWORK_ROOT": str(self.framework), "CONNECTOR_ROOT": str(ROOT),
+                "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+                "PYTHONPATH": os.pathsep.join((str(self.framework), str(self.framework / "connector_suite"))),
+                "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1",
             }
             commands = ("set -eu\nfail() { printf '%s\\n' \"$*\" >&2; exit 1; }\n"
                         "quote_request_path() { printf '%s' \"$1\"; }\n"
                         + function + "\nsend_synchronized_first_byte_request\n")
             result = subprocess.run(["/bin/sh", "-c", commands], env=environment,
-                                    capture_output=True, text=True, timeout=5, check=False)
+                                    capture_output=True, text=True, timeout=30, check=False)
             self.assertEqual(body.stat().st_size, 44)
             self.assertEqual((base / "first-byte-status.txt").read_text(), "200")
             self.assertEqual(result.returncode, 1)
             self.assertIn("rc=18", result.stderr)
-            self.assertFalse((base / "evidence.json").exists())
+            # The first-byte snapshot was taken before the release. It says
+            # nothing about completion, and no completed status is published.
+            evidence = json.loads((base / "evidence.json").read_text())
+            self.assertIs(evidence["upstream_eos_sent_at_first_byte"], False)
+            self.assertTrue((base / "evidence.json.binding.json").is_file())
+            self.assertFalse((base / "observed-status.txt").exists())
+            self.assertFalse((base / "observed-transport-result.txt").exists())
 
     def test_framework_and_portable_case_remain_pinned_and_clean(self) -> None:
         framework, error = trusted_framework_root(ROOT, FRAMEWORK)

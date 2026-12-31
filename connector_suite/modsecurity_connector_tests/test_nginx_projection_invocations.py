@@ -1,13 +1,12 @@
 """Real projection guards exercised through Parent invocation dispatch seams."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path, test_root
 
 import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,6 +35,7 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
         for filename in ("index.html", "__modsec_smoke_ready"):
             (self.source / filename).write_text(filename + "\n", encoding="utf-8")
         self.records = self.base / "invocations.jsonl"
+        self.expected_cases = self.base / "expected-cases.jsonl"
         self.child = self.base / "child.sh"
         self.child.write_text(
             '#!/bin/sh\nset -eu\n'
@@ -61,6 +61,10 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
             "PATH": os.defpath, "PYTHON": sys.executable,
             "PYTHON_BIN": sys.executable, "PYTHONDONTWRITEBYTECODE": "1",
             "REPO_ROOT": str(ROOT), "CONNECTOR_ROOT": str(ROOT),
+            "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+            # The real harness exports exactly these two Framework roots.
+            "TEST_ROOT": str(test_root()), "PYTHONSAFEPATH": "1",
+            "PYTHONPATH": f"{test_root()}{os.pathsep}{test_root() / 'connector_suite'}",
             "VERIFIED_RUN_ROOT": str(self.base / "verified"),
             "BUILD_ROOT": str(self.build), "RUNTIME_BASE": str(self.build / "runtime"),
             "LOG_DIR": str(self.build / "logs"), "RESULTS_DIR": str(self.build / "results"),
@@ -81,11 +85,18 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
                          "validate_nginx_external_projection_authority", "run_all_cases")
         )
         summary = self.base / "summary.py"
-        summary.write_text("# summary boundary: no runtime evidence\n", encoding="utf-8")
+        # Summary boundary: records only which cases the runner expects.
+        summary.write_text(
+            "import json, os, sys\n"
+            "open(os.environ['EXPECTED_CASES'], 'a').write(json.dumps([value for option, value in\n"
+            "    zip(sys.argv, sys.argv[1:]) if option == '--expected-case']) + '\\n')\n",
+            encoding="utf-8",
+        )
         environment = self.environment | {
             "MSCONNECTOR_SMOKE_STAGE": "minimal_runtime_smoke",
             "MSCONNECTOR_SMOKE_STAGE_BOUNDED_SOAK": "bounded_soak",
             "BASE_PORT": "18081", "CASE_CLI": str(summary),
+            "EXPECTED_CASES": str(self.expected_cases),
             **{name: "" for name in (
                 "NGINX_BINARY", "NGINX_MODULE", "MODSECURITY_RUNTIME_LIBRARY",
                 "CONNECTOR_ORIGIN_SOURCE", "CONNECTOR_ORIGIN_SOURCE_REPO",
@@ -98,35 +109,36 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
             'blocked() { echo "$*" >&2; exit 77; }\n'
             'fail() { echo "$*" >&2; exit 1; }\n'
             'append_selected_phase4_fixtures() { :; }\n'
-            'list_case_files() { printf "%s\\n" /cases/allow.yaml /cases/deny.yaml; }\n'
-            'write_case_result() { :; }\n' + functions + '\nrun_all_cases\n'
+            'list_case_files() { printf "%s\\n" "$TEST_ROOT/tests/cases/no-crs-baseline/allow_without_marker.yaml" '
+            '"$TEST_ROOT/tests/cases/no-crs-baseline/deny_header_marker_403.yaml"; }\n'
+            'write_case_result() { mkdir -p "$(dirname "$4")"; printf "{}\\n" > "$4"; }\n' + functions + '\nrun_all_cases\n'
         )
         return subprocess.run(["sh", "-c", script, str(self.child)], env=environment,
                               capture_output=True, text=True, check=False)
 
     def run_first_byte(self, *, default_verified_root: bool = False) -> subprocess.CompletedProcess[str]:
-        connector = self.base / "connector"
-        connector.mkdir(exist_ok=True)
-        (connector / "Makefile").write_text("# fixture repository boundary\n", encoding="utf-8")
-        wrapper = connector / "ci/provisioning/cache/with-runtime-components.sh"
-        wrapper.parent.mkdir(parents=True, exist_ok=True)
+        fixture = self.base / "first-byte-fixture"
+        fixture.mkdir(exist_ok=True)
+        wrapper = fixture / "with-runtime-components.sh"
         wrapper.write_text('#!/bin/sh\n'
                            'VERIFIED_RUN_ROOT=${VERIFIED_RUN_ROOT:-$RUNNER_TEMP/ModSecurity-conector-verified}\n'
                            'export VERIFIED_RUN_ROOT\nexec "$@"\n', encoding="utf-8")
         wrapper.chmod(0o700)
-        harness = connector / "connectors/nginx/harness/run_nginx_smoke.sh"
-        harness.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(self.child, harness)
-        harness.chmod(0o700)
-        common = connector / "ci/runtime/common"
-        common.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(VALIDATOR, common / VALIDATOR.name)
-        library = connector / "ci/lib"
-        library.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source_path('ci/lib/runtime_path_utils.py', root=ROOT), library / "runtime_path_utils.py")
+        # Only the component preparation and the host process are replaced. The
+        # path validation and child allocation are the real runner's own code.
+        runner_source = FIRST_BYTE.read_text(encoding="utf-8")
+        for real, replacement in (
+            ('$TEST_ROOT/connector_suite/adapters/nginx/harness/run_nginx_smoke.sh', self.child),
+            ('$TEST_ROOT/connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh',
+             wrapper),
+        ):
+            self.assertEqual(runner_source.count(real), 1, real)
+            runner_source = runner_source.replace(real, str(replacement))
+        runner = fixture / "run-native-first-byte.sh"
+        runner.write_text(runner_source, encoding="utf-8")
         framework = source_path('modules/ModSecurity-test-Framework', root=ROOT)
         environment = self.environment | {
-            "CONNECTOR_ROOT": str(connector), "FRAMEWORK_ROOT": str(framework),
+            "FRAMEWORK_ROOT": str(framework),
             "HOST_RUNTIME_ROOT": str(self.build / "runtime"),
             "NO_CRS_RULES_FILE": str(framework / "tests/rules/no-crs-baseline.conf"),
             "FULL_LIFECYCLE_EVIDENCE_OUTPUT": str(self.build / "first-byte.json"),
@@ -134,7 +146,7 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
         if default_verified_root:
             environment.pop("VERIFIED_RUN_ROOT")
             environment["RUNNER_TEMP"] = str(self.base)
-        return subprocess.run(["sh", str(FIRST_BYTE), "nginx"], env=environment,
+        return subprocess.run(["sh", str(runner), "nginx"], env=environment,
                               capture_output=True, text=True, check=False)
 
     def assert_projections(self, count: int) -> list[Path]:
@@ -158,6 +170,10 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
             result = self.run_batch()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         paths = self.assert_projections(4)
+        self.assertEqual(
+            [json.loads(line) for line in self.expected_cases.read_text().splitlines()],
+            [["allow_without_marker", "deny_header_marker_403"]] * 2,
+        )
         replay = subprocess.run(["sh", str(self.child)],
                                 env=self.environment | {"NGINX_DOCROOT_PROJECTION_ROOT": str(paths[0])},
                                 capture_output=True, text=True, check=False)
@@ -183,14 +199,21 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
 
     def test_invalid_caller_seed_is_not_repaired_by_allocation(self) -> None:
         for invocation in (self.run_batch, self.run_first_byte):
-            for seed in (self.parent / "nested/docroot", self.parent / "occupied",
-                         self.parent / "unsafe name", self.parent / ("s" * 129)):
+            for seed, reason in (
+                (self.parent / "nested/docroot", "must be a direct child"),
+                (self.parent / "occupied", "fresh non-symlink child"),
+                (self.parent / "unsafe name", "unsafe projection root name"),
+                (self.parent / ("s" * 129), "unsafe projection root name"),
+            ):
                 with self.subTest(invocation=invocation.__name__, seed=seed):
                     if seed.name == "occupied":
                         seed.mkdir(exist_ok=True)
                     self.environment["NGINX_DOCROOT_PROJECTION_ROOT"] = str(seed)
                     result = invocation()
                     self.assertNotEqual(result.returncode, 0)
+                    # An import or environment error is not a path rejection.
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertIn(reason, result.stderr)
                     self.assertFalse(self.records.exists())
 
     def test_first_byte_preserves_default_verified_root(self) -> None:
