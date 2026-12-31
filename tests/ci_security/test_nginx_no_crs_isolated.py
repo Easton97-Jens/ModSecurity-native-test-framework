@@ -14,7 +14,10 @@ SCRIPT = (
     ROOT
     / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-no-crs-isolated.sh"
 )
-ACTION = ROOT / ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml"
+ACTION = (
+    ROOT
+    / ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml"
+)
 
 
 class NginxNoCrsIsolatedTest(unittest.TestCase):
@@ -25,12 +28,11 @@ class NginxNoCrsIsolatedTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
 
-    def run_script(self, root: Path, verified: Path, evidence: Path):
+    def run_script(self, verified: Path, evidence: Path):
         return subprocess.run(
             ["/bin/bash", str(SCRIPT)],
             env={
                 "PATH": os.environ["PATH"],
-                "NGINX_NO_CRS_ROOT": str(root),
                 "VERIFIED_RUN_ROOT": str(verified),
                 "EVIDENCE_ROOT": str(evidence),
             },
@@ -42,9 +44,9 @@ class NginxNoCrsIsolatedTest(unittest.TestCase):
 
     def test_rejects_root_outside_its_namespace(self) -> None:
         root = self.base / "other"
-        result = self.run_script(root, root / "verified", root / "verified/evidence")
+        result = self.run_script(root / "verified", root / "verified/evidence")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("outside its /tmp namespace", result.stderr)
+        self.assertIn("outside the NGINX No-CRS /tmp namespace", result.stderr)
 
     def test_rejects_private_or_unprivileged_root(self) -> None:
         # tempfile creates 0700 and an eight-character suffix; use the exact
@@ -53,7 +55,7 @@ class NginxNoCrsIsolatedTest(unittest.TestCase):
             link = Path("/tmp/ModSecurity-conector-nginx-no-crs." + os.urandom(3).hex())
             link.symlink_to(holder)
             self.addCleanup(link.unlink)
-            result = self.run_script(link, link / "verified", link / "verified/evidence")
+            result = self.run_script(link / "verified", link / "verified/evidence")
         self.assertEqual(result.returncode, 1)
         self.assertIn("root-owned 0711 directory", result.stderr)
 

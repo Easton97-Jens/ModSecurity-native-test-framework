@@ -95,7 +95,6 @@ runs:
           /usr/bin/sudo -n /bin/chmod 711 "$nginx_root"
           verified_root="$nginx_root/verified"
           /usr/bin/sudo -n /usr/bin/install -d -m 700 -o "$(/usr/bin/id -u)" -g "$(/usr/bin/id -g)" "$verified_root"
-          echo "NGINX_NO_CRS_ROOT=$nginx_root" >> "$GITHUB_ENV"
         else
           verified_root="$RUNNER_TEMP/ModSecurity-conector-verified/$CI_PROFILE/$parent_commit/$framework_commit/$CONNECTOR/$NO_CRS_RUN_ID"
         fi

@@ -49,7 +49,7 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
         "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-        "current_sha256": "878702ca8baff5798d91187635f9586691c3e87983702bb7b7b1ea0954d6085a",
+        "current_sha256": "4bc84f637391db74bf66661e3234e413332afb56e68e8876cdefdcd521f0ddb8",
         "reason": "Build and test the four native No-CRS host routes with the existing pinned provisioning and checkout controls.",
         "change_record": "CR-20261220-native-framework-scope",
     },

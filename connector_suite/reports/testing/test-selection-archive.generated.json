@@ -499,7 +499,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6572,
+  "on_demand_definition_count": 6577,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8372,7 +8372,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "3c8dc759a84d0f3a971f84dbbf68a11195c424e1d87278154bca7a9d47b5a417"
+      "source_sha256": "aaca8cb31508a88fbec57a1546195be6e3b16593948e2e6f2cc06011df66b7f5"
     },
     {
       "contains_selected_definitions": [],
@@ -8520,6 +8520,19 @@
       ],
       "source": "framework/tests/ci_security/test_mrts_update_lineage.py",
       "source_sha256": "7a7408444b9df10855617a557df499efda525f0cd653320a84384f6b119ff943"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/ci_security/test_nginx_no_crs_isolated.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.ci_security.test_nginx_no_crs_isolated.NginxNoCrsIsolatedTest.test_rejects_root_outside_its_namespace",
+        "modsecurity_test_framework.selftests.ci_security.test_nginx_no_crs_isolated.NginxNoCrsIsolatedTest.test_rejects_private_or_unprivileged_root",
+        "modsecurity_test_framework.selftests.ci_security.test_nginx_no_crs_isolated.NginxNoCrsIsolatedTest.test_root_receives_a_closed_environment",
+        "modsecurity_test_framework.selftests.ci_security.test_nginx_no_crs_isolated.NginxNoCrsIsolatedTest.test_parent_becomes_readable_only_after_the_smoke",
+        "modsecurity_test_framework.selftests.ci_security.test_nginx_no_crs_isolated.NginxNoCrsIsolatedTest.test_only_the_nginx_smoke_uses_root"
+      ],
+      "source": "framework/tests/ci_security/test_nginx_no_crs_isolated.py",
+      "source_sha256": "8f7b71df22c4c748e2fbcd3c3fcf375dadb3317fd70b0589148a8cd1fb5a6307"
     },
     {
       "contains_selected_definitions": [],

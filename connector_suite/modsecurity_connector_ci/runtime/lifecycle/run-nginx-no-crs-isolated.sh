@@ -3,28 +3,28 @@
 #
 # The NGINX harness needs a root master and a separate unprivileged worker.
 # Its path checks also reject any output directory with an ancestor that an
-# unprivileged user owns. The caller therefore builds without privileges below
-# NGINX_NO_CRS_ROOT, a fresh root-owned directory, and this script hands that
-# tree to root for the smoke only.
+# unprivileged user owns. The caller therefore builds without privileges in
+# VERIFIED_RUN_ROOT, the "verified" child of a fresh root-owned directory, and
+# this script hands that child to root for the smoke only.
 set -euo pipefail
 
 SUDO=/usr/bin/sudo
-root=${NGINX_NO_CRS_ROOT:?NGINX_NO_CRS_ROOT is required}
 verified=${VERIFIED_RUN_ROOT:?VERIFIED_RUN_ROOT is required}
+root=${verified%/verified}
 evidence=${EVIDENCE_ROOT:?EVIDENCE_ROOT is required}
 caller_uid=$(/usr/bin/id -u)
 caller_gid=$(/usr/bin/id -g)
 
 [[ "$root" =~ ^/tmp/ModSecurity-conector-nginx-no-crs\.[A-Za-z0-9]{6}$ ]] || {
-    echo "FAIL: NGINX_NO_CRS_ROOT is outside its /tmp namespace" >&2
+    echo "FAIL: VERIFIED_RUN_ROOT is outside the NGINX No-CRS /tmp namespace" >&2
     exit 1
 }
 if [ -L "$root" ] || [ "$(/usr/bin/stat -c '%u:%a' "$root")" != 0:711 ]; then
-    echo "FAIL: NGINX_NO_CRS_ROOT must be a root-owned 0711 directory" >&2
+    echo "FAIL: the parent of VERIFIED_RUN_ROOT must be a root-owned 0711 directory" >&2
     exit 1
 fi
 if [ "$verified" != "$root/verified" ] || [ -L "$verified" ] || [ ! -d "$verified" ]; then
-    echo "FAIL: VERIFIED_RUN_ROOT must be the verified directory of NGINX_NO_CRS_ROOT" >&2
+    echo "FAIL: VERIFIED_RUN_ROOT must be an existing directory named verified" >&2
     exit 1
 fi
 case "$evidence/" in

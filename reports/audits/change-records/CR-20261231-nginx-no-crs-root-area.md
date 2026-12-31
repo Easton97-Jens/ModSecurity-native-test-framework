@@ -53,6 +53,8 @@ readable, because the unprivileged evidence check opens every parent directory.
 - `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-no-crs-isolated.sh`
 - `ci/checks/security/connector_action_pins.py` and its test: reviewed digest of
   the changed action.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`:
+  regenerated for the new tests.
 - `tests/ci_security/test_nginx_no_crs_isolated.py`: path rejection, closed
   environment, and root use limited to NGINX.
 
@@ -65,6 +67,7 @@ readable, because the unprivileged evidence check opens every parent directory.
 | `run-nginx-no-crs-isolated.sh` locally, called as root | 0 | PASS, both cases | Local run, not retained |
 | `python -m unittest discover -s tests/ci_security` | 0 | 465 tests pass | Local run, not retained |
 | `make check-change-records check-bilingual-docs check-doc-links` | 0 | Pass | Local run, not retained |
+| `make lint`, `zizmor --offline .github` | 0 | Pass | Local run, not retained |
 | `make check-github-actions-pins check-github-actions-permissions` | 0 | Pass | Local run, not retained |
 
 ## Security impact
@@ -80,8 +83,10 @@ Framework branch.
 
 ## Checks not run
 
-The No-CRS workflow was not repeated after merging Framework `master` (#6). That
-merge does not touch the files of this change. The local tests used Python
+The No-CRS workflow was not repeated after merging Framework `master` (#6, #8)
+or after the last script change: the script now derives the outer directory from
+`VERIFIED_RUN_ROOT` instead of reading a second variable. The local smoke was
+repeated with that version. The local tests used Python
 3.15.0b4 instead of the pinned 3.15.3.
 
 ## Limitations and residual risk

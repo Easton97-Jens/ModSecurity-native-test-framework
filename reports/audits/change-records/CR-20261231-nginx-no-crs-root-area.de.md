@@ -57,6 +57,8 @@ Evidenzprüfung jedes übergeordnete Verzeichnis öffnet.
 - `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-no-crs-isolated.sh`
 - `ci/checks/security/connector_action_pins.py` und der zugehörige Test: geprüfter
   Digest der geänderten Action.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`: für die
+  neuen Tests neu erzeugt.
 - `tests/ci_security/test_nginx_no_crs_isolated.py`: Ablehnung falscher Pfade,
   geschlossene Umgebung und Root nur für NGINX.
 
@@ -69,6 +71,7 @@ Evidenzprüfung jedes übergeordnete Verzeichnis öffnet.
 | `run-nginx-no-crs-isolated.sh` lokal, als Root aufgerufen | 0 | PASS, beide Fälle | Lokaler Lauf, nicht aufbewahrt |
 | `python -m unittest discover -s tests/ci_security` | 0 | 465 Tests bestehen | Lokaler Lauf, nicht aufbewahrt |
 | `make check-change-records check-bilingual-docs check-doc-links` | 0 | Bestanden | Lokaler Lauf, nicht aufbewahrt |
+| `make lint`, `zizmor --offline .github` | 0 | Bestanden | Lokaler Lauf, nicht aufbewahrt |
 | `make check-github-actions-pins check-github-actions-permissions` | 0 | Bestanden | Lokaler Lauf, nicht aufbewahrt |
 
 ## Sicherheitsauswirkung
@@ -85,8 +88,10 @@ Parent-Branch, der auf diesen Framework-Branch zeigte.
 
 ## Nicht ausgeführte Prüfungen
 
-Der No-CRS-Workflow wurde nach dem Merge von Framework-`master` (#6) nicht
-wiederholt. Dieser Merge berührt die Dateien dieser Änderung nicht. Die lokalen
+Der No-CRS-Workflow wurde nach dem Merge von Framework-`master` (#6, #8) und
+nach der letzten Skriptänderung nicht wiederholt: Das Skript leitet das äußere
+Verzeichnis jetzt aus `VERIFIED_RUN_ROOT` ab, statt eine zweite Variable zu lesen.
+Der lokale Smoke wurde mit dieser Fassung wiederholt. Die lokalen
 Tests nutzten Python 3.15.0b4 statt der gepinnten Version 3.15.3.
 
 ## Einschränkungen und Restrisiko
