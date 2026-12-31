@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import unittest
 
 
@@ -22,7 +23,7 @@ def load_driver(leaf):
 
 CONFIG = load_driver("run-nginx-configtest.py")
 SEQUENCE = load_driver("run-nginx-lifecycle-sequences.py")
-CONFIG_SNAPSHOT = "7c8ac0a236988ce944635b3cfe98896112ec6cbb4f4b31bad92032ba625463df"
+CONFIG_SNAPSHOT = "f12293b09e66c31f1f870a15820e6150572ceafefdb2f391c8c10f589d0c786d"
 CONFIG_KEYS = ("operation", "directive", "value", "expected_exit_code",
                "expected_outcome", "error_class", "diagnostic_fragments")
 EXPECTED_SEQUENCES = [
@@ -34,7 +35,9 @@ EXPECTED_SEQUENCES = [
     ("keepalive_allow_deny_allow", (200, 403, 200)),
     ("early_mapping_failure_cleanup", (500,)),
     ("transaction_begin_failure_cleanup", (500,)),
-    ("phase4_strict_http1_client_abort", (200,)),
+    ("phase4_deny_after_commit_abort", (200, 200)),
+    ("phase4_deny_after_commit_abort_strict", (200, 200)),
+    ("phase4_strict_http1_client_abort", (200, 200)),
     ("phase4_strict_host_survives", (200, 200)),
     ("phase4_strict_followup_request_succeeds", (200, 200)),
     ("keepalive_after_strict_new_connection", (200, 200)),
@@ -49,6 +52,14 @@ EXPECTED_SEQUENCES = [
     ("transport_http11_content_length", (200,)),
     ("transport_http11_chunked", (200,)),
 ]
+EXPECTED_PARALLEL = {
+    "parallel_requests": (200, 403) * 8,
+    "transport_parallel_requests": (200,) * 16,
+    "parallel_transaction_ids_unique": (200,) * 16,
+    "parallel_events_not_cross_bound": (200,) * 16,
+    "parallel_cleanup_balanced": (200,) * 16,
+    "parallel_mixed_actions": (200, 403, 200, 200) * 4,
+}
 
 
 def config_snapshot(table):
@@ -77,8 +88,12 @@ class DriverContractTablesTest(unittest.TestCase):
                 self.assertIs(type(contract["diagnostic_fragments"]), list)
                 self.assertTrue(all(type(value) is str for value in contract["diagnostic_fragments"]))
 
-    def test_all_twenty_two_schedules_and_order_match_frozen_baseline(self):
-        self.assertEqual(list(SEQUENCE.SEQUENCES.items()), EXPECTED_SEQUENCES)
+    def test_all_thirty_schedules_and_order_match_frozen_baseline(self):
+        schedules = list(SEQUENCE.SEQUENCES.items())
+        self.assertEqual(schedules[:len(EXPECTED_SEQUENCES)], EXPECTED_SEQUENCES)
+        # The parallel cases come from an unordered set, so only their content is fixed.
+        self.assertEqual(dict(schedules[len(EXPECTED_SEQUENCES):]), EXPECTED_PARALLEL)
+        self.assertEqual(len(schedules), 30)
         for statuses in SEQUENCE.SEQUENCES.values():
             self.assertIs(type(statuses), tuple)
             self.assertTrue(all(type(status) is int for status in statuses))
@@ -98,13 +113,14 @@ class DriverContractTablesTest(unittest.TestCase):
             self.assertNotEqual(config_snapshot(altered), CONFIG_SNAPSHOT)
 
     def test_sequence_snapshot_detects_changed_case_status_and_order(self):
+        ordered = list(SEQUENCE.SEQUENCES.items())[:len(EXPECTED_SEQUENCES)]
         for index, (case_id, statuses) in enumerate(EXPECTED_SEQUENCES):
-            altered = list(SEQUENCE.SEQUENCES.items())
+            altered = list(ordered)
             altered[index] = (case_id, (999, *statuses[1:]))
             self.assertNotEqual(altered, EXPECTED_SEQUENCES)
             altered[index] = (case_id + "_other", statuses)
             self.assertNotEqual(altered, EXPECTED_SEQUENCES)
-        self.assertNotEqual(list(reversed(SEQUENCE.SEQUENCES.items())), EXPECTED_SEQUENCES)
+        self.assertNotEqual(list(reversed(ordered)), EXPECTED_SEQUENCES)
 
     def test_config_inputs_equal_independent_framework_catalog(self):
         catalog = json.loads((FRAMEWORK / "tests/cases/no-crs-baseline/catalog.json").read_text())
@@ -114,12 +130,27 @@ class DriverContractTablesTest(unittest.TestCase):
                 self.assertEqual(contract, cases[case_id]["config_invocations"]["nginx"])
 
     def test_sequence_inputs_equal_independent_framework_literal_contract(self):
+        # The validator keeps its own literal table. Both must describe the same
+        # requests; the run order belongs to the producer alone.
         tree = ast.parse((FRAMEWORK / "tests/runners/nginx_lifecycle_sequence.py").read_text())
         assignment = next(node for node in tree.body if isinstance(node, ast.Assign)
                           and any(isinstance(target, ast.Name) and target.id == "SEQUENCES"
                                   for target in node.targets))
-        expected = ast.literal_eval(assignment.value)
-        self.assertEqual(list(SEQUENCE.SEQUENCES.items()), list(expected.items()))
+        self.assertEqual(ast.literal_eval(assignment.value), dict(EXPECTED_SEQUENCES))
+        validator = load_source(FRAMEWORK / "tests/runners/nginx_lifecycle_sequence.py")
+        self.assertEqual(SEQUENCE.SEQUENCES, validator.SEQUENCES)
+
+    def test_config_rejections_agree_with_the_product_directive_table(self):
+        macros = dict(re.findall(r'#define (MSCONNECTOR_DIRECTIVE_\w+) "(\w+)"',
+                                 (ROOT / "common/include/msconnector/directives.h").read_text()))
+        source = (ROOT / "connectors/nginx/src/ngx_http_modsecurity_module.c").read_text()
+        table = source.split("ngx_command_t ngx_http_modsecurity_commands[]", 1)[1].split("ngx_null_command", 1)[0]
+        known = {macros.get(name, name.strip('"')) for name in re.findall(r'ngx_string\(([\w"]+)\)', table)}
+        self.assertIn("modsecurity", known)
+        for case_id, contract in CONFIG.CONFIGTEST_CONTRACTS.items():
+            with self.subTest(case=case_id):
+                unknown = f'unknown directive "{contract["directive"]}"' in contract["diagnostic_fragments"]
+                self.assertEqual(contract["directive"] not in known, unknown)
 
 
 

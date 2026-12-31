@@ -905,6 +905,17 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
                 text = text.replace(" ||\n            ngx_http_modsecurity_response_length_reached(r, ctx)", "", 1)
             else:
                 text = rewrite(text, "static int\nngx_http_modsecurity_complete_first_response_chain")
+            # The late policy of a held response goes together with the hold.
+            safe_release = "    /* A complete held Safe response still owns its pending headers."
+            if safe_release in text:
+                start = text.index(safe_release)
+                text = text[:start] + text[text.index("    *forwarded = 1;", start):]
+                text = rewrite(text, "    if (ctx != NULL && ctx->phase4_precommit_active && !r->header_sent &&")
+                for held, streamed in (
+                        ("held_rule = ctx != NULL && ctx->phase4_precommit_active && !r->header_sent;", "held_rule = 0;"),
+                        ("(r->header_sent || ctx->phase4_precommit_active)", "r->header_sent")):
+                    self.assertEqual(text.count(held), 1, held)
+                    text = text.replace(held, streamed)
             text = text.replace("!ctx->phase4_precommit_active &&", "")
             text = text.replace("        if (!ctx->phase4_precommit_active) {\n", "")
             text = text.replace("                return ret;\n            }\n        }\n        ret = ngx_http_modsecurity_finalize_terminal_response_body", "                return ret;\n            }\n        ret = ngx_http_modsecurity_finalize_terminal_response_body", 1)
