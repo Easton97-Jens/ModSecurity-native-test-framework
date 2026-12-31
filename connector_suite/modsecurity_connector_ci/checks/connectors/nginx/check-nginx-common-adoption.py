@@ -1684,13 +1684,13 @@ V105_SUBREQUEST_GUARD_PATTERN = re.compile(
     c_reviewed_contract_pattern(r"""if (r != r->main) {
         return ngx_http_modsecurity_forward_subrequest_headers(r);
     }""").pattern[3:-3])
-V105_HEADER_COLLECTION_CONTRACT_PATTERN = re.compile(
+V105_HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN = re.compile(
     HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN.pattern.replace(
         r'r\s*->\s*filter_need_in_memory\s*=\s*1\s*;\s*',
         r'ngx_http_modsecurity_prepare_response_encoding\s*\(\s*r\s*,\s*ctx\s*\)\s*;\s*'
         r'ngx_http_clear_accept_ranges\s*\(\s*r\s*\)\s*;\s*', 1))
 V105_HEADER_COLLECTION_CONTRACT_PATTERN = re.compile(
-    "(?:" + V105_HEADER_COLLECTION_CONTRACT_PATTERN.pattern + "|" +
+    "(?:" + V105_HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN.pattern + "|" +
     HEADER_RESPONSE_HEADER_COLLECTION_CONTRACT_PATTERN.pattern.replace(
         r'r\s*->\s*filter_need_in_memory\s*=\s*1\s*;\s*',
         r'ngx_http_modsecurity_prepare_response_encoding\s*\(\s*r\s*,\s*ctx\s*\)\s*;\s*'
@@ -3132,8 +3132,11 @@ filter_callers_delegate_to_mapper = (
 header_precommit_guards_are_direct = (
     BODY_PRECOMMIT_STARTED_CONTRACT_PATTERN.fullmatch(body_precommit_started) is not None
     and len(c_direct_matches(header_filter, HEADER_PRECOMMIT_INTERVENTION_GUARD_PATTERN)) == 1
+    # A held response must not release its headers on a repeated filter call.
+    # The streaming return is reviewed only for a source that holds nothing.
     and (len(c_direct_matches(header_filter, HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN)) == 1
-         or header_encoding_is_reviewed)
+         or (header_encoding_is_reviewed and len(c_direct_matches(
+             header_filter, V105_HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN)) == 1))
     and re.search(r'if\s*\(\s*disposition\s*==\s*MSCONNECTOR_NGINX_INTERVENTION_ALLOW\s*\)\s*\{\s*'
         r'return\s+ngx_http_modsecurity_allow_response_headers\s*\(\s*r\s*,\s*ctx\s*\)\s*;\s*\}',
         header_precommit_intervention) is not None
@@ -3277,6 +3280,7 @@ STREAMING_DISPATCH_FUNCTIONS = (('body_c', 'ngx_int_t\nngx_http_modsecurity_body
 
 body_filter_streaming_is_direct = (
     re.search(r'^#define\s+NGX_HTTP_MODSECURITY_PHASE4_STREAMING\s+1$', common_h, re.M) is not None
+    and header_encoding_is_reviewed and header_forwarding_is_reviewed
     and all(c_reviewed_contract_pattern(c_all_branch_function(STREAMING_DISPATCH_CONTRACT, signature)).fullmatch(
         c_all_branch_function(body_c if part == 'body_c' else header_c, signature)) is not None
         for part, signature in STREAMING_DISPATCH_FUNCTIONS)

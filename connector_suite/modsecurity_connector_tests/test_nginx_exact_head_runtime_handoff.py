@@ -14,7 +14,6 @@ from modsecurity_connector_tests.framework_test_trust import trusted_framework_r
 
 
 ROOT = connector_root()
-WORKFLOW = source_path('.github/workflows/test-nginx-exact-head.yml', root=ROOT)
 
 
 class NginxExactHeadRuntimeHandoffTest(unittest.TestCase):
@@ -26,11 +25,20 @@ class NginxExactHeadRuntimeHandoffTest(unittest.TestCase):
         if framework is None:
             self.skipTest(error)
         self.framework = framework
-        job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["nginx-exact-head"]
-        self.job_env = {key: str(value) for key, value in job["env"].items()}
-        steps = {step.get("name"): step for step in job["steps"]}
-        self.provision = steps["Provision pinned NGINX and connector runtime"]["run"]
-        runtime = steps["Run isolated modsecurity_use_error_log on/off cells"]["run"]
+        action = yaml.safe_load(
+            (framework / ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml").read_text()
+        )
+        steps = {step.get("name"): step for step in action["runs"]["steps"]}
+        self.initialize = steps["Initialize exact-head test environment"]
+        provision = steps["Provision pinned NGINX and connector runtime"]
+        self.provision = provision["run"]
+        runtime_step = steps["Run isolated modsecurity_use_error_log on/off cells"]
+        # The snapshot reaches the next step only through this declared output.
+        self.assertEqual(
+            runtime_step["env"]["RUNTIME_COMPONENT_ENV_SNAPSHOT"],
+            "${{ steps." + provision["id"] + ".outputs.runtime_component_env_snapshot }}",
+        )
+        runtime = runtime_step["run"]
         # Execute the checked-in env -i boundary and real wrapper, replacing
         # only the expensive/root-owned runtime fixture with an observer.
         self.runtime = runtime.split("/usr/bin/env -i", 1)[1].split(
@@ -45,17 +53,23 @@ class NginxExactHeadRuntimeHandoffTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nginx-runtime-handoff-") as temporary:
             root = Path(temporary)
             connector = root / "connector"
+            connector.mkdir()
+            helper = "ci/tools/print-framework-apr-util-env.sh"
+            (connector / helper).parent.mkdir(parents=True)
+            shutil.copyfile(ROOT / helper, connector / helper)
+            # A private copy holds the real scripts. Only the provisioner is
+            # replaced, so that a second preparation cannot stay unnoticed.
+            framework = connector / "modules/ModSecurity-test-Framework"
+            shutil.copytree(self.framework / "ci", framework / "ci")
+            suite = "connector_suite/modsecurity_connector_ci"
             for relative in (
-                "ci/provisioning/cache/with-runtime-components.sh",
-                "ci/tools/print-framework-apr-util-env.sh",
-                "ci/runtime/lifecycle/reserve-runtime-env-snapshot.sh",
+                f"{suite}/provisioning/cache/with-runtime-components.sh",
+                f"{suite}/runtime/lifecycle/reserve-runtime-env-snapshot.sh",
             ):
-                destination = connector / relative
+                destination = framework / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(ROOT / relative, destination)
-            (connector / "modules").mkdir()
-            (connector / "modules/ModSecurity-test-Framework").symlink_to(self.framework)
-            prepare = connector / "ci/provisioning/components/prepare-runtime-components.sh"
+                shutil.copyfile(self.framework / relative, destination)
+            prepare = framework / suite / "provisioning/components/prepare-runtime-components.sh"
             prepare.parent.mkdir(parents=True)
             prepare.write_text('echo "unexpected second preparation" >&2\nexit 93\n')
             fake_bin = root / "bin"
@@ -81,14 +95,24 @@ EOF
             run.mkdir()
             output = run / "runtime-component-reports"
             github_env = root / "github-env"
-            github_env.touch()
+            github_output = root / "github-output"
+            initial = subprocess.run(
+                ["/bin/bash", "-e", "-c", self.initialize["run"]],
+                env={**self.initialize["env"], "PATH": "/usr/bin:/bin", "GITHUB_ENV": str(github_env),
+                     "EXPECTED_PARENT_SHA": "a" * 40},
+                capture_output=True, text=True,
+            )
+            self.assertEqual(initial.returncode, 0, initial.stderr)
+            github_output.touch()
             cache = run / "component-cache"
             environment = {
-                **self.job_env,
+                **dict(line.split("=", 1) for line in github_env.read_text().splitlines()),
                 "PATH": f"{fake_bin}:/usr/bin:/bin",
                 "HOME": "/nonexistent",
                 "GITHUB_WORKSPACE": str(connector),
-                "GITHUB_ENV": str(github_env),
+                "GITHUB_OUTPUT": str(github_output),
+                "FRAMEWORK_REVISION": "b" * 40,
+                "SMOKE_RUN_ID": "nginx-exact-head-1-1",
                 "RUN_ROOT": str(run),
                 "VERIFIED_RUN_ROOT": str(run),
                 "BUILD_ROOT": str(run / "build"),
@@ -107,13 +131,15 @@ EOF
                 "FAIL_PREPARE": "1" if fail_prepare else "0",
                 "AMBIENT_SENTINEL": "must-not-leak",
             }
-            result = subprocess.run(["/bin/sh", "-eu", "-c", self.provision],
+            result = subprocess.run(["/bin/bash", "-e", "-c", self.provision],
                                     cwd=connector, env=environment, capture_output=True, text=True)
-            published = github_env.read_text()
+            published = github_output.read_text()
             if result.returncode:
                 return result, published
-            environment.update(line.split("=", 1) for line in published.splitlines())
-            result = subprocess.run(["/bin/sh", "-eu", "-c", self.runtime],
+            outputs = dict(line.split("=", 1) for line in published.splitlines())
+            self.assertEqual(set(outputs), {"runtime_component_env_snapshot"})
+            environment["RUNTIME_COMPONENT_ENV_SNAPSHOT"] = outputs["runtime_component_env_snapshot"]
+            result = subprocess.run(["/bin/bash", "-e", "-c", self.runtime],
                                     cwd=connector, env=environment, capture_output=True, text=True)
             return result, published
 
@@ -121,7 +147,7 @@ EOF
         result, published = self.run_handoff()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout, "/prepared/nginx|/prepared/ngx_http_modsecurity_module.so|unset")
-        self.assertIn("RUNTIME_COMPONENT_ENV_SNAPSHOT=", published)
+        self.assertIn("runtime_component_env_snapshot=", published)
 
     def test_snapshot_target_and_cache_checks_still_fail_closed(self):
         for arguments, message in (

@@ -308,6 +308,7 @@ class ResultMigrationRegressions(unittest.TestCase):
                     "CASE": str(framework / "tests/cases/no-crs-baseline/allow_without_marker.yaml"),
                     "OUT": str(root / "result.json"), "RESULT_RUN_ID": "run-one",
                     "APACHE_CASE_OUTPUT_ROOT": str(root), "NGINX_HARNESS_WORK_ROOT": str(root),
+                    "LOG_DIR": str(root),
                     "PYTHONPATH": os.pathsep.join((str(framework), str(framework / "connector_suite"),
                                                    os.environ.get("PYTHONPATH", ""))),
                 }, capture_output=True, text=True)

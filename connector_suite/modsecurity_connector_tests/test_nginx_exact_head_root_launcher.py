@@ -3,6 +3,7 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 
+import ast
 import hashlib
 import io
 import json
@@ -504,8 +505,27 @@ class RootLauncherContractTests(unittest.TestCase):
         self.assertIsNone(LAUNCHER.TX_RE.fullmatch("nginx-exact-head-١-1-1"))
 
     def test_launcher_does_not_catch_process_control_exceptions_broadly(self) -> None:
+        def swallowing_handlers(source: str) -> list[int]:
+            """A broad handler may only clean up and re-raise the same exception."""
+            lines = []
+            for node in ast.walk(ast.parse(source)):
+                if not isinstance(node, ast.ExceptHandler):
+                    continue
+                names = {item.id for item in ast.walk(node.type) if isinstance(item, ast.Name)} if node.type else set()
+                broad = node.type is None or names & {"BaseException", "KeyboardInterrupt", "SystemExit", "GeneratorExit"}
+                last = node.body[-1]
+                reraises = isinstance(last, ast.Raise) and last.exc is None and not any(
+                    isinstance(item, (ast.Return, ast.Break, ast.Continue)) for item in ast.walk(node))
+                if broad and not reraises:
+                    lines.append(node.lineno)
+            return lines
+
         source = MODULE_PATH.read_text(encoding="utf-8")
-        self.assertNotIn("BaseException", source)
+        self.assertEqual(swallowing_handlers(source), [])
+        cleanup = "        os.close(retained)\n        raise\n"
+        self.assertEqual(source.count(cleanup), 1)
+        for swallowed in ("        os.close(retained)\n", "        os.close(retained)\n        return -1\n"):
+            self.assertEqual(len(swallowing_handlers(source.replace(cleanup, swallowed))), 1)
 
     def test_admission_requires_only_manifested_single_link_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

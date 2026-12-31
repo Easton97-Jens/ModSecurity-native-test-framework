@@ -18,6 +18,23 @@ ROOT = connector_root()
 WRITER = source_path('ci/runtime/lifecycle/write-nginx-functional-a-evidence.py', root=ROOT)
 PARENT_SHA = "a" * 40
 NGINX_ARCHIVE_SHA256 = "b" * 64
+# The runtime component lock is the version authority for every NGINX build.
+LOCKED_VERSIONS = {
+    profile["version"]
+    for profile in json.loads(
+        (test_root() / "ci/provisioning/runtime-component-lock.json").read_text(encoding="utf-8")
+    )["profiles"]
+    if profile["component"] == "nginx"
+}
+if len(LOCKED_VERSIONS) != 1:
+    raise AssertionError("the runtime component lock must select exactly one NGINX version")
+NGINX_VERSION = next(iter(LOCKED_VERSIONS))
+# Reviewed earlier releases that must never satisfy the current contract.
+OLDER_VERSIONS = ("1.31.5", "1.31.7", "1.31.8")
+
+
+def version_line(version: str) -> bytes:
+    return f"nginx version: nginx/{version}\n".encode("ascii")
 
 
 def load_writer_module():
@@ -84,7 +101,7 @@ class NginxFunctionalEvidenceTest(unittest.TestCase):
         self._write_private(phase4 / "logs" / "phase4-before-usr1.log", jsonl)
         lifecycle = b"\n".join(WRITER_MODULE.LIFECYCLE_MARKERS.values()) + b"\n"
         self._write_private(phase4 / "logs" / "nginx-lifecycle.txt", lifecycle)
-        self._write_private(phase4 / "logs" / "nginx-version.log", b"nginx version: nginx/1.31.8\n")
+        self._write_private(phase4 / "logs" / "nginx-version.log", version_line(NGINX_VERSION))
         self._write_private(
             self.functional_root / mode / "allow" / "logs" / "observed-status.txt",
             b"200\n",
@@ -134,7 +151,7 @@ class NginxFunctionalEvidenceTest(unittest.TestCase):
         self.assertNotIn(b"/private/input-", raw)
         observed = json.loads(raw)
         self.assertEqual(observed["parent_sha"], PARENT_SHA)
-        self.assertEqual(observed["nginx_version"], "1.31.8")
+        self.assertEqual(observed["nginx_version"], NGINX_VERSION)
         self.assertEqual(observed["nginx_archive_sha256"], NGINX_ARCHIVE_SHA256)
         self.assertEqual(observed["status"], "PASS")
         self.assertEqual(set(observed["modes"]), {"on", "off"})
@@ -153,12 +170,15 @@ class NginxFunctionalEvidenceTest(unittest.TestCase):
                     if "NGINX_RELEASE_TAG" in step.get("env", {})]
         self.assertEqual(len(releases), 1)
         release = releases[0]
-        self.assertEqual(release, "release-1.31.8")
+        self.assertEqual(release, f"release-{NGINX_VERSION}")
+        self.assertNotIn(NGINX_VERSION, OLDER_VERSIONS)
         self.assertEqual(WRITER_MODULE.EXPECTED_NGINX_VERSION, release.removeprefix("release-"))
 
     def test_unreviewed_nginx_version_blocks_collection(self) -> None:
         for mode in ("on", "off"):
-            for version in ("1.31.5", "1.31.7", "1.31.80", "1.31.8.1", "1.31.8-unreviewed"):
+            for version in (
+                *OLDER_VERSIONS, NGINX_VERSION + "0", NGINX_VERSION + ".1", NGINX_VERSION + "-unreviewed"
+            ):
                 with self.subTest(mode=mode, version=version):
                     self._write_mode("on")
                     self._write_mode("off")
@@ -170,9 +190,9 @@ class NginxFunctionalEvidenceTest(unittest.TestCase):
 
     def test_malformed_or_conflicting_version_readback_is_rejected(self) -> None:
         for payload in (
-            b"prefix nginx/1.31.8\n",
-            b"nginx version: nginx/1.31.8\nnginx version: nginx/1.31.5\n",
-            b"nginx version: nginx/1.31.8\nnginx version: nginx/1.31.8\n",
+            f"prefix nginx/{NGINX_VERSION}\n".encode("ascii"),
+            version_line(NGINX_VERSION) + version_line(OLDER_VERSIONS[0]),
+            version_line(NGINX_VERSION) * 2,
         ):
             with self.subTest(payload=payload):
                 self._write_mode("on")
@@ -191,27 +211,27 @@ class NginxFunctionalEvidenceTest(unittest.TestCase):
             b"configure arguments: --prefix=/private/build --with-http_ssl_module\n",
         ):
             with self.subTest(metadata=metadata):
-                payload = b"nginx version: nginx/1.31.8\n" + metadata
+                payload = version_line(NGINX_VERSION) + metadata
                 for mode in ("on", "off"):
                     target = self.functional_root / mode / "phase4" / "logs" / "nginx-version.log"
                     self._write_private(target, payload)
                 document = self.collect()
-                self.assertEqual(document["nginx_version"], "1.31.8")
+                self.assertEqual(document["nginx_version"], NGINX_VERSION)
                 serialized = json.dumps(document).encode("utf-8")
                 self.assertNotIn(metadata, serialized)
                 self.assertNotIn(b"/private/build", serialized)
 
     def test_verbose_readback_rejects_invalid_version_and_metadata(self) -> None:
-        valid = b"nginx version: nginx/1.31.8\n"
+        valid = version_line(NGINX_VERSION)
         metadata = b"built by gcc 13.3.0\nconfigure arguments: --with-compat\n"
         for payload in (
             metadata,
             metadata + valid,
-            b"nginx version: nginx/1.31.80\n" + metadata,
-            b"nginx version: nginx/1.31.8.1\n" + metadata,
-            b"nginx version: nginx/1.31.7\n" + metadata,
+            version_line(NGINX_VERSION + "0") + metadata,
+            version_line(NGINX_VERSION + ".1") + metadata,
+            version_line(OLDER_VERSIONS[1]) + metadata,
             valid + metadata + valid,
-            valid + metadata + b"nginx version: nginx/1.31.5\n",
+            valid + metadata + version_line(OLDER_VERSIONS[0]),
             valid + metadata + b"unknown diagnostic\n",
             valid + b"built by gcc\x00forged\n",
             valid + b"configure arguments: --prefix=\x1b[31m/private\n",

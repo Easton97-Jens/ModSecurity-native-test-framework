@@ -16,7 +16,7 @@ def split_workflow_contract():
     parsed = yaml.safe_load(caller)
     job = parsed["jobs"]["nginx-exact-head"]
     if len(job["steps"]) != 1 or not job["steps"][0].get("uses", "").startswith(
-        "Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head@"
+        "Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head@"
     ):
         raise AssertionError("caller must invoke the reviewed exact-head Framework composite")
     action = yaml.safe_load(implementation)

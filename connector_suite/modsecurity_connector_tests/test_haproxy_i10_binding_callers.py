@@ -60,6 +60,11 @@ static int test_native(const char *name) {
                 "struct Transaction { int value; size_t request_body_length; };")
             native = native.replace("return &TRANSACTION_INSTANCE;",
                 "TRANSACTION_INSTANCE.request_body_length = 0; return &TRANSACTION_INSTANCE;")
+            # The shared compatibility fixture owns a constant-length stub; this
+            # fixture replaces it with the stateful native model below.
+            constant_length = "size_t msc_get_request_body_length(Transaction *value) { (void)value; return 0; }"
+            self.assertEqual(native.count(constant_length), 1)
+            native = native.replace(constant_length, "")
             append = "int msc_append_request_body(Transaction *value, const unsigned char *data, size_t length) { (void)value; (void)data; (void)length; return test_native(__func__); }"
             self.assertIn(append, native)
             native = native.replace(append, """

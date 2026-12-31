@@ -2,6 +2,8 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 import re
 import unittest
 
+import yaml
+
 
 ROOT = connector_root()
 WORKFLOW = test_root() / '.github/workflows/connector-protected-nginx-exact-head.yml'
@@ -20,7 +22,11 @@ class ProtectedExactHeadWorkflowContractTests(unittest.TestCase):
         self.assertIn("workflow_call:", self.text)
         parent = PARENT_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", parent)
-        self.assertIn("ModSecurity-test-Framework/.github/workflows/connector-protected-nginx-exact-head.yml@", parent)
+        self.assertRegex(
+            parent,
+            r"(?m)^    uses: Easton97-Jens/ModSecurity-native-test-framework/\.github/workflows/"
+            r"connector-protected-nginx-exact-head\.yml@[0-9a-f]{40}$",
+        )
         self.assertIn("github.ref_protected == true", self.text)
         self.assertIn("github.repository == 'Easton97-Jens/ModSecurity-conector'", self.text)
         self.assertIn("github.actor == 'Easton97-Jens'", self.text)
@@ -30,6 +36,59 @@ class ProtectedExactHeadWorkflowContractTests(unittest.TestCase):
         self.assertIn("ref: ${{ needs.resolve.outputs.tested_pr_head }}", self.text)
         self.assertNotIn("pull_request_target", self.text)
         self.assertNotIn("pull_request:", self.text)
+
+    def test_caller_forwards_two_required_inputs_with_read_access_only(self) -> None:
+        # BaseLoader keeps every scalar as text, including the "on" key.
+        parent = yaml.load(PARENT_WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        self.assertEqual(list(parent["on"]), ["workflow_dispatch"])
+        inputs = parent["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual({name: (item["required"], item["type"]) for name, item in inputs.items()},
+                         {"pr_number": ("true", "string"), "expected_head_sha": ("true", "string")})
+        self.assertEqual(parent["permissions"], {})
+        self.assertEqual(list(parent["jobs"]), ["framework"])
+        job = parent["jobs"]["framework"]
+        self.assertEqual(set(job), {"permissions", "uses", "with"})
+        self.assertEqual(job["permissions"], {"contents": "read"})
+        self.assertEqual(job["with"], {name: "${{ inputs." + name + " }}" for name in inputs})
+
+    def test_every_job_keeps_its_own_gate_permissions_and_checkout(self) -> None:
+        # Text found once somewhere would hide a weakened copy in another job.
+        workflow = yaml.load(self.text, Loader=yaml.BaseLoader)
+        self.assertEqual(workflow["permissions"], {})
+        jobs = workflow["jobs"]
+        self.assertEqual(list(jobs), ["resolve", "candidate-build", "privileged-runtime"])
+        self.assertEqual(set(jobs["resolve"]["if"].split(" && ")), {
+            "github.event_name == 'workflow_dispatch'",
+            "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+            "github.event.repository.fork == false",
+            "github.event.repository.default_branch == 'master'",
+            "github.ref == 'refs/heads/master'",
+            "github.ref_protected == true",
+            "github.actor == 'Easton97-Jens'",
+            "github.triggering_actor == 'Easton97-Jens'",
+        })
+        self.assertEqual((jobs["candidate-build"]["needs"], jobs["candidate-build"]["if"]),
+                         ("resolve", "needs.resolve.result == 'success'"))
+        self.assertEqual((jobs["privileged-runtime"]["needs"], jobs["privileged-runtime"]["if"]),
+                         (["resolve", "candidate-build"],
+                          "needs.resolve.result == 'success' && needs.candidate-build.result == 'success'"))
+        checkouts = []
+        for name, job in jobs.items():
+            with self.subTest(job=name):
+                self.assertEqual(job["permissions"], {"contents": "read"})
+                for step in job["steps"]:
+                    if step.get("uses", "").startswith("actions/checkout@"):
+                        options = step["with"]
+                        checkouts.append((name, options["ref"]))
+                        self.assertEqual((options["persist-credentials"], options["submodules"],
+                                          options["fetch-depth"], options["clean"]),
+                                         ("false", "false", "1", "true"))
+        self.assertEqual(checkouts, [
+            ("resolve", "${{ github.sha }}"),
+            ("candidate-build", "${{ github.sha }}"),
+            ("candidate-build", "${{ needs.resolve.outputs.tested_pr_head }}"),
+            ("privileged-runtime", "${{ github.sha }}"),
+        ])
 
     def test_all_actions_are_full_sha_pinned_and_permissions_read_only(self) -> None:
         actions = re.findall(r"uses:\s+([^\s]+)", self.text)

@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Failing connector test modules repaired (2026-12-31)](CR-20261231-connector-test-module-repair.md)
 - [Root area for the NGINX No-CRS smoke (2026-12-31)](CR-20261231-nginx-no-crs-root-area.md)
 - [Test for the Apache log file lock (2026-12-31)](CR-20261231-apache-log-file-lock-test.md)
 - [Unused Connector code is optional (2026-12-31)](CR-20261231-optional-unused-product-code.md)

@@ -1063,7 +1063,7 @@ write_case_result() {
         --capture-request-log "$output_dir/phase4.log" \
         --capture-request-window "$output_dir/request-window.json" \
         --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" \
-        --output-root "$output_dir" --output "$output"
+        --output-root "$LOG_DIR" --output "$output"
     if [ -n "$actual_status" ]; then
         set -- "$@" --actual-status "$actual_status"
     fi

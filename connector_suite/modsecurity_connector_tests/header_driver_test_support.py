@@ -22,6 +22,9 @@ class RealHeaderDriverCase(unittest.TestCase):
     environment_options: dict[str, str] = {}
     shell_helpers = ""
 
+    def after_request(self, attempt: Path) -> None:
+        """Let one connector check the private files that its driver wrote."""
+
     def send_headers(self, headers: str) -> dict[str, object]:
         curl = shutil.which("curl")
         self.assertIsNotNone(curl, "real curl is required for this driver regression")
@@ -88,6 +91,7 @@ class RealHeaderDriverCase(unittest.TestCase):
                 self.assertEqual(completed.returncode, 0, completed.stderr)
                 self.assertEqual(completed.stdout, "200")
                 self.assertEqual((attempt / "body.txt").read_bytes(), b"ok")
+                self.after_request(attempt)
             finally:
                 thread.join(timeout=4)
                 server.server_close()

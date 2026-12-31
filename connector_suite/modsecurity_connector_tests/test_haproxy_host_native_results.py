@@ -26,7 +26,7 @@ struct stream {struct {short status;} *txn;};
 struct haproxy_modsecurity_htx_filter_context {
  haproxy_modsecurity_transaction *transaction;
  struct {char transaction_id[128];int disabled,fail_closed,error_emitted,host_failure_applied;haproxy_modsecurity_decision error;} lifecycle;
- struct {int headers_seen,finished;} request;
+ struct {int headers_seen,finished,collecting;FILE *spool;uint64_t spool_remaining;} request;
  struct {int headers_seen,headers_committed;} response;
 };
 #define SF_ERR_KILLED 1
@@ -68,6 +68,12 @@ int main(void) {
  CHECK(shutdowns==1 && events==2 && native_event_calls==2 && cleanups==2);
  ctx=(struct haproxy_modsecurity_htx_filter_context){0};ctx.transaction=(void *)1;phase_result=1;
  CHECK(haproxy_modsecurity_htx_finish_context(&ctx)==1 && ctx.transaction==NULL && ctx.lifecycle.error.phase==5);
+ /* A failure while the request is retained must drop the retained bytes. */
+ ctx=(struct haproxy_modsecurity_htx_filter_context){0};ctx.transaction=(void *)1;
+ ctx.request.spool=tmpfile();CHECK(ctx.request.spool!=NULL);
+ ctx.request.collecting=1;ctx.request.spool_remaining=4;
+ CHECK(haproxy_modsecurity_htx_fail_closed_precommit(&stream,&ctx,"native")==-1);
+ CHECK(ctx.request.spool==NULL && !ctx.request.collecting && ctx.request.spool_remaining==0);
  return 0;
 }
 '''

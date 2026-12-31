@@ -26,12 +26,19 @@ ROOT = connector_root()
 FRAMEWORK = source_path('modules/ModSecurity-test-Framework', root=ROOT)
 CASE_CLI = FRAMEWORK / "tests/runners/case_cli.py"
 HARNESS = source_path('connectors/nginx/harness/run_nginx_smoke.sh', root=ROOT)
-COUNTS = {"no-crs": 60, "with-crs": 61}
+# Framework PR #316 removed the retired "minimal" Phase-4 mode and its one case.
+COUNTS = {"no-crs": 59, "with-crs": 60}
 MAX_RECORD_BYTES = 131072
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
 SYSTEM_PYTHON = "/usr/bin/python3"
 BOUNDED_DIRECTORY_LABEL = "bounded directory"
 SAFE_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "LC_ALL": "C", "PYTHONDONTWRITEBYTECODE": "1"}
+# Framework helpers import their own packages. Bind both exact roots explicitly;
+# no caller PYTHONPATH, working directory or user site reaches a helper.
+PYTHON_ENV = {"CONNECTOR_ROOT": str(ROOT), "CONNECTOR_REVISION": os.environ["CONNECTOR_REVISION"],
+              "TEST_ROOT": str(FRAMEWORK), "FRAMEWORK_ROOT": str(FRAMEWORK),
+              "PYTHONPATH": f"{FRAMEWORK}:{FRAMEWORK / 'connector_suite'}",
+              "PYTHONSAFEPATH": "1", "PYTHONNOUSERSITE": "1"}
 
 
 class CaseRunError(ValueError):
@@ -92,7 +99,7 @@ def native_environment(variant: str) -> dict[str, str]:
     if variant not in COUNTS:
         raise CaseRunError("unknown NGINX variant")
     return dict(SAFE_ENV, MODSECURITY_TEST_VARIANT=variant, FORCE_ALL_CASES="", NO_CRS_BASELINE="",
-                CONNECTOR_ROOT=str(ROOT), FRAMEWORK_ROOT=str(FRAMEWORK))
+                **PYTHON_ENV)
 
 
 def discover_cases(variant: str) -> list[Path]:
@@ -127,10 +134,13 @@ def verify_committed_inputs(expected_sha: str) -> None:
     except PINS.FrameworkRevisionPinsError as error:
         raise CaseRunError("committed Parent/Framework/MRTS identity does not agree") from error
     for repository, prefixes in (
-        (ROOT, ("connectors/nginx/", "ci/runtime/common/", "ci/runtime/lifecycle/run-bounded-nginx-cases.py",
-                "ci/runtime/lifecycle/with-private-sockets.py", "ci/lib/framework_revision_pins.py",
-                "ci/lib/runtime_path_utils.py", "config/testing/")),
-        (FRAMEWORK, ("ci/lib/", "tests/runners/", "tests/rules/", "tests/cases/", "tests/schema")),
+        (ROOT, ("connectors/nginx/", "ci/lib/framework_revision_pins.py")),
+        (FRAMEWORK, ("ci/lib/", "tests/runners/", "tests/rules/", "tests/cases/", "tests/schema",
+                     "modsecurity_test_framework/", "connector_suite/source-map.json",
+                     "connector_suite/adapters/nginx/", "connector_suite/config/testing/import-status.json",
+                     "connector_suite/modsecurity_connector_ci/lib/",
+                     "connector_suite/modsecurity_connector_ci/runtime/common/",
+                     "connector_suite/modsecurity_connector_ci/runtime/lifecycle/")),
     ):
         verify_source_blobs(repository, prefixes)
 
@@ -285,12 +295,13 @@ def build_root_command(env: dict[str, str], variant: str, cases: list[Path]) -> 
     values.update(BOUNDED_INPUT_ROOT=str(input_root), BOUNDED_BUILD_ROOT=str(build),
                   BOUNDED_SOURCE_ROOT=str(source), MODSECURITY_TEST_VARIANT=canonical_variant,
                   NO_CRS_BASELINE="", BOUNDED_CATALOG_SHA256=catalog_digest(cases))
+    values.update(PYTHON_ENV)
     values["BOUNDED_RUNTIME_SHA256"] = runtime_digest(values)
     values["BOUNDED_CRS_SHA256"] = crs_digest(values) if canonical_variant == "with-crs" else ""
     if canonical_variant == "with-crs":
         values["MODSECURITY_RULE_PREAMBLE_FILE"] = str(build / "crs/modsecurity-crs-preamble.conf")
     return ["/usr/bin/sudo", "-n", "/usr/bin/env", "-i", *[f"{key}={value}" for key, value in values.items()],
-            SYSTEM_PYTHON, "-I", str(Path(__file__).resolve()), "--root-runtime", "--variant", canonical_variant]
+            SYSTEM_PYTHON, "-P", str(Path(__file__).resolve()), "--root-runtime", "--variant", canonical_variant]
 
 
 def fresh_directory(path: Path, *, owner: int, group: int, mode: int) -> None:
@@ -315,6 +326,7 @@ def write_fresh(path: Path, body: bytes, *, owner: int, group: int) -> None:
 def case_environment(env: dict[str, str], case: Path, case_root: Path, index: int) -> dict[str, str]:
     allowed = {
         "PATH", "HOME", "LC_ALL", "PYTHONDONTWRITEBYTECODE", "CONNECTOR_ROOT", "FRAMEWORK_ROOT",
+        "CONNECTOR_REVISION", "TEST_ROOT", "SMOKE_RUN_ID",
         "NGINX_PREFIX", "NGINX_BUILD_DIR", "NGINX_BINARY", "NGINX_MODULE", "MODSECURITY_LIB_DIR",
         "NGINX_FUNCTIONAL_A_RUNTIME_LIBRARY", "MODSECURITY_RULE_PREAMBLE_FILE", "MODSECURITY_TEST_VARIANT",
         "NGINX_WORKER_USER", "NGINX_WORKER_GROUP", "NGINX_PROTOCOL_PROFILE", "PYTHON", "CURL",

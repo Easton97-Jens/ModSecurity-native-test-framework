@@ -224,7 +224,8 @@ class SelectedNginxConfigtestWiringTest(unittest.TestCase):
 
     def test_stage_dispatch_reproduces_old_route_and_selects_parent_host_route(self):
         connector = self.base / "connector"
-        cache = connector / "ci/provisioning/cache/with-runtime-components.sh"
+        suite = "connector_suite/modsecurity_connector_ci"
+        cache = self.framework / suite / "provisioning/cache/with-runtime-components.sh"
         cache.parent.mkdir(parents=True)
         cache.write_text('#!/bin/sh\nfor argument do last=$argument; done\nprintf "%s\\n" "$last"\n')
         cache.chmod(0o700)
@@ -232,13 +233,14 @@ class SelectedNginxConfigtestWiringTest(unittest.TestCase):
         common.parent.mkdir(parents=True)
         common.write_text("# unit prerequisite\n")
         environment = {**self.environment, "CONNECTOR_ROOT": str(connector),
+                       "TEST_ROOT": str(self.framework),
                        "NO_CRS_SELECTED_CASES": "allow_without_marker.yaml",
                        "NO_CRS_ARTIFACT_PROFILE": "generic"}
         baseline = self.base / "baseline-stage.sh"
         # Replay only the old routing decision, without requiring historical
         # Git objects (CI may use a shallow checkout). Both scripts execute.
         current_stage = (source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)).read_text()
-        native_route = '        host_script=$CONNECTOR_ROOT/ci/runtime/lifecycle/run-nginx-selected-host.sh\n'
+        native_route = '        host_script=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-selected-host.sh\n'
         legacy_route = '        host_script=$FRAMEWORK_ROOT/ci/runtime/$framework_script\n'
         self.assertEqual(current_stage.count(native_route), 1)
         replayed_stage = current_stage.replace(native_route, legacy_route, 1)
@@ -253,7 +255,7 @@ class SelectedNginxConfigtestWiringTest(unittest.TestCase):
         self.assertEqual(old.returncode, 0, old.stderr)
         self.assertEqual(new.returncode, 0, new.stderr)
         self.assertEqual(old.stdout.strip(), str(self.framework / "ci/runtime/run-nginx-smoke.sh"))
-        self.assertEqual(new.stdout.strip(), str(connector / "ci/runtime/lifecycle/run-nginx-selected-host.sh"))
+        self.assertEqual(new.stdout.strip(), str(self.framework / suite / "runtime/lifecycle/run-nginx-selected-host.sh"))
 
     def test_results_escape_and_symlink_are_rejected(self):
         self.environment["RESULTS_DIR"] = str(self.base / "outside-results")

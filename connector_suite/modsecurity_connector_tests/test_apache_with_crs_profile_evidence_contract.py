@@ -6,10 +6,13 @@ from modsecurity_test_framework.connector_context import connector_root, source_
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+
+from modsecurity_test_framework.workflow_sources import read_connector_workflow
 
 
 ROOT = connector_root()
@@ -152,14 +155,31 @@ class ApacheWithCrsProfileEvidenceContractTest(unittest.TestCase):
         source = HARNESS.read_text(encoding="utf-8")
         self.assertIn("apache_profile_stop_tracked_process()", source)
         self.assertIn("apache_profile_publish_cleanup_receipt()", source)
-        self.assertIn(
-            '"$PYTHON_BIN" -I "$APACHE_PROFILE_EVIDENCE_SCRIPT" prepare-apache-selected-results',
-            source,
+        # Every helper call runs isolated from the working directory and the user
+        # site, with only the two exact Framework roots on the import path.
+        isolation = (
+            'PYTHONPATH="$TEST_ROOT:$TEST_ROOT/connector_suite"\n'
+            "PYTHONSAFEPATH=1\n"
+            "PYTHONNOUSERSITE=1\n"
+            "export PYTHONPATH PYTHONSAFEPATH PYTHONNOUSERSITE\n"
         )
-        self.assertIn(
-            '"$PYTHON_BIN" -I "$APACHE_PROFILE_EVIDENCE_SCRIPT" publish-apache-selected-results',
-            source,
+        self.assertEqual(source.count(isolation), 1)
+        self.assertEqual(source.count("PYTHONPATH="), 1)
+        self.assertNotIn("unset PYTHON", source)
+        helper_calls = re.findall(
+            r'"\$PYTHON_BIN"([^\n"]*)"\$APACHE_PROFILE_EVIDENCE_SCRIPT" ([a-z-]+)', source
         )
+        self.assertEqual(
+            {command for _, command in helper_calls},
+            {
+                "prepare-apache-selected-results",
+                "publish-apache-selected-results",
+                "verify-apache-audit",
+                "write-apache-cleanup-receipt",
+            },
+        )
+        self.assertEqual({options for options, _ in helper_calls}, {" -P "})
+        self.assertLess(source.index(isolation), source.index('"$APACHE_PROFILE_EVIDENCE_SCRIPT" '))
         self.assertIn('port_is_free "$PORT"', source)
         self.assertIn('[ ! -e "$RUNTIME_PID_FILE" ]', source)
         success = self.block(
@@ -502,7 +522,7 @@ class ApacheWithCrsProfileEvidenceContractTest(unittest.TestCase):
         self.assertIn("APACHE_SELECTED_OUTPUT_NAMES", source)
 
     def test_workflow_hands_runtime_identity_into_harness_then_requires_source_receipts(self) -> None:
-        source = WORKFLOW.read_text(encoding="utf-8")
+        source = read_connector_workflow(WORKFLOW)
         checkout = self.block(
             source,
             "      - name: Checkout exact Parent head with pinned submodules\n",
@@ -519,7 +539,7 @@ class ApacheWithCrsProfileEvidenceContractTest(unittest.TestCase):
         runtime = self.block(
             source,
             "      - name: Run selected real with-CRS no-MRTS runtime\n",
-            "      - name: Project HAProxy runtime evidence\n",
+            "      - name: Validate Apache runtime evidence\n",
         )
         for assignment in (
             "RUN_ONE_CASE=1",
@@ -557,11 +577,26 @@ class ApacheWithCrsProfileEvidenceContractTest(unittest.TestCase):
         )
         self.assertIn("apache)\n              source_root=\"$VERIFIED_ROOT\"", producer)
         self.assertIn("--crs-source-root \"$crs_source_root\"", producer)
-        self.assertIn("HAPROXY_EVIDENCE_UID:", producer)
-        self.assertIn("HAPROXY_EVIDENCE_GID:", producer)
-        self.assertIn("--haproxy-evidence-uid \"$HAPROXY_EVIDENCE_UID\"", producer)
-        self.assertIn("--haproxy-evidence-gid \"$HAPROXY_EVIDENCE_GID\"", producer)
-        self.assertIn("steps.validate-apache-runtime-evidence.outcome == 'success'", source)
+        # Neither the profile cell nor its upload may exist without the exact
+        # Apache receipts validated above.
+        self.assertIn(
+            "if: steps.runtime.outcome == 'success' && (matrix.connector != 'apache' || "
+            "steps.validate-apache-runtime-evidence.outcome == 'success')",
+            producer,
+        )
+        upload = self.block(
+            source,
+            "      - name: Upload Apache runtime evidence\n",
+            "      - name: Upload Apache runtime failure receipt\n",
+        )
+        self.assertIn(
+            "if: always() && matrix.connector == 'apache' && steps.runtime.outcome == 'success' && "
+            "steps.validate-apache-runtime-evidence.outcome == 'success' && "
+            "steps.produce-profile-cell.outcome == 'success'",
+            upload,
+        )
+        self.assertIn("path: ${{ env.VERIFIED_RUN_ROOT }}/profile-cell", upload)
+        self.assertIn("if-no-files-found: error", upload)
 
 
 

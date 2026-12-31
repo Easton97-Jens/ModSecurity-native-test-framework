@@ -1,8 +1,9 @@
 """Static trust-boundary contract for the immutable broker workflow."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path, test_root
 
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -12,9 +13,17 @@ import tempfile
 import textwrap
 import unittest
 
+import yaml
+
 
 ROOT = connector_root()
-WORKFLOW = source_path('.github/workflows/nginx-root-broker.yml', root=ROOT)
+FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-native-test-framework"
+BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
+PARENT_WORKFLOW = ROOT / ".github/workflows/nginx-root-broker.yml"
+DELEGATE = ".github/workflows/connector-nginx-root-broker-historical.yml"
+# The delegation ends at one immutable commit. These are its exact, inert bytes.
+WORKFLOW = Path(__file__).parent / "fixtures/nginx_root_broker/broker-8ae707d7.yml.fixture"
+WORKFLOW_SHA256 = "da26d8bcabbde714dd4d19f52a0847fcdb1f19973fb33b099fc2163bed3d52f4"
 NGINX_CONFIG = source_path('connectors/nginx/config', root=ROOT)
 
 
@@ -304,9 +313,57 @@ def nginx_explicit_library_rpath_contract_errors(config: str) -> list[str]:
     return errors
 
 
+def delegation_errors(workflow: str, target: str) -> list[str]:
+    """Return violations of one read-only hop that only forwards its inputs."""
+
+    document = yaml.safe_load(workflow)
+    trigger = document.get("on", document.get(True))
+    if not isinstance(trigger, dict) or set(trigger) != {"workflow_call"}:
+        return ["delegation is not only reusable"]
+    names = set(trigger["workflow_call"]["inputs"])
+    errors = [] if document.get("permissions") == {} else ["delegation default permissions are not empty"]
+    if len(document["jobs"]) != 1:
+        return errors + ["delegation must have exactly one job"]
+    (job,) = document["jobs"].values()
+    if set(job) != {"permissions", "uses", "with"}:
+        errors.append("delegation job has an unexpected key set")
+    if job.get("permissions") != {"contents": "read"}:
+        errors.append("delegation job is not read-only")
+    if re.fullmatch(target, str(job.get("uses"))) is None:
+        errors.append("delegation target is not the exact immutable workflow")
+    if job.get("with") != {name: "${{ inputs." + name + " }}" for name in names}:
+        errors.append("delegation does not forward exactly its own inputs")
+    return errors
+
+
 class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.workflow = WORKFLOW.read_text(encoding="utf-8")
+        raw = WORKFLOW.read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), WORKFLOW_SHA256)
+        self.workflow = raw.decode("utf-8")
+
+    def test_connector_reaches_the_immutable_broker_through_read_only_hops(self) -> None:
+        hops = (
+            (PARENT_WORKFLOW.read_text(encoding="utf-8"),
+             re.escape(f"{FRAMEWORK_REPOSITORY}/{DELEGATE}@") + "[0-9a-f]{40}"),
+            ((test_root() / DELEGATE).read_text(encoding="utf-8"),
+             re.escape(f"Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{BROKER_SHA}")),
+        )
+        inputs = yaml.safe_load(self.workflow)[True]["workflow_call"]["inputs"]
+        for text, target in hops:
+            with self.subTest(target=target):
+                self.assertEqual(delegation_errors(text, target), [])
+                self.assertEqual(yaml.safe_load(text)[True]["workflow_call"]["inputs"].keys(), inputs.keys())
+                for mutated in (
+                    re.sub(r"@[0-9a-f]{40}", "@master", text),
+                    text.replace("contents: read", "contents: write"),
+                    text.replace("permissions: {}", "permissions: write-all"),
+                    text.replace("  workflow_call:", "  pull_request_target:\n  workflow_call:"),
+                    text.replace("${{ inputs.framework_sha }}", "${{ github.sha }}"),
+                    text.replace("    with:", "    secrets: inherit\n    with:"),
+                ):
+                    self.assertNotEqual(mutated, text)
+                    self.assertNotEqual(delegation_errors(mutated, target), [])
 
     def test_workflow_is_reusable_read_only_and_refuses_pr_trigger_modes(self) -> None:
         self.assertIn("  workflow_call:\n", self.workflow)

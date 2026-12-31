@@ -1,5 +1,5 @@
 """Contract guards for actual native observation selection and configuration."""
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source, source_path
 from modsecurity_test_framework.storage import storage_root
 import json
 from pathlib import Path
@@ -133,7 +133,9 @@ class NativePhase4DriverTest(unittest.TestCase):
         self.assertIs(signature.parameters["configuration_factory"].default, driver.configuration)
         self.assertIs(signature.parameters["observation_factory"].default, driver.native_observations)
         self.assertEqual(signature.parameters["upstream_path"].default,
-                         PATH.parent.parent / "common/nginx_phase4_upstream.py")
+                         Path(inspect.getfile(driver.BoundedPhase4Upstream)))
+        self.assertEqual(signature.parameters["upstream_path"].default,
+                         source_path("ci/runtime/common/nginx_phase4_upstream.py", root=connector_root()))
 
     def test_closed_phase4_entry_flushes_headers_only_for_immediate_body_reject(self):
         case_ids = (
