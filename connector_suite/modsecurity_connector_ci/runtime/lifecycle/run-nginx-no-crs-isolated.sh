@@ -38,6 +38,9 @@ return_tree() {
     # The later validation and upload steps run without privileges.
     "$SUDO" -n /bin/chown -hR "$caller_uid:$caller_gid" "$verified" || status=1
     "$SUDO" -n /bin/chmod 700 "$verified" || status=1
+    # The evidence reader opens every parent directory for reading. The worker
+    # has stopped, and the content stays in private 0700 directories.
+    "$SUDO" -n /bin/chmod 755 "$root" || status=1
     exit "$status"
 }
 trap return_tree EXIT

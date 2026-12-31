@@ -65,6 +65,15 @@ class NginxNoCrsIsolatedTest(unittest.TestCase):
         for name in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_TOKEN", "ACTIONS_"):
             self.assertNotIn(name, source)
 
+    def test_parent_becomes_readable_only_after_the_smoke(self) -> None:
+        source = SCRIPT.read_text(encoding="utf-8")
+        handover = source.split("return_tree() {", 1)[1].split("\n}\n", 1)[0]
+        opened = '/bin/chmod 755 "$root"'
+        self.assertEqual(source.count(opened), 1)
+        self.assertLess(
+            handover.index('/bin/chmod 700 "$verified"'), handover.index(opened)
+        )
+
     def test_only_the_nginx_smoke_uses_root(self) -> None:
         action = ACTION.read_text(encoding="utf-8")
         self.assertEqual(action.count("run-nginx-no-crs-isolated.sh"), 1)
