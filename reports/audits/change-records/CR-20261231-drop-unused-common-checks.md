@@ -21,7 +21,7 @@ Common contract and smoke checks, the header fuzz harness, one active header cas
 
 ## Acceptance criteria
 
-The changed checks pass against the current Connector and against a Connector without the unused functions. The number of active cases, their identifiers and their limits do not change.
+The changed checks pass against the current Connector and against a Connector without the unused functions, except for the list comparison named under limitations. The number of active cases, their identifiers and their limits do not change.
 
 ## Alternatives considered
 
@@ -53,7 +53,8 @@ Requirements for functions without a product caller are removed. Tests that reac
 | the same checks, Connector without the unused functions | 0 | pass | None |
 | the three active header cases, both Connectors | 0 | pass | None |
 | header fuzz harness, 60,000 random inputs with AddressSanitizer and UndefinedBehaviorSanitizer, both Connectors | 0 | no finding | None |
-| `python -m unittest`, 160 test modules, the changed Framework with both Connectors | 1 | the same failures as the unchanged Framework with the current Connector; 126 modules pass | None |
+| `python -m unittest`, 160 test modules, Connector without the unused functions | 1 | 126 modules pass; the same failures as the unchanged Framework with the current Connector | None |
+| the same modules, current Connector | 1 | one additional failure in `test_c_cpp_diagnostics`, see limitations | None |
 | `make check-documentation test-change-record-contract` | 0 | pass | None |
 
 ## Security impact
@@ -69,6 +70,8 @@ This paired record and its index entry are new. No runtime evidence was collecte
 No live host was started. The libFuzzer runtime is not installed here, so the harness ran with random inputs instead. The C standards checks for HAProxy and NGINX need host headers that are missing here; the pull request CI runs what it provides.
 
 ## Limitations and residual risk
+
+The on-demand test that compares the NGINX build list with the C standards list fails against the current Connector, because its NGINX build still names `redaction.c` and `crs.c`. It passes once the Connector removes the two files.
 
 `migration-baseline.json` and `test-map.tsv` describe the historical origin of the header case and keep its old purpose text. Coverage of the removed functions ends with this change; it has no effect on a host because no host calls them.
 

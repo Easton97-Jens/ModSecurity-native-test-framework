@@ -21,7 +21,7 @@ Vertrags- und Kurzprüfungen für Common, das Fuzz-Programm für Header, ein akt
 
 ## Akzeptanzkriterien
 
-Die geänderten Prüfungen bestehen gegen den aktuellen Connector und gegen einen Connector ohne die unbenutzten Funktionen. Anzahl, Kennungen und Grenzen der aktiven Fälle ändern sich nicht.
+Die geänderten Prüfungen bestehen gegen den aktuellen Connector und gegen einen Connector ohne die unbenutzten Funktionen, bis auf den unter Einschränkungen genannten Listenvergleich. Anzahl, Kennungen und Grenzen der aktiven Fälle ändern sich nicht.
 
 ## Untersuchte Alternativen
 
@@ -53,7 +53,8 @@ Anforderungen an Funktionen ohne Aufrufer im Produkt entfallen. Tests, die aktiv
 | dieselben Prüfungen, Connector ohne die unbenutzten Funktionen | 0 | bestanden | None |
 | die drei aktiven Header-Fälle, beide Connectoren | 0 | bestanden | None |
 | Fuzz-Programm für Header, 60.000 zufällige Eingaben mit AddressSanitizer und UndefinedBehaviorSanitizer, beide Connectoren | 0 | kein Befund | None |
-| `python -m unittest`, 160 Testmodule, das geänderte Framework mit beiden Connectoren | 1 | dieselben Fehlschläge wie das unveränderte Framework mit dem aktuellen Connector; 126 Module bestehen | None |
+| `python -m unittest`, 160 Testmodule, Connector ohne die unbenutzten Funktionen | 1 | 126 Module bestehen; dieselben Fehlschläge wie das unveränderte Framework mit dem aktuellen Connector | None |
+| dieselben Module, aktueller Connector | 1 | ein zusätzlicher Fehlschlag in `test_c_cpp_diagnostics`, siehe Einschränkungen | None |
 | `make check-documentation test-change-record-contract` | 0 | bestanden | None |
 
 ## Sicherheitsauswirkung
@@ -69,6 +70,8 @@ Neu sind dieser paarige Record und sein Eintrag im Index. Es wurde keine Runtime
 Es wurde kein Host gestartet. Die libFuzzer-Laufzeit ist hier nicht installiert, deshalb lief das Fuzz-Programm mit zufälligen Eingaben. Die C-Standard-Prüfungen für HAProxy und NGINX brauchen Host-Header, die hier fehlen; die CI des Pull Requests führt aus, was sie bereitstellt.
 
 ## Einschränkungen und Restrisiko
+
+Der On-Demand-Test, der die NGINX-Bauliste mit der Liste der C-Standard-Prüfung vergleicht, schlägt gegen den aktuellen Connector fehl, weil dessen NGINX-Bau noch `redaction.c` und `crs.c` nennt. Er besteht, sobald der Connector die beiden Dateien entfernt.
 
 `migration-baseline.json` und `test-map.tsv` beschreiben die historische Herkunft des Header-Falls und behalten seinen alten Zwecktext. Die Abdeckung der entfernten Funktionen endet mit dieser Änderung; auf einen Host wirkt das nicht, weil kein Host sie aufruft.
 
