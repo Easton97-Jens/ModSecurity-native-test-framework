@@ -1,0 +1,77 @@
+"""Boundary of the root-run NGINX No-CRS smoke."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = (
+    ROOT
+    / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-no-crs-isolated.sh"
+)
+ACTION = ROOT / ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml"
+
+
+class NginxNoCrsIsolatedTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(
+            prefix="ModSecurity-conector-nginx-no-crs.", dir="/tmp"
+        )
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(temporary.name)
+
+    def run_script(self, root: Path, verified: Path, evidence: Path):
+        return subprocess.run(
+            ["/bin/bash", str(SCRIPT)],
+            env={
+                "PATH": os.environ["PATH"],
+                "NGINX_NO_CRS_ROOT": str(root),
+                "VERIFIED_RUN_ROOT": str(verified),
+                "EVIDENCE_ROOT": str(evidence),
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    def test_rejects_root_outside_its_namespace(self) -> None:
+        root = self.base / "other"
+        result = self.run_script(root, root / "verified", root / "verified/evidence")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("outside its /tmp namespace", result.stderr)
+
+    def test_rejects_private_or_unprivileged_root(self) -> None:
+        # tempfile creates 0700 and an eight-character suffix; use the exact
+        # six-character name shape so only the ownership/mode check can fail.
+        with tempfile.TemporaryDirectory(dir="/tmp") as holder:
+            link = Path("/tmp/ModSecurity-conector-nginx-no-crs." + os.urandom(3).hex())
+            link.symlink_to(holder)
+            self.addCleanup(link.unlink)
+            result = self.run_script(link, link / "verified", link / "verified/evidence")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("root-owned 0711 directory", result.stderr)
+
+    def test_root_receives_a_closed_environment(self) -> None:
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('"$SUDO" -n /usr/bin/env -i', source)
+        self.assertNotIn("sudo -E", source)
+        self.assertNotIn("--preserve-env", source)
+        for name in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_TOKEN", "ACTIONS_"):
+            self.assertNotIn(name, source)
+
+    def test_only_the_nginx_smoke_uses_root(self) -> None:
+        action = ACTION.read_text(encoding="utf-8")
+        self.assertEqual(action.count("run-nginx-no-crs-isolated.sh"), 1)
+        for line in action.splitlines():
+            if "sudo" in line:
+                self.assertRegex(line, r"nginx_root|verified_root")
+
+
+if __name__ == "__main__":
+    unittest.main()
