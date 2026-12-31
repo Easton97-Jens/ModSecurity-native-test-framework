@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261231-connector-repository-name |
 | UTC-Datum | 2026-12-31 |
-| Framework-Basisrevision | `ce24c043` mit der Testreparatur aus Pull Request 9 |
+| Framework-Basisrevision | `97ed2c8550ac6f138c552aba84ddf71d53d3b9cf` |
 | Issue oder Pull Request | Bei Erstellung des Records keiner |
 
 ## Motivation und Problemstellung
