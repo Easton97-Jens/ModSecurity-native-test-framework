@@ -28,7 +28,7 @@ class ProtectedExactHeadWorkflowContractTests(unittest.TestCase):
             r"connector-protected-nginx-exact-head\.yml@[0-9a-f]{40}$",
         )
         self.assertIn("github.ref_protected == true", self.text)
-        self.assertIn("github.repository == 'Easton97-Jens/ModSecurity-conector'", self.text)
+        self.assertIn("github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'", self.text)
         self.assertIn("github.actor == 'Easton97-Jens'", self.text)
         self.assertIn("github.triggering_actor == 'Easton97-Jens'", self.text)
         self.assertIn("expected_head_sha:", self.text)
@@ -59,7 +59,7 @@ class ProtectedExactHeadWorkflowContractTests(unittest.TestCase):
         self.assertEqual(list(jobs), ["resolve", "candidate-build", "privileged-runtime"])
         self.assertEqual(set(jobs["resolve"]["if"].split(" && ")), {
             "github.event_name == 'workflow_dispatch'",
-            "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+            "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'",
             "github.event.repository.fork == false",
             "github.event.repository.default_branch == 'master'",
             "github.ref == 'refs/heads/master'",
@@ -236,7 +236,7 @@ class ProtectedExactHeadWorkflowContractTests(unittest.TestCase):
     def test_mutation_removes_each_required_guard(self) -> None:
         guards = (
             "github.ref_protected == true",
-            "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+            "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'",
             "github.actor == 'Easton97-Jens'",
             "github.triggering_actor == 'Easton97-Jens'",
             "--expected-head-sha",

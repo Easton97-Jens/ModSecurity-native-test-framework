@@ -13,8 +13,8 @@ import yaml
 ROOT = connector_root()
 WORKFLOW = test_root() / '.github/workflows/connector-trusted-lighttpd-namespace.yml'
 PARENT_WORKFLOW = ROOT / '.github/workflows/run-trusted-lighttpd-namespace-dispatch.yml'
-EXPECTED_REPOSITORY = "Easton97-Jens/ModSecurity-conector"
-TRUSTED_ORIGIN = "https://github.com/Easton97-Jens/ModSecurity-conector.git"
+EXPECTED_REPOSITORY = "Easton97-Jens/ModSecurity-native-c-cpp"
+TRUSTED_ORIGIN = "https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git"
 RUNTIME_ROOT = "/var/lib/trusted-lighttpd-namespace"
 SOURCE_ROOT = f"{RUNTIME_ROOT}/source"
 TEMP_ROOT = f"{RUNTIME_ROOT}/tmp"
@@ -477,7 +477,7 @@ def trusted_dispatch_errors(text: str) -> list[str]:
             "status_description='Trusted Lighttpd namespace fixture failed.'",
             "status_description='Trusted Lighttpd namespace fixture did not complete.'",
             "context\\\":\\\"trusted-lighttpd-namespace",
-            "https://api.github.com/repos/Easton97-Jens/ModSecurity-conector/statuses/$TARGET_SHA",
+            "https://api.github.com/repos/Easton97-Jens/ModSecurity-native-c-cpp/statuses/$TARGET_SHA",
         ),
     )
     for forbidden in (
@@ -570,7 +570,7 @@ def trusted_dispatch_errors(text: str) -> list[str]:
             "run_git() {",
             "capture_git() {",
             "/usr/bin/timeout --signal=TERM --kill-after=5s 120s /usr/bin/git",
-            'test "$TRUSTED_ORIGIN" = "https://github.com/Easton97-Jens/ModSecurity-conector.git"',
+            'test "$TRUSTED_ORIGIN" = "https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git"',
             r'printf "%s\\n" "$TARGET_SHA" | /usr/bin/grep -Eq "^[0-9a-f]{40}$"',
             'run_git init --quiet --template="$GIT_TEMPLATE_ROOT" "$SOURCE_ROOT"',
             'run_git -C "$SOURCE_ROOT" fetch --no-tags --depth=1 --no-recurse-submodules "$TRUSTED_ORIGIN" "$TARGET_SHA"',
@@ -582,7 +582,7 @@ def trusted_dispatch_errors(text: str) -> list[str]:
             'run_git -C "$SOURCE_ROOT" fetch --no-tags --depth=1 --no-recurse-submodules "$TRUSTED_ORIGIN" "$TRUSTED_BASE_SHA"',
             'capture_git -C "$SOURCE_ROOT" ls-tree "$TRUSTED_BASE_SHA" modules/ModSecurity-test-Framework',
             'test ! -e "$FRAMEWORK_TEST_ROOT" && test ! -L "$FRAMEWORK_TEST_ROOT"',
-            'https://github.com/Easton97-Jens/ModSecurity-test-Framework.git "$framework_sha"',
+            'https://github.com/Easton97-Jens/ModSecurity-native-test-framework.git "$framework_sha"',
             'run_git -C "$FRAMEWORK_TEST_ROOT" fsck --strict --connectivity-only',
             'run_git -C "$FRAMEWORK_TEST_ROOT" checkout --quiet --detach "$framework_sha"',
             '/usr/bin/rm -rf --one-file-system -- "$FRAMEWORK_TEST_ROOT/.git"',

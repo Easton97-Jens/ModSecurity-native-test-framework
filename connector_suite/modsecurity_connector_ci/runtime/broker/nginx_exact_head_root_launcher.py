@@ -558,8 +558,8 @@ def dispatcher_manifest(path: Path, trusted_base_sha: str) -> dict[str, Any]:
     require_sha40(value.get("tested_pr_base"), "tested PR base SHA")
     if (
         value.get("tested_pr_base_ref") != "master"
-        or value.get("tested_pr_base_repository") != "Easton97-Jens/ModSecurity-conector"
-        or value.get("tested_pr_head_repository") != "Easton97-Jens/ModSecurity-conector"
+        or value.get("tested_pr_base_repository") != "Easton97-Jens/ModSecurity-native-c-cpp"
+        or value.get("tested_pr_head_repository") != "Easton97-Jens/ModSecurity-native-c-cpp"
         or value.get("state") != "open"
         or value.get("draft") is not True
         or value.get("merged") is not False

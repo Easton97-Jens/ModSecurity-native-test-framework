@@ -26,7 +26,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       inputs.on_demand == true &&
-      github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+      github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp' &&
       github.event.repository.fork == false &&
       github.ref == 'refs/heads/master' &&
       github.event.repository.default_branch == 'master' &&
@@ -255,7 +255,7 @@ jobs:
 
           printf "%s\\n" "$TARGET_SHA" | /usr/bin/grep -Eq "^[0-9a-f]{40}$" || fail_runtime target_sha
           printf "%s\\n" "$TRUSTED_BASE_SHA" | /usr/bin/grep -Eq "^[0-9a-f]{40}$" || fail_runtime trusted_base_sha
-          test "$TRUSTED_ORIGIN" = "https://github.com/Easton97-Jens/ModSecurity-conector.git" || fail_runtime git_origin
+          test "$TRUSTED_ORIGIN" = "https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git" || fail_runtime git_origin
           test -d "$SOURCE_ROOT" || fail_runtime source_root
           test ! -L "$SOURCE_ROOT" || fail_runtime source_root_symlink
           test "$(/usr/bin/stat -Lc '%u:%g:%a' -- "$SOURCE_ROOT")" = "$NS_TEST_UID:$NS_TEST_GID:700" || fail_runtime source_root_owner_mode
@@ -301,7 +301,7 @@ jobs:
           FRAMEWORK_TEST_ROOT="$SOURCE_ROOT/framework-test-source"
           test ! -e "$FRAMEWORK_TEST_ROOT" && test ! -L "$FRAMEWORK_TEST_ROOT" || fail_runtime framework_source_exists
           run_git init --quiet --template="$GIT_TEMPLATE_ROOT" "$FRAMEWORK_TEST_ROOT" || fail_runtime framework_init
-          run_git -C "$FRAMEWORK_TEST_ROOT" fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/Easton97-Jens/ModSecurity-test-Framework.git "$framework_sha" || fail_runtime framework_fetch
+          run_git -C "$FRAMEWORK_TEST_ROOT" fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-test-framework.git "$framework_sha" || fail_runtime framework_fetch
           run_git -C "$FRAMEWORK_TEST_ROOT" fsck --strict --connectivity-only || fail_runtime framework_fsck
           run_git -C "$FRAMEWORK_TEST_ROOT" checkout --quiet --detach "$framework_sha" || fail_runtime framework_checkout
           test "$(capture_git -C "$FRAMEWORK_TEST_ROOT" rev-parse HEAD)" = "$framework_sha" || fail_runtime framework_head
@@ -354,7 +354,7 @@ jobs:
           SOURCE_ROOT=/var/lib/trusted-lighttpd-namespace/source
           TEMP_ROOT=/var/lib/trusted-lighttpd-namespace/tmp
           GIT_TEMPLATE_ROOT=/var/lib/trusted-lighttpd-namespace/empty-git-template
-          TRUSTED_ORIGIN=https://github.com/Easton97-Jens/ModSecurity-conector.git
+          TRUSTED_ORIGIN=https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
           export SOURCE_ROOT TEMP_ROOT GIT_TEMPLATE_ROOT TRUSTED_ORIGIN
 
           printf "%s\\n" "$NS_TEST_UID" | /usr/bin/grep -Eq "^[1-9][0-9]*$" || fail_namespace source_namespace_uid
@@ -631,7 +631,7 @@ jobs:
           TARGET: ${{ inputs.target }}
         shell: /usr/bin/bash --noprofile --norc -euo pipefail {0}
         run: |
-          expected_repository='Easton97-Jens/ModSecurity-conector'
+          expected_repository='Easton97-Jens/ModSecurity-native-c-cpp'
           api_root="https://api.github.com/repos/$expected_repository"
           target="$TARGET"
 
@@ -797,4 +797,4 @@ jobs:
               -H 'X-GitHub-Api-Version: 2022-11-28' \
               -H 'Content-Type: application/json' \
               --data "{\"state\":\"$status_state\",\"context\":\"trusted-lighttpd-namespace\",\"description\":\"$status_description\"}" \
-              "https://api.github.com/repos/Easton97-Jens/ModSecurity-conector/statuses/$TARGET_SHA"
+              "https://api.github.com/repos/Easton97-Jens/ModSecurity-native-c-cpp/statuses/$TARGET_SHA"

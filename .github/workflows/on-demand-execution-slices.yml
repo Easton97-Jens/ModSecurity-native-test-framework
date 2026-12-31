@@ -62,7 +62,7 @@ jobs:
           connector_root="$RUNNER_TEMP/connector"
           framework_root="$connector_root/modules/ModSecurity-test-Framework"
           git -c credential.helper= clone --depth=1 --no-tags \
-            https://github.com/Easton97-Jens/ModSecurity-conector.git "$connector_root"
+            https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git "$connector_root"
           test -z "$(git -C "$connector_root" status --porcelain --untracked-files=all)"
           rmdir "$framework_root"
           git -C "$GITHUB_WORKSPACE" worktree add --detach "$framework_root" HEAD

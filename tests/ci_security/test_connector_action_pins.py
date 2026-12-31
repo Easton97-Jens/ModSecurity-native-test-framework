@@ -210,7 +210,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
         reviewed = {
             LIGHTTPD_NAMESPACE_AMENDED: (
                 "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
-                "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
+                "babdfe9df8dba4486f4e4313fc8ac49bece3f9ab3ccf03f4d8a6cad0e867e54e",
             ),
             MATRIX_AMENDED: (
                 "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
@@ -256,6 +256,10 @@ class ConnectorActionPinsTests(unittest.TestCase):
         ] = (
             "2fbf70e6497ca8d7b11ff322b8ccc8a17216db95b3d085d1b254e53c2a9dc0d5",
             "054f91cb6cdc898a080ac79c905e8f503d62b901dba54993732245126ec839ac",
+        )
+        reviewed[".github/workflows/connector-protected-nginx-exact-head.yml"] = (
+            "69075c4982577e1142ac25b418daf067c25195bb45a1bea14743afbead277c76",
+            "fa7f7da81c2991bb7fa97ab3d05fa91c535c7c60b42d2056c6223babbaf4046d",
         )
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
         self.assertEqual(set(amendments), set(reviewed))
