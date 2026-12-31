@@ -1368,11 +1368,7 @@ ifeq ($(ON_DEMAND_TESTS),1)
 else
 	$(ACTIVE_TEST_RUNNER) --group apache
 endif
-ifeq ($(ON_DEMAND_TESTS),1)
 	"$(PYTHON)" $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/tools/run-check-status.py --check apache_rules_set_cleanup --allow-blocked-reason apache_development_prerequisite --blocked-if-missing-apache-development -- sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/connectors/apache/check-apache-rules-set-cleanup.sh
-else
-	$(ACTIVE_TEST_RUNNER) --group apache
-endif
 
 check-optional-prerequisite-status:
 ifeq ($(ON_DEMAND_TESTS),1)

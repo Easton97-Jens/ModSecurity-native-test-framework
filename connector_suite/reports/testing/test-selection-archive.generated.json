@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "4f97039577e47abb66246c19db86be0dfd507555d2318e81e4065e4b81c9a6d3",
+  "inventory_sha256": "aa469496fe1bbb8c7378fd363e43447a1082f6ad09fb362e4ab6814c91419f81",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -311,7 +311,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_rules_set_cleanup.c",
       "source": "ci/checks/connectors/apache/apache_rules_set_cleanup.c",
-      "source_sha256": "5dba18e2ca1549c610c5392fe7ba28130327dbd6d01266d16c28cb28ca2e26f2"
+      "source_sha256": "a549858d82fc94cefe934551af1171b76187213dbec9a61c106d5ae953bb93a6"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/native-lifecycle-observer.c",
@@ -1683,7 +1683,7 @@
         "modsecurity_connector_tests.test_apache_rules_set_cleanup.ApacheRulesSetCleanupTests.test_native_runner_creates_a_fresh_private_output_directory"
       ],
       "source": "tests/test_apache_rules_set_cleanup.py",
-      "source_sha256": "f9742c5934781828dd589ef63f9a46366a6c54dd5f4a2b319c45bcb4bd9cbb14"
+      "source_sha256": "392b1299c6cedec46c9640b85c58bb717eb064b7049f6f9d8adc2afa62703480"
     },
     {
       "contains_selected_definitions": [],
