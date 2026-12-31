@@ -134,7 +134,7 @@ class PublicContractApiTests(unittest.TestCase):
     def test_external_json_only_cli_supports_all_operations(self) -> None:
         inventory = self._external_json("inventory", "--catalog", "no-crs-baseline")
         self.assertEqual(inventory["schema_version"], 1)
-        self.assertEqual(len(inventory["test_ids"]), 169)
+        self.assertEqual(len(inventory["test_ids"]), 171)
         self.assertIn("no-crs-baseline:phase4_safe_local_response", inventory["test_ids"])
         self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", inventory["test_ids"])
         expected_commit = self._run(
@@ -171,8 +171,8 @@ class PublicContractApiTests(unittest.TestCase):
 
     def test_full_no_crs_catalog_is_available(self) -> None:
         catalog = contracts.load_test_catalog(catalog="no-crs-baseline")
-        self.assertEqual(len(catalog["test_ids"]), 169)
-        self.assertEqual(len(set(catalog["test_ids"])), 169)
+        self.assertEqual(len(catalog["test_ids"]), 171)
+        self.assertEqual(len(set(catalog["test_ids"])), 171)
         self.assertIn("no-crs-baseline:phase4_safe_local_response", catalog["test_ids"])
         self.assertIn("no-crs-baseline:deny_header_marker_403", catalog["test_ids"])
         self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", catalog["test_ids"])
@@ -182,9 +182,9 @@ class PublicContractApiTests(unittest.TestCase):
     def test_package_catalog_covers_all_declared_framework_sources(self) -> None:
         all_cases = contracts.load_test_catalog()
         yaml_cases = contracts.load_test_catalog(catalog="framework-yaml")
-        self.assertEqual(len(all_cases["test_ids"]), 354)
+        self.assertEqual(len(all_cases["test_ids"]), 356)
         self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", all_cases["test_ids"])
-        self.assertEqual(len(yaml_cases["test_ids"]), 201)
+        self.assertEqual(len(yaml_cases["test_ids"]), 202)
         self.assertNotIn(
             "yaml:tests:cases:connector-specific:nginx:nginx_phase4_minimal_log_only",
             yaml_cases["test_ids"],
