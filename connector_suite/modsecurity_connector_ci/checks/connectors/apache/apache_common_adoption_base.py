@@ -440,6 +440,18 @@ process_intervention_helper = source_section(
     "int msc_apache_init",
 )
 
+# The module never calls the full request/response mapper. A Connector either
+# keeps the complete reviewed mapper or has none of it.
+if re.search(r"\bmsc_apache_map_(?:request|response)\b", mapper_h + mapper_c):
+    checks.extend([
+        ("int msc_apache_map_request" in mapper_h + mapper_c and "request_rec *r" in mapper_h + mapper_c, "Apache request_rec mapper is present"),
+        ("msconnector_request_mapper_contract" in mapper_h + mapper_c and "msconnector_request_mapper_validate_output" in mapper_c, "Request mapper uses Common contract validation"),
+        ("int msc_apache_map_response" in mapper_h + mapper_c and "msconnector_response_mapper_contract" in mapper_h + mapper_c, "Apache response mapper is present"),
+        ("msconnector_response_mapper_validate_output" in mapper_c, "Response mapper uses Common contract validation"),
+        ("copy_apr_response_headers" in mapper_c and "err_headers_out" in mapper_c and "r->content_type" in mapper_c, "Response mapper includes err_headers_out and synthesized Content-Type"),
+        ("msconnector_headers_find" in mapper_c, "Apache mapper uses Common header helper"),
+    ])
+
 checks.extend([
     ("msconnector_config common_config" in config_h, "Apache config embeds msconnector_config common_config"),
     ("msconnector_config_init(&cnf->common_config)" in config_c, "Apache config init uses msconnector_config_init"),
@@ -449,12 +461,7 @@ checks.extend([
     ("msconnector_parse_phase4_mode" in config_c, "Apache phase4 parsing uses Common parser"),
     ("MSCONNECTOR_DIRECTIVE_PHASE4_BODY_LIMIT" not in config_c and "msc_config_phase4_body_limit" not in config_c, "Apache no longer registers or parses the removed Phase-4 body-limit API"),
     ("MSCONNECTOR_DIRECTIVE_" in config_c and "msconnector_directive_adapter_find" in config_c, "Apache directives reference Common directive names and adapter lookup"),
-    ("int msc_apache_map_request" in mapper_h + mapper_c and "request_rec *r" in mapper_h + mapper_c, "Apache request_rec mapper is present"),
-    ("msconnector_request_mapper_contract" in mapper_h + mapper_c and "msconnector_request_mapper_validate_output" in mapper_c, "Request mapper uses Common contract validation"),
-    ("int msc_apache_map_response" in mapper_h + mapper_c and "msconnector_response_mapper_contract" in mapper_h + mapper_c, "Apache response mapper is present"),
-    ("msconnector_response_mapper_validate_output" in mapper_c, "Response mapper uses Common contract validation"),
-    ("copy_apr_response_headers" in mapper_c and "err_headers_out" in mapper_c and "r->content_type" in mapper_c, "Response mapper includes err_headers_out and synthesized Content-Type"),
-    ("msconnector_headers_find" in mapper_c, "Apache mapper uses Common header helper"),
+    ("msc_apache_request_target(" in filters_c + module_c and "msc_apache_local_address(r)" in module_c and "msc_apache_local_port(r)" in module_c, "Apache passes the mapped request target and accepting socket to the engine"),
     ("msconnector_event_write_jsonl_line" in filters_c and "msconnector_event_init" in filters_c, "Apache event JSONL uses Common event primitives"),
     (
         typed_event_status_assignment(filters_c)

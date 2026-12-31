@@ -19,6 +19,10 @@ import tempfile
 import unittest
 
 ROOT = connector_root()
+# The module itself uses only the request-target and local-socket helpers. The
+# full request/response mapper is optional: a Connector may have removed it.
+FULL_MAPPER = "msc_apache_map_request(" in source_path(
+    'connectors/apache/src/msc_apache_mapper.h', root=ROOT).read_text(encoding="utf-8")
 
 
 class ApacheI12RealMapperTests(unittest.TestCase):
@@ -50,6 +54,7 @@ class ApacheI12RealMapperTests(unittest.TestCase):
                    "-I", includes, "-I", str(source_path('common/include', root=ROOT)),
                    "-I", str(source_path('connectors/apache/src', root=ROOT)),
                    *shlex.split(query([apr, "--includes", "--cppflags", "--cflags"])),
+                   *(["-DAPACHE_PROBE_FULL_MAPPER"] if FULL_MAPPER else []),
                    *map(str, sources),
                    *shlex.split(query([apr, "--link-ld", "--libs"])),
                    "-o", str(cls.binary)]
@@ -77,6 +82,8 @@ class ApacheI12RealMapperTests(unittest.TestCase):
             raise AssertionError("real mapper compile failed:\n" + compiled.stderr)
 
     def observe(self, values, *, merge=True, mixed_case=False, name="X-No-Crs-Duplicate"):
+        if not FULL_MAPPER:
+            self.skipTest("this Connector has no unused full Apache mapper")
         command = [str(self.binary), "merge" if merge else "raw"]
         for index, value in enumerate(values):
             command.extend((name.lower() if mixed_case and index % 2 else name, value))

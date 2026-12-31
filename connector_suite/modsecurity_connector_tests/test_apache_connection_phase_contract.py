@@ -17,16 +17,19 @@ def function_region(source: str, marker: str) -> str:
 class ApacheConnectionPhaseContractTests(unittest.TestCase):
     def setUp(self) -> None:
         self.source = MODULE.read_text(encoding="utf-8")
-        self.early = function_region(
-            self.source, "static int hook_request_early(request_rec *r) {"
-        )
-        self.late = function_region(
+        self.branches = [function_region(
             self.source, "static int hook_request_late(request_rec *r)\n{"
-        )
+        )]
+        # Older Connectors also carry a disabled early hook. If it exists, its
+        # connection branch must be gated the same way.
+        early = "static int hook_request_early(request_rec *r) {"
+        if early in self.source:
+            self.branches.append(function_region(self.source, early))
 
-    def test_both_connection_branches_require_exact_success(self) -> None:
-        self.assertEqual(self.source.count("msc_process_connection(msr->t,"), 2)
-        for branch in (self.early, self.late):
+    def test_every_connection_branch_requires_exact_success(self) -> None:
+        self.assertEqual(self.source.count("msc_process_connection(msr->t,"),
+                         len(self.branches))
+        for branch in self.branches:
             call = branch.index("msc_process_connection(msr->t,")
             gate = branch.index(") != 1)", call)
             intervention = branch.index("it = process_intervention(msr->t, r);")
@@ -41,7 +44,7 @@ class ApacheConnectionPhaseContractTests(unittest.TestCase):
         native = function_region(self.source, "static int apache_native_failed(")
         self.assertIn("return apache_fail_closed_with_cause(r, operation,", native)
         self.assertIn("MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE", native)
-        for branch in (self.early, self.late):
+        for branch in self.branches:
             gate = branch.index(") != 1)")
             intervention = branch.index("it = process_intervention(msr->t, r);")
             failure_path = branch[gate:intervention]
