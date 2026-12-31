@@ -9,7 +9,7 @@
 | Change ID | CR-20261231-nginx-no-crs-root-area |
 | UTC date | 2026-12-31 |
 | Framework base revision | `075daef5b600d07217d1991964836240196bc90f` |
-| Issue or pull request | None at record creation |
+| Issue or pull request | [#7](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/7) and its follow-up |
 
 ## Motivation and problem statement
 
@@ -47,6 +47,11 @@ but not list them or read private files. An exit trap returns the tree to the
 runner, also after a failure. The trap then makes the outer directory
 readable, because the unprivileged evidence check opens every parent directory.
 
+The first version of the script used Bash arrays. The Parent lint parses every
+lifecycle script with `sh -n`, so the submodule update stopped there. The
+follow-up uses POSIX shell with the same checks and the same variable list, and
+a test parses the script with `sh` and `bash`.
+
 ## Changed files and tests
 
 - `.github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml`
@@ -64,8 +69,10 @@ readable, because the unprivileged evidence check opens every parent directory.
 | --- | --- | --- | --- |
 | Parent No-CRS workflow before the change | 1 | NGINX blocked with exit 77 | [52939778203](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/52939778203) |
 | Parent No-CRS workflow with Framework `4c1ec18` | 0 for all four connector jobs | NGINX, Apache, HAProxy and lighttpd pass | [52979420714](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/52979420714) |
+| Parent submodule update with `ce24c04` | 1 | `sh -n` rejects the first script version | [53023626745](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/53023626745) |
+| `sh -n` over all Connector scripts, after the follow-up | 0 | Pass | Local run, not retained |
 | `run-nginx-no-crs-isolated.sh` locally, called as root | 0 | PASS, both cases | Local run, not retained |
-| `python -m unittest discover -s tests/ci_security` | 0 | 465 tests pass | Local run, not retained |
+| `python -m unittest discover -s tests/ci_security` | 0 | 466 tests pass | Local run, not retained |
 | `make check-change-records check-bilingual-docs check-doc-links` | 0 | Pass | Local run, not retained |
 | `make lint`, `zizmor --offline .github` | 0 | Pass | Local run, not retained |
 | `make check-github-actions-pins check-github-actions-permissions` | 0 | Pass | Local run, not retained |
@@ -84,9 +91,9 @@ Framework branch.
 ## Checks not run
 
 The No-CRS workflow was not repeated after merging Framework `master` (#6, #8)
-or after the last script change: the script now derives the outer directory from
-`VERIFIED_RUN_ROOT` instead of reading a second variable. The local smoke was
-repeated with that version. The local tests used Python
+or after the last script changes: the script now derives the outer directory from
+`VERIFIED_RUN_ROOT` instead of reading a second variable, and it is POSIX shell.
+The local smoke was repeated with that version. The local tests used Python
 3.15.0b4 instead of the pinned 3.15.3.
 
 ## Limitations and residual risk

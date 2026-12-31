@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # Run only the canonical NGINX No-CRS smoke as root, inside one private tree.
 #
 # The NGINX harness needs a root master and a separate unprivileged worker.
@@ -6,7 +6,7 @@
 # unprivileged user owns. The caller therefore builds without privileges in
 # VERIFIED_RUN_ROOT, the "verified" child of a fresh root-owned directory, and
 # this script hands that child to root for the smoke only.
-set -euo pipefail
+set -eu
 
 SUDO=/usr/bin/sudo
 verified=${VERIFIED_RUN_ROOT:?VERIFIED_RUN_ROOT is required}
@@ -15,10 +15,10 @@ evidence=${EVIDENCE_ROOT:?EVIDENCE_ROOT is required}
 caller_uid=$(/usr/bin/id -u)
 caller_gid=$(/usr/bin/id -g)
 
-[[ "$root" =~ ^/tmp/ModSecurity-conector-nginx-no-crs\.[A-Za-z0-9]{6}$ ]] || {
-    echo "FAIL: VERIFIED_RUN_ROOT is outside the NGINX No-CRS /tmp namespace" >&2
-    exit 1
-}
+case "$root" in
+    /tmp/ModSecurity-conector-nginx-no-crs.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]) ;;
+    *) echo "FAIL: VERIFIED_RUN_ROOT is outside the NGINX No-CRS /tmp namespace" >&2; exit 1 ;;
+esac
 if [ -L "$root" ] || [ "$(/usr/bin/stat -c '%u:%a' "$root")" != 0:711 ]; then
     echo "FAIL: the parent of VERIFIED_RUN_ROOT must be a root-owned 0711 directory" >&2
     exit 1
@@ -54,7 +54,7 @@ trap return_tree EXIT
 
 # Root receives this closed list, not the caller's environment. SUDO_UID lets
 # git accept the caller-owned checkout after env -i drops sudo's own value.
-environment=()
+set --
 for name in \
     ALLOW_RUNTIME_BUILDS ALLOW_RUNTIME_DOWNLOADS BUILD_ROOT CACHE_ROOT CI \
     CI_CONNECTOR_PROFILE CI_EVIDENCE_SCOPE CI_INTEGRATION_MODE \
@@ -70,15 +70,16 @@ for name in \
     RUNTIME_REPORT_OUTPUT_ROOT RUNTIME_RUN_ROOT SOURCE_ROOT TEST_ROOT \
     TMP_ROOT VERIFIED_BUILD_ROOT VERIFIED_COMPONENT_CACHE \
     VERIFIED_EVIDENCE_ROOT VERIFIED_RUN_ROOT; do
-    if [ -n "${!name:-}" ]; then
-        environment+=("$name=${!name}")
+    value=$(/usr/bin/printenv "$name") || continue
+    if [ -n "$value" ]; then
+        set -- "$@" "$name=$value"
     fi
 done
 
 "$SUDO" -n /usr/bin/env -i \
     HOME=/nonexistent LC_ALL=C \
     SUDO_UID="$caller_uid" SUDO_GID="$caller_gid" \
-    "${environment[@]}" \
+    "$@" \
     CONNECTOR_TEST_OUTPUT_ROOT="$root/tests" \
     NGINX_DOCROOT_PROJECTION_PARENT="$root/docroot" \
     NGINX_DOCROOT_PROJECTION_ROOT="$root/docroot/case-root" \
