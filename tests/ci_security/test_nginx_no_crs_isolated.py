@@ -30,7 +30,7 @@ class NginxNoCrsIsolatedTest(unittest.TestCase):
 
     def run_script(self, verified: Path, evidence: Path):
         return subprocess.run(
-            ["/bin/bash", str(SCRIPT)],
+            ["/bin/sh", str(SCRIPT)],
             env={
                 "PATH": os.environ["PATH"],
                 "VERIFIED_RUN_ROOT": str(verified),
@@ -41,6 +41,14 @@ class NginxNoCrsIsolatedTest(unittest.TestCase):
             timeout=30,
             check=False,
         )
+
+    def test_script_is_posix_shell(self) -> None:
+        # The Parent lint parses every lifecycle script with sh.
+        for shell in ("/bin/sh", "/bin/bash"):
+            result = subprocess.run(
+                [shell, "-n", str(SCRIPT)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
 
     def test_rejects_root_outside_its_namespace(self) -> None:
         root = self.base / "other"
