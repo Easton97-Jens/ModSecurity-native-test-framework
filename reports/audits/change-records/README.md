@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Root area for the NGINX No-CRS smoke (2026-12-31)](CR-20261231-nginx-no-crs-root-area.md)
 - [Unused Connector code is optional (2026-12-31)](CR-20261231-optional-unused-product-code.md)
 - [Capabilities for audit log and reload (2026-12-31)](CR-20261231-audit-log-config-reload-capabilities.md)
 - [Private matrix and CI follow-up (2026-12-27; unpublished)](CR-20261227-matrix-ci-follow-up.md)

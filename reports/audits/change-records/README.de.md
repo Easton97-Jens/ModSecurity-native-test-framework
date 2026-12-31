@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Root-Bereich für den NGINX-No-CRS-Smoke (31.12.2026)](CR-20261231-nginx-no-crs-root-area.de.md)
 - [Unbenutzter Connector-Code ist optional (2026-12-31)](CR-20261231-optional-unused-product-code.de.md)
 - [Capabilities für Audit-Log und Reload (31.12.2026)](CR-20261231-audit-log-config-reload-capabilities.de.md)
 - [Privates Matrix- und CI-Follow-up (2026-12-27; unveröffentlicht)](CR-20261227-matrix-ci-follow-up.de.md)
