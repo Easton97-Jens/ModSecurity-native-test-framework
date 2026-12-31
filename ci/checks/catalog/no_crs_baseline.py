@@ -152,10 +152,16 @@ CAPABILITIES = (
     "log_only",
     "transaction_id",
     "event_jsonl",
+    "audit_log",
     "config_inline_rules",
     "config_rules_file",
     "config_remote_rules",
+    "config_reload",
 )
+# Connector manifests live in another repository and can only declare a new
+# name once this contract accepts it. Until every manifest does, these names
+# may be absent. An absent name counts as not_implemented and never executes.
+TRANSITIONAL_CAPABILITIES = ("audit_log", "config_reload")
 CAPABILITY_STATES = (
     "verified",
     "implemented_not_asserted",
@@ -1090,6 +1096,7 @@ def validate_catalog(catalog: Mapping[str, Any]) -> list[str]:
         "early_mapping_failure_cleanup", "transaction_begin_failure_cleanup",
         "finish_failure_propagation", "clean_shutdown", "allow", "deny", "log_only",
         "redirect_if_supported", "drop_if_supported", "abort_if_supported",
+        "audit_log_contains_rule_id", "config_reload_under_traffic",
     }
     missing_ids = sorted((required_ids | FULL_LIFECYCLE_REQUIRED_IDS) - seen)
     if missing_ids:
@@ -1255,6 +1262,8 @@ def _validate_catalog_scenario_prerequisites(
         ("parallel_requests", "parallel_requests"),
         ("abort_if_supported", "drop"),
         ("case_insensitive_header_name", "deny"),
+        ("audit_log_contains_rule_id", "audit_log"),
+        ("config_reload_under_traffic", "config_reload"),
     ):
         case = by_id.get(case_id)
         if case is not None and prerequisite not in case.get("required_capabilities", []):
@@ -1589,6 +1598,12 @@ def capability_state(value: object) -> str:
     return str(value or "")
 
 
+def declared_capability_state(capabilities: Mapping[str, Any], name: str) -> str:
+    if name in TRANSITIONAL_CAPABILITIES and name not in capabilities:
+        return "not_implemented"
+    return capability_state(capabilities.get(name))
+
+
 def capability_manifest_header_errors(
     payload: Mapping[str, Any], connector: str | None,
 ) -> list[str]:
@@ -1609,14 +1624,14 @@ def capability_manifest_header_errors(
 def capability_manifest_capability_errors(capabilities: Mapping[str, Any]) -> list[str]:
     errors: list[str] = []
     capability_names = {str(key) for key in capabilities}
-    missing = sorted(set(CAPABILITIES) - capability_names)
+    missing = sorted(set(CAPABILITIES) - set(TRANSITIONAL_CAPABILITIES) - capability_names)
     if missing:
         errors.append(f"capability manifest missing capabilities: {', '.join(missing)}")
     unknown = sorted(capability_names - set(CAPABILITIES))
     if unknown:
         errors.append(f"capability manifest has unknown capabilities: {', '.join(unknown)}")
     for name in CAPABILITIES:
-        state = capability_state(capabilities.get(name))
+        state = declared_capability_state(capabilities, name)
         if state not in CAPABILITY_STATES:
             errors.append(f"capability {name} has invalid state: {state!r}")
         value = capabilities.get(name)
@@ -1762,7 +1777,7 @@ def selection_reason(
 ) -> str:
     reasons = []
     for name, state in states.items():
-        value = capabilities[name]
+        value = capabilities.get(name)
         reason = str(value.get("reason") or "") if isinstance(value, Mapping) else ""
         reasons.append(f"{name}={state}" + (f" ({reason})" if reason else ""))
     return "; ".join(reasons)
@@ -1984,7 +1999,7 @@ def select_catalog_case(
     if downstream_protocol not in DOWNSTREAM_PROTOCOLS:
         raise ContractError(f"invalid downstream protocol: {downstream_protocol!r}")
     required = [str(item) for item in case["required_capabilities"]]
-    states = {name: capability_state(capabilities[name]) for name in required}
+    states = {name: declared_capability_state(capabilities, name) for name in required}
     required_protocol = required_downstream_protocol(case, connector)
     protocol_mismatch = bool(
         required_protocol and downstream_protocol != "any"
@@ -8770,7 +8785,7 @@ def build_finalize_result(
         "capabilities_unsupported": summary.unsupported_capabilities,
         "capabilities_not_exercised": summary.not_exercised_capabilities,
         "capability_states": {
-            name: capability_state(declared_capabilities.get(name)) for name in CAPABILITIES
+            name: declared_capability_state(declared_capabilities, name) for name in CAPABILITIES
         },
         "evidence_stages": summary.evidence_stages,
         "artifacts": finalized_artifact_paths(context.manifest),
@@ -9728,7 +9743,7 @@ def capability_errors(run_dir: Path, capabilities: Mapping[str, Any]) -> list[st
     errors.extend(pass_case_capability_errors(records, declared))
     errors.extend(verified_capability_boundary_errors(result, declared))
     errors.extend(capability_partition_errors(result))
-    expected_states = {name: capability_state(declared.get(name)) for name in CAPABILITIES}
+    expected_states = {name: declared_capability_state(declared, name) for name in CAPABILITIES}
     if result.get("capability_states") != expected_states:
         errors.append("result capability_states differ from the canonical manifest")
     return errors

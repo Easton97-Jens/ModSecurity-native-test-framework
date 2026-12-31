@@ -79,6 +79,7 @@
     "tests/cases/negative-pass-through/v3_request_cookies_pass_no_match.yaml",
     "tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml",
     "tests/cases/no-crs-baseline/allow_without_marker.yaml",
+    "tests/cases/no-crs-baseline/audit_log_contains_rule_id.yaml",
     "tests/cases/no-crs-baseline/case_insensitive_header_name.yaml",
     "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_deny.yaml",
     "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_sentinel.yaml",
@@ -205,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "fca1c4698df8d98aff4b3be918bbbecb166c8392aee311c7f5cb42554e8ddeda",
+  "inventory_sha256": "4f97039577e47abb66246c19db86be0dfd507555d2318e81e4065e4b81c9a6d3",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +499,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6563,
+  "on_demand_definition_count": 6572,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8980,7 +8981,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_direct_legacy_module_load_no_longer_loses_its_sibling"
       ],
       "source": "framework/tests/contract_api/test_public_contract_api.py",
-      "source_sha256": "fa32937eb0fb448594f643d193d8aad4d4ceaf98b2a38ded6dbfcae5bf616c5e"
+      "source_sha256": "2a7f1fa5562ec37c9ea8e731a97c0cddf3765f8316d9f4fa30c209de7e827267"
     },
     {
       "contains_selected_definitions": [],
@@ -9041,6 +9042,23 @@
       ],
       "source": "framework/tests/no_crs/test_apxs_cache_selection.py",
       "source_sha256": "2265e3580cde8916f8934182aba26312e9ca782922bbf0cd7eafb27b23e54eee"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_audit_log_config_reload_capabilities.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.CapabilityContractTests.test_declared_capabilities_are_accepted_and_select_their_case",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.CapabilityContractTests.test_undeclared_capability_is_accepted_but_never_executable",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.CapabilityContractTests.test_only_the_new_names_may_be_absent",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.CapabilityContractTests.test_declared_capability_needs_a_valid_state_and_reason",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.CapabilityContractTests.test_reload_case_is_not_applicable_on_nginx",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.ReloadDriverTests.test_activated_rule_without_failed_request_passes",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.ReloadDriverTests.test_failed_requests_after_the_reload_fail",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.ReloadDriverTests.test_reload_without_effect_fails",
+        "modsecurity_test_framework.selftests.no_crs.test_audit_log_config_reload_capabilities.ReloadDriverTests.test_failing_reload_command_fails"
+      ],
+      "source": "framework/tests/no_crs/test_audit_log_config_reload_capabilities.py",
+      "source_sha256": "f8eaa6f74557cd66cf9d47c7113183007bafff5b0d995c875749984ac5cf6d98"
     },
     {
       "contains_selected_definitions": [],
@@ -9654,7 +9672,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_contract.NativeContractTests.test_semantic_selection_rejects_foreign_identity_and_conflicting_meaning"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_operation_contract.py",
-      "source_sha256": "cfc3bd00e0be6ed8f91adb3d2a4205ad8f0f2a4ffddc195b69a3567ea98d8bb5"
+      "source_sha256": "567f33b05471808595902eeb08af4ccb5ab9b511bffd9da0064556da6e3da60f"
     },
     {
       "contains_selected_definitions": [],

@@ -221,6 +221,48 @@
       },
       "area": "no-crs-baseline",
       "catalogs": [
+        "no-crs-baseline",
+        "framework-yaml"
+      ],
+      "display_name": "Write an audit entry that names the matched rule",
+      "expectation": {
+        "action": "deny",
+        "http_status": 403,
+        "kind": "intervention",
+        "rule_ids": [
+          1100001
+        ]
+      },
+      "framework_test_id": "no-crs-baseline:audit_log_contains_rule_id",
+      "phase": 1,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "request_headers",
+        "phase1",
+        "deny",
+        "audit_log"
+      ],
+      "scenario_category": "events",
+      "sources": [
+        {
+          "kind": "no_crs_catalog",
+          "path": "tests/cases/no-crs-baseline/catalog.json"
+        },
+        {
+          "kind": "yaml_case",
+          "path": "tests/cases/no-crs-baseline/audit_log_contains_rule_id.yaml"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": null,
+        "portable": null,
+        "requires_crs": false
+      },
+      "area": "no-crs-baseline",
+      "catalogs": [
         "no-crs-baseline"
       ],
       "display_name": "Reject nonzero body size with null data at the adapter boundary",
@@ -732,6 +774,50 @@
         "event_jsonl"
       ],
       "scenario_category": "full-lifecycle-transport-hardening",
+      "sources": [
+        {
+          "kind": "no_crs_catalog",
+          "path": "tests/cases/no-crs-baseline/catalog.json"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": null,
+        "portable": null,
+        "requires_crs": false
+      },
+      "area": "no-crs-baseline",
+      "catalogs": [
+        "no-crs-baseline"
+      ],
+      "display_name": "Activate a changed rule by reload without a failed request",
+      "expectation": {
+        "conditions": [
+          {
+            "http_status": 403,
+            "kind": "http_status"
+          },
+          {
+            "kind": "rule_match",
+            "rule_ids": [
+              1100001
+            ]
+          }
+        ],
+        "kind": "compound"
+      },
+      "framework_test_id": "no-crs-baseline:config_reload_under_traffic",
+      "phase": 5,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "request_headers",
+        "phase1",
+        "deny",
+        "config_reload"
+      ],
+      "scenario_category": "lifecycle",
       "sources": [
         {
           "kind": "no_crs_catalog",

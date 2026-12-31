@@ -113,12 +113,21 @@ ACTION_CAPABILITIES = (
 OBSERVABILITY_CAPABILITIES = (
     "transaction_id",
     "event_jsonl",
+    "audit_log",
 )
 RULE_CONFIGURATION_CAPABILITIES = (
     "config_inline_rules",
     "config_rules_file",
     "config_remote_rules",
+    "config_reload",
 )
+# Keep in step with TRANSITIONAL_CAPABILITIES in
+# ci/checks/catalog/no_crs_baseline.py.
+TRANSITIONAL_CAPABILITIES = ("audit_log", "config_reload")
+UNDECLARED_CAPABILITY = MappingProxyType({
+    "state": "not_implemented",
+    "reason": "The connector manifest does not declare this capability yet.",
+})
 CAPABILITY_NAMES = (
     *REQUEST_METADATA_CAPABILITIES,
     *RESPONSE_METADATA_CAPABILITIES,
@@ -184,6 +193,8 @@ FLAG_TO_CAPABILITY = {
     "MSCONNECTOR_CAPABILITY_RESPONSE_HEADERS": "response_headers",
     "MSCONNECTOR_CAPABILITY_RESPONSE_BODY_BUFFERED": "response_body_buffered",
     "MSCONNECTOR_CAPABILITY_RESPONSE_BODY_STREAMING": "response_body_streaming",
+    "MSCONNECTOR_CAPABILITY_AUDIT_LOG_ARTIFACTS": "audit_log",
+    "MSCONNECTOR_CAPABILITY_CONFIG_RELOAD": "config_reload",
     "MSCONNECTOR_CAPABILITY_CUSTOM_TRANSACTION_ID": "transaction_id",
     "MSCONNECTOR_CAPABILITY_PHASE4_RULE_EVALUATION": "phase4_rule_evaluation",
     "MSCONNECTOR_CAPABILITY_PHASE4_PRE_COMMIT_DENY": "phase4_pre_commit_deny",
@@ -343,7 +354,7 @@ def _validate_capabilities(
         return
     actual = set(capabilities)
     expected = set(CAPABILITY_NAMES)
-    for name in sorted(expected - actual):
+    for name in sorted(expected - set(TRANSITIONAL_CAPABILITIES) - actual):
         errors.append(f"{connector}: missing capability {name}")
     for name in sorted(actual - expected):
         errors.append(f"{connector}: unknown capability {name}")
@@ -595,6 +606,19 @@ def validate_manifest(connector: str, data: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _with_transitional_capabilities(data: dict[str, Any]) -> dict[str, Any]:
+    """Return a view in which an undeclared transitional name is negative."""
+    capabilities = data.get("capabilities")
+    if not isinstance(capabilities, dict):
+        return data
+    undeclared = {
+        name: dict(UNDECLARED_CAPABILITY)
+        for name in TRANSITIONAL_CAPABILITIES
+        if name not in capabilities
+    }
+    return {**data, "capabilities": {**capabilities, **undeclared}}
+
+
 def load_manifests() -> tuple[dict[str, dict[str, Any]], list[str]]:
     manifests: dict[str, dict[str, Any]] = {}
     errors: list[str] = []
@@ -608,8 +632,8 @@ def load_manifests() -> tuple[dict[str, dict[str, Any]], list[str]]:
         except (OSError, ValueError) as exc:
             errors.append(f"{connector}: cannot parse {path.relative_to(ROOT)}: {exc}")
             continue
-        manifests[connector] = data
         errors.extend(validate_manifest(connector, data))
+        manifests[connector] = _with_transitional_capabilities(data)
     return manifests, errors
 
 
