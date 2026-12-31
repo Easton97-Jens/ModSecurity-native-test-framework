@@ -46,7 +46,8 @@ reload operation.
 ## Changed files and tests
 
 Changed: `no_crs_baseline.py`, `connector_capabilities.py`, manifest schema,
-`catalog.json`, generated contract catalog, and two count assertions. New:
+`catalog.json`, generated contract catalog, regenerated inventory bindings and test archive, and
+two count assertions. New:
 `audit_log_contains_rule_id.yaml`, `config_reload_under_traffic.py`, and
 `test_audit_log_config_reload_capabilities.py` with positive, missing, unknown,
 and failure cases.
@@ -82,8 +83,9 @@ loopback. They are not canonical evidence and have no run ID.
 
 ## Checks not run
 
-No canonical no-CRS run and no CRS run: no capability is promoted. The complete `make lint` did not finish
-locally within the time limit and is left to CI.
+No canonical no-CRS run and no CRS run: no capability is promoted. `make lint` stops locally in
+`test-live-matrix-contract` with two failures. The base revision has the same
+two in this environment.
 
 ## Limitations and residual risk
 

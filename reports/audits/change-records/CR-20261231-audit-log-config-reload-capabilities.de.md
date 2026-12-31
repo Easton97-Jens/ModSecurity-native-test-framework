@@ -48,7 +48,8 @@ sein geschlossener Executor-Vertrag keine Reload-Operation hat.
 ## Geänderte Dateien und Tests
 
 Geändert: `no_crs_baseline.py`, `connector_capabilities.py`, Manifest-Schema,
-`catalog.json`, generierter Vertragskatalog und zwei Zählprüfungen. Neu:
+`catalog.json`, generierter Vertragskatalog, regenerierte Inventarbindungen samt Testarchiv und
+zwei Zählprüfungen. Neu:
 `audit_log_contains_rule_id.yaml`, `config_reload_under_traffic.py` und
 `test_audit_log_config_reload_capabilities.py` mit positiven, fehlenden,
 unbekannten und fehlschlagenden Fällen.
@@ -85,8 +86,8 @@ Loopback. Sie sind keine kanonische Evidence und haben keine Run-ID.
 ## Nicht ausgeführte Prüfungen
 
 Kein kanonischer No-CRS-Lauf und kein CRS-Lauf: Keine Capability wird
-hochgestuft. Das vollständige `make lint` wurde lokal nicht in der Zeitgrenze
-fertig und bleibt der CI überlassen.
+hochgestuft. `make lint` stoppt lokal in `test-live-matrix-contract` mit zwei
+Fehlern. Die Basisrevision hat in dieser Umgebung dieselben zwei.
 
 ## Einschränkungen und Restrisiko
 
