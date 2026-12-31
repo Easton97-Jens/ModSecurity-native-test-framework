@@ -24,5 +24,5 @@ umask 077
 directory=$(mktemp -d "$output_root/active-header.XXXXXXXX")
 trap 'rm -rf -- "$directory"' EXIT HUP INT TERM
 "${CC:-cc}" -std=c17 -Wall -Wextra -Werror -I"$root/common/include" \
-    "$TEST_ROOT/connector_suite/modsecurity_connector_tests/active_header_case.c" "$root/common/src/headers.c" -o "$directory/header-case"
+    "$TEST_ROOT/connector_suite/modsecurity_connector_tests/active_header_case.c" "$root/common/src/resource_limits.c" -o "$directory/header-case"
 "$directory/header-case" "$1"

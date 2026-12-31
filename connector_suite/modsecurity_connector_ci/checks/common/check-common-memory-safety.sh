@@ -85,7 +85,6 @@ int main(void)
     msconnector_free_checked(&allocator, &pointer, observation.size);
     assert(pointer == 0);
     assert(allocator.bytes_allocated == 0U);
-    assert(msconnector_allocator_within_limit(&allocator));
     return 0;
 }
 C

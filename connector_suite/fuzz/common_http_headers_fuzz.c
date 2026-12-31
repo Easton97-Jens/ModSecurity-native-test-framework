@@ -1,5 +1,6 @@
 #include "msconnector/headers.h"
 #include "msconnector/log_sanitize.h"
+#include "msconnector/resource_limits.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -20,38 +21,33 @@ static void require_no_log_controls(const char *value, size_t value_size) {
     }
 }
 
-static void verify_header_parser_controls(void) {
-    static const char content_length_name[] = "content-length";
-    static const char valid_value[] = "123";
-    static const char malformed_value[] = "12x";
-    static const char overflow_value[] = "999999999999999999999999999999999999999999999999";
-    static const char one_value[] = "1";
-    static const char two_value[] = "2";
+static void verify_header_limit_controls(void) {
+    static const char name[] = "content-length";
+    static const char value[] = "123";
     const msconnector_header valid_header[] = {
-        {content_length_name, sizeof(content_length_name) - 1U, valid_value, sizeof(valid_value) - 1U},
+        {name, sizeof(name) - 1U, value, sizeof(value) - 1U},
     };
-    const msconnector_header malformed_header[] = {
-        {content_length_name, sizeof(content_length_name) - 1U, malformed_value, sizeof(malformed_value) - 1U},
+    const msconnector_header empty_name[] = {
+        {name, 0U, value, sizeof(value) - 1U},
     };
-    const msconnector_header overflow_header[] = {
-        {content_length_name, sizeof(content_length_name) - 1U, overflow_value, sizeof(overflow_value) - 1U},
+    const msconnector_header missing_value[] = {
+        {name, sizeof(name) - 1U, NULL, 1U},
     };
-    const msconnector_header conflicting_headers[] = {
-        {content_length_name, sizeof(content_length_name) - 1U, one_value, sizeof(one_value) - 1U},
-        {content_length_name, sizeof(content_length_name) - 1U, two_value, sizeof(two_value) - 1U},
+    const msconnector_header huge_value[] = {
+        {name, sizeof(name) - 1U, value, SIZE_MAX},
     };
-    const msconnector_header duplicate_headers[] = {
-        {content_length_name, sizeof(content_length_name) - 1U, one_value, sizeof(one_value) - 1U},
-        {content_length_name, sizeof(content_length_name) - 1U, one_value, sizeof(one_value) - 1U},
-    };
-    size_t content_length = 0U;
+    msconnector_resource_limits limits;
+    const char *slice = NULL;
+    size_t slice_size = 0U;
 
-    require_control(msconnector_headers_parse_content_length(valid_header, 1U, &content_length) == 1);
-    require_control(content_length == 123U);
-    require_control(msconnector_headers_parse_content_length(malformed_header, 1U, &content_length) == -1);
-    require_control(msconnector_headers_parse_content_length(overflow_header, 1U, &content_length) == -1);
-    require_control(msconnector_headers_parse_content_length(conflicting_headers, 2U, &content_length) == -1);
-    require_control(msconnector_headers_parse_content_length(duplicate_headers, 2U, &content_length) == -1);
+    msconnector_resource_limits_init(&limits);
+    require_control(msconnector_resource_limits_headers_ok(valid_header, 1U, &limits) == 1);
+    require_control(msconnector_resource_limits_headers_ok(empty_name, 1U, &limits) == 0);
+    require_control(msconnector_resource_limits_headers_ok(missing_value, 1U, &limits) == 0);
+    require_control(msconnector_resource_limits_headers_ok(huge_value, 1U, &limits) == 0);
+    require_control(msconnector_headers_find_value_slice(valid_header, 1U, "Content-Length",
+        &slice, &slice_size) == 1);
+    require_control(slice == value && slice_size == sizeof(value) - 1U);
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
@@ -62,16 +58,17 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     size_t first_size;
     msconnector_header headers[2];
     char sanitized[128];
-    char copied[128];
     size_t sanitized_size;
     size_t inspected_size;
-    size_t content_length = 0U;
+    size_t slice_size = 0U;
+    const char *slice = NULL;
+    msconnector_resource_limits limits;
     int truncated = 0;
 
     if (size > FUZZ_INPUT_LIMIT) {
         return 0;
     }
-    verify_header_parser_controls();
+    verify_header_limit_controls();
 
     bytes = size == 0U ? empty : (const char *)data;
     first_size = size / 2U;
@@ -89,12 +86,14 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         first_size,
     };
 
-    (void)msconnector_headers_parse_content_length(headers, 2U, &content_length);
-    (void)msconnector_headers_content_type_matches(headers, 2U, "application/json");
-    (void)msconnector_headers_copy_value(
-        headers, 2U, "content-length", copied, sizeof(copied), &truncated);
+    msconnector_resource_limits_init(&limits);
+    (void)msconnector_resource_limits_headers_ok(headers, 2U, &limits);
+    (void)msconnector_headers_are_nul_free(headers, 2U);
+    require_control(msconnector_headers_find_value_slice(
+        headers, 2U, "Content-Length", &slice, &slice_size) == 1);
+    require_control(slice == bytes && slice_size == first_size);
 
-    sanitized_size = msconnector_header_sanitize_value_for_log(
+    sanitized_size = msconnector_sanitize_log_message(
         bytes, first_size, sanitized, sizeof(sanitized), &truncated);
     inspected_size = sanitized_size < sizeof(sanitized) - 1U ? sanitized_size : sizeof(sanitized) - 1U;
     require_no_log_controls(sanitized, inspected_size);

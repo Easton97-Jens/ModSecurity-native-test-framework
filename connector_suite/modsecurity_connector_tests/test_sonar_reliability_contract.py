@@ -77,7 +77,7 @@ class SonarReliabilityContractTests(unittest.TestCase):
         source = (source_path('common/src/error.c', root=ROOT)).read_text(encoding="utf-8")
         descriptions = source[
             source.index("const char *msconnector_error_code_name") : source.index(
-                "enum msconnector_status msconnector_error_status"
+                "int msconnector_error_http_status"
             )
         ]
 

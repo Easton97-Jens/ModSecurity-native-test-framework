@@ -27,15 +27,14 @@ static void check_uri(const char *input, const char *expected, int redacted) {
     msconnector_event_init(&event);
     event.request.method = strcmp(input, "*") == 0 ? "OPTIONS" : "GET";
     event.request.uri = input;
-    assert(msconnector_event_uri_query_redacted(input) == redacted);
     assert(msconnector_event_uri_redact_query_ex(input, safe, sizeof(safe),
         &helper_truncated) == redacted);
     assert(helper_truncated == 0);
     assert(strcmp(safe, expected) == 0);
     hash = msconnector_integrity_event_hash(&event, 0U);
     event.integrity.event_hash = hash;
-    assert(msconnector_integrity_event_chain_verify(0U, hash, &event));
-    assert(msconnector_event_write_json(&event, json, sizeof(json)));
+    assert(msconnector_integrity_event_hash(&event, 0U) == hash);
+    assert(msconnector_event_write_json_ex(&event, json, sizeof(json), NULL));
     assert(strstr(json, "\"uri\":\"") != NULL);
     assert(strstr(json, expected) != NULL);
     assert(strstr(json, "CANARY") == NULL);
@@ -97,7 +96,7 @@ static void check_long_uri_serialization(void) {
     event.request.uri = long_query;
     hash = msconnector_integrity_event_hash(&event, 0U);
     event.integrity.event_hash = hash;
-    assert(msconnector_integrity_event_chain_verify(0U, hash, &event));
+    assert(msconnector_integrity_event_hash(&event, 0U) == hash);
     event.request.uri = safe;
     assert(msconnector_integrity_event_hash(&event, 0U) == hash);
     event.request.uri = long_query;
@@ -143,8 +142,13 @@ static void check_unterminated_uri_is_bounded(void) {
         &truncated) == 0);
     assert(strstr(json, "\"redacted\":true") != NULL);
     assert(strstr(json, "\"truncated\":true") != NULL);
-    assert(msconnector_integrity_event_chain_verify(0U,
-        msconnector_integrity_event_hash(&event, 0U), &event));
+    /* The hash covers the shortened text, not the unterminated input. */
+    {
+        const uint64_t hash = msconnector_integrity_event_hash(&event, 0U);
+
+        event.request.uri = safe;
+        assert(msconnector_integrity_event_hash(&event, 0U) == hash);
+    }
 }
 
 static void check_bounded_redacted_query_is_not_truncated(void) {

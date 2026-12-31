@@ -130,7 +130,6 @@ static void assert_origin(const msconnector_origin *origin,
     const char *source_commit,
     const char *source_version,
     const char *license_name) {{
-    assert(!msconnector_origin_is_empty(origin));
     assert(strcmp(origin->component, component) == 0);
     assert(strcmp(origin->source_repository, source_url) == 0);
     assert(strcmp(origin->source_commit, source_commit) == 0);

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "1babcf3aa63760e58b2035f0ef79e8e7b5a98dc84fd775717fa8ed961ca2bf0c",
+  "inventory_sha256": "76dd457ba3e7944f700f4a3235533ef268fa40f58405ad9602d3dd6f72fcaca7",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -301,7 +301,7 @@
     {
       "framework_path": "connector_suite/fuzz/common_http_headers_fuzz.c",
       "source": "fuzz/common_http_headers_fuzz.c",
-      "source_sha256": "43d0d1218380030e2202910b163ef443d8d2c68a57025adae3115a18e5c13be1"
+      "source_sha256": "825c6aed5b47a3401de56e477f3015725d89dbdf2e0d6ed233ae126657ecfbd6"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_request_transaction_cleanup.c",
@@ -331,7 +331,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/active_header_case.c",
       "source": "tests/active_header_case.c",
-      "source_sha256": "5726be75b5c2d652ad308c91c1f5909aa903c27b27a58435dc173756ecc83134"
+      "source_sha256": "289ca00d0776c77c7a593706eccc588996074515c138b41c7ccd2257f885962e"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/apache_header_semantics_probe.c",
@@ -356,12 +356,12 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/event_json_query_redaction_test.c",
       "source": "tests/event_json_query_redaction_test.c",
-      "source_sha256": "cce6ffc09f7d96e265333332a201fe7003f171d73f5aeef898b23d2ba6de1342"
+      "source_sha256": "20114427b9892a5ab4c8059334112253886905bbd3c96d465a9335b583ddc6aa"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/event_json_utf8_smoke.c",
       "source": "tests/event_json_utf8_smoke.c",
-      "source_sha256": "8cbe2a27d2894400400df4f55c5a19a315d46860f6fd40c9a3e718ecf5700e9b"
+      "source_sha256": "716b8982af13b95c7c89148c7a9785e9e25693613194b6d969504f5a96e4abf0"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_native.c",
@@ -486,17 +486,17 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
       "source": "tests/test_resource_limits_hard_caps.c",
-      "source_sha256": "e8598c5494f05460a23c99f708d0fcf86dcf1dce797c7c7e4516d863df723eda"
+      "source_sha256": "bde547170c8504980dc8176d042879f6ed3afc6274951b6787abdfcf8f0fc460"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/transaction_phase_contract_test.c",
       "source": "tests/transaction_phase_contract_test.c",
-      "source_sha256": "32e686f6516eee9a688599fa4c7762eb5eb049d5b38e0f61c278da62c3a33ee9"
+      "source_sha256": "9c80ef95e2983358bb4f73479a2ef0aee571f8045443ea6c78419cd26c37239f"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/transaction_runtime_events_test.c",
       "source": "framework/connector_suite/modsecurity_connector_tests/transaction_runtime_events_test.c",
-      "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
+      "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
   "on_demand_definition_count": 6591,
@@ -6094,7 +6094,7 @@
         "modsecurity_connector_tests.test_pr382_decision_safety.DecisionSafetyTests.test_error_constructor_keeps_configured_error_status"
       ],
       "source": "tests/test_pr382_decision_safety.py",
-      "source_sha256": "8a47d81ab5435bf53e7547cda57bc77c68572fc8492cfaf5cebb18d58c83088b"
+      "source_sha256": "fb500d1a416067edd9e670614f706221eae0e34408e27bf11ed3a8c66106b128"
     },
     {
       "contains_selected_definitions": [],
@@ -7642,7 +7642,7 @@
         "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_append_string_runtime_boundaries"
       ],
       "source": "tests/test_sonar_reliability_contract.py",
-      "source_sha256": "b1511b37e389d0992eebf52fd7d557e6294b8820f77852cc69f540408c953084"
+      "source_sha256": "0f8ea7092a0c65379cbfd5b49cec1a76eb8541175b95bf93d7e9b73a8c276ddf"
     },
     {
       "contains_selected_definitions": [],

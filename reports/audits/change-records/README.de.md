@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Prüfungen für unbenutzten Common-Code entfernt (31.12.2026)](CR-20261231-drop-unused-common-checks.de.md)
 - [Aktueller Name des Connector-Repositorys (31.12.2026)](CR-20261231-connector-repository-name.de.md)
 - [Fehlschlagende Connector-Testmodule repariert (31.12.2026)](CR-20261231-connector-test-module-repair.de.md)
 - [Root-Bereich für den NGINX-No-CRS-Smoke (31.12.2026)](CR-20261231-nginx-no-crs-root-area.de.md)

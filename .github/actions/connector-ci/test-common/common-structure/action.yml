@@ -63,13 +63,9 @@ runs:
         test -d modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_tests
         test -f common/include/msconnector/request.h
         test -f common/include/msconnector/response.h
-        test -f common/include/msconnector/transaction.h
         test -f common/include/msconnector/capabilities.h
-        test -f common/include/msconnector/logging.h
         test -f common/src/status.c
         test -f common/src/intervention.c
-        test -f common/src/origin.c
-        test -f common/src/capabilities.c
         test -f modules/ModSecurity-test-Framework/connector_suite/config/testing/import-status.json
         test -f modules/ModSecurity-test-Framework/docs/catalog-and-cases.md
         test -f modules/ModSecurity-test-Framework/docs/testing-and-evidence.md

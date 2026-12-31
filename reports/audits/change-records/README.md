@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Checks for unused Common code removed (2026-12-31)](CR-20261231-drop-unused-common-checks.md)
 - [Current Connector repository name (2026-12-31)](CR-20261231-connector-repository-name.md)
 - [Failing connector test modules repaired (2026-12-31)](CR-20261231-connector-test-module-repair.md)
 - [Root area for the NGINX No-CRS smoke (2026-12-31)](CR-20261231-nginx-no-crs-root-area.md)
