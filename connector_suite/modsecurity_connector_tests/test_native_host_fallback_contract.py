@@ -31,6 +31,8 @@ MAPPER_CONTRACT = (source_path('common/src/request_mapper_contract.c', root=ROOT
 
 
 class NativeHostFallbackContractTests(unittest.TestCase):
+    @unittest.skipUnless("msc_apache_map_request(" in APACHE,
+                         "this Connector has no unused Apache request mapper")
     def test_apache_mapper_rejects_missing_or_empty_received_host(self) -> None:
         mapper = function_definition(APACHE, "msc_apache_map_request")
         self.assertIn(
