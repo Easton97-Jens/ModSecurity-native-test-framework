@@ -99,7 +99,7 @@ class NativeContractTests(unittest.TestCase):
         self.assertEqual(set(contract.CASE_RESULTS), set(fixtures.NativeProjectionTests.cases))
         self.assertEqual(len(contract.CASE_RESULTS), 74)
         catalog = contract.projection.ROOT / "tests/cases/no-crs-baseline/catalog.json"
-        self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 169)
+        self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 171)
 
     def test_actual_strict_reader_pointer_proof_derives_without_changing_raw(self):
         from tests.no_crs import test_nginx_native_operation_bundle as reader_tests
