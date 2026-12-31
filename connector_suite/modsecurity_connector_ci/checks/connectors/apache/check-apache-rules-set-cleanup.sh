@@ -162,9 +162,19 @@ trap 'cleanup_private_output' EXIT
 
 # APXS may enable LTO. The wrapper is referenced only after linker rewriting,
 # so root it explicitly before LTO and section GC can discard its definition.
-"$CC_BIN" -std=c17 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
+"$CC_BIN" -std=c17 -pthread -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
     $APXS_CFLAGS $APXS_CPPFLAGS -UNDEBUG $INCLUDES "$HARNESS" "$CONFIG" \
     -Wl,--gc-sections -Wl,--wrap=ap_log_perror_ \
     -Wl,--undefined=__wrap_ap_log_perror_ $APR_RPATH_FLAG $APR_LINK_FLAGS \
     -o "$BIN"
 "$BIN"
+
+# The harness covers the locked native calls themselves. A source file that
+# calls one of them without the header would bypass the lock unnoticed.
+LOGGING_CALLS='msc_(new_transaction(_with_id)?|process_(connection|uri|request_headers|request_body|response_headers|response_body|logging)|append_(request|response)_body)'
+for SOURCE in "$REPO_ROOT"/connectors/apache/src/*.c; do
+    if grep -Eq "(^|[^[:alnum:]_])$LOGGING_CALLS[[:space:]]*\\(" "$SOURCE" && \
+        ! grep -q '^#include "msc_native_log.h"$' "$SOURCE"; then
+        fail "$SOURCE calls the library without the log file lock"
+    fi
+done

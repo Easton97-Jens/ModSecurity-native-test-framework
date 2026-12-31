@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "4f97039577e47abb66246c19db86be0dfd507555d2318e81e4065e4b81c9a6d3",
+  "inventory_sha256": "aa469496fe1bbb8c7378fd363e43447a1082f6ad09fb362e4ab6814c91419f81",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -311,7 +311,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_rules_set_cleanup.c",
       "source": "ci/checks/connectors/apache/apache_rules_set_cleanup.c",
-      "source_sha256": "5dba18e2ca1549c610c5392fe7ba28130327dbd6d01266d16c28cb28ca2e26f2"
+      "source_sha256": "a549858d82fc94cefe934551af1171b76187213dbec9a61c106d5ae953bb93a6"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/native-lifecycle-observer.c",
@@ -341,7 +341,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/apache_i12_mapper_probe.c",
       "source": "tests/apache_i12_mapper_probe.c",
-      "source_sha256": "5f90b807e26f5f0802e71480dfca822452a5befc181b08d2dae2231f2fdb13dc"
+      "source_sha256": "65f71558f8553f9d314e42a722c8aded170c13b9a2525f38d15b47abfeaec43b"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
@@ -1186,17 +1186,17 @@
         "modsecurity_connector_tests.test_apache_common_adoption.ApacheCommonAdoptionCheckerTests.test_phase3_negotiated_protocol_guards_cannot_be_bypassed"
       ],
       "source": "tests/test_apache_common_adoption.py",
-      "source_sha256": "555c3996cfdd427b313368d65188a52d16d03b54a0bc66d0d429fe015a7ca543"
+      "source_sha256": "263fc7f2cd2762bc03d33f1407a5508caa4588e0414cd8d7bf375ff9e5152391"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_connection_phase_contract.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_apache_connection_phase_contract.ApacheConnectionPhaseContractTests.test_both_connection_branches_require_exact_success",
+        "modsecurity_connector_tests.test_apache_connection_phase_contract.ApacheConnectionPhaseContractTests.test_every_connection_branch_requires_exact_success",
         "modsecurity_connector_tests.test_apache_connection_phase_contract.ApacheConnectionPhaseContractTests.test_failure_gate_logs_and_precedes_normal_request_processing"
       ],
       "source": "tests/test_apache_connection_phase_contract.py",
-      "source_sha256": "b6fe9ea24d4dfa67608907e6d807e96c4352828af2f1a1f422fd5a0fb6af9297"
+      "source_sha256": "6022858bd47c4aa97ca1f0f4069ea8881d0b6bcb833549f22d9180e74fc878dc"
     },
     {
       "contains_selected_definitions": [],
@@ -1369,7 +1369,7 @@
         "modsecurity_connector_tests.test_apache_i12_mapper.ApacheI12RealMapperTests.test_rules_get_path_and_accepting_socket"
       ],
       "source": "tests/test_apache_i12_mapper.py",
-      "source_sha256": "b4fa529ad31fe253e4e41ca058a276499e3ccb416232fbc202e44d4ec007b1ae"
+      "source_sha256": "f68a212e3972167dc1dde5c2fffd8a81e17c2bdd8b7e4b056b458b6b19ab9699"
     },
     {
       "contains_selected_definitions": [],
@@ -1468,7 +1468,7 @@
         "modsecurity_connector_tests.test_apache_native_security_contract.ApacheNativeSecurityContractTests.test_event_path_rejects_empty_double_and_trailing_components"
       ],
       "source": "tests/test_apache_native_security_contract.py",
-      "source_sha256": "4896c73c49169755b9ed87ad97e03d6e6d408918d7eda1571d2253127ae73831"
+      "source_sha256": "b7c745b3cb5831ab74181c1fcd147036906c8d1821e0da795b1fee8379fe5df9"
     },
     {
       "contains_selected_definitions": [],
@@ -1683,7 +1683,7 @@
         "modsecurity_connector_tests.test_apache_rules_set_cleanup.ApacheRulesSetCleanupTests.test_native_runner_creates_a_fresh_private_output_directory"
       ],
       "source": "tests/test_apache_rules_set_cleanup.py",
-      "source_sha256": "f9742c5934781828dd589ef63f9a46366a6c54dd5f4a2b319c45bcb4bd9cbb14"
+      "source_sha256": "392b1299c6cedec46c9640b85c58bb717eb064b7049f6f9d8adc2afa62703480"
     },
     {
       "contains_selected_definitions": [],
@@ -2267,7 +2267,7 @@
         "modsecurity_connector_tests.test_connector_guides.ConnectorGuidesTests.test_main_writes_each_paired_guide_to_a_temporary_root"
       ],
       "source": "tests/test_connector_guides.py",
-      "source_sha256": "b9000f04d4a7c8f4059b8d7ca2bd8f4a87d1bfb28244445c690154b5daa95480"
+      "source_sha256": "439e89387e8201c080bda93eb48eeb8ae1d53b1a4c942193c10f13d9366e4323"
     },
     {
       "contains_selected_definitions": [],
@@ -3886,7 +3886,7 @@
         "modsecurity_connector_tests.test_native_host_fallback_contract.NativeHostFallbackContractTests.test_endpoint_metadata_never_silently_becomes_a_loopback_connection"
       ],
       "source": "tests/test_native_host_fallback_contract.py",
-      "source_sha256": "1bdfed8013341b8d45d0491f0e044537b398749b4fb4a20f20bdf4581ab28d59"
+      "source_sha256": "a0a41d7f9de9ba4669cb1f0fa58244127551a91ae1f5ceb1acb231dcb8b31e59"
     },
     {
       "contains_selected_definitions": [],

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 import re
 import unittest
@@ -36,10 +37,10 @@ class ApacheNativeSecurityContractTests(unittest.TestCase):
         )
 
     def test_response_header_append_failure_enters_precommit_terminal_path(self) -> None:
-        helper = self.source[self.source.index("static int apache_add_response_headers"):]
+        helper = function_definition(self.source, "apache_add_response_headers")
         self.assertIn("msc_add_response_header(msr->t,", helper)
-        self.assertIn("!= 1)", helper[:helper.index("static int apache_response_header_metrics")])
-        self.assertIn("return 0;", helper[:helper.index("static int apache_response_header_metrics")])
+        self.assertIn("!= 1)", helper)
+        self.assertIn("return 0;", helper)
         response_path = self.source[self.source.index(
             "error_headers_added = apache_add_response_headers"):]
         response_path = response_path[:response_path.index(

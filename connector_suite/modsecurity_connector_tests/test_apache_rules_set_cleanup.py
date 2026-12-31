@@ -127,6 +127,12 @@ class ApacheRulesSetCleanupTests(unittest.TestCase):
         self.assertIn("--check apache_rules_set_cleanup", lint_target)
         self.assertIn("--blocked-if-missing-apache-development", lint_target)
         self.assertIn("check-apache-rules-set-cleanup.sh", lint_target)
+        # The native harness runs in every lint, not only on demand.
+        self.assertEqual(lint_target.count("ifeq ($(ON_DEMAND_TESTS),1)"), 1)
+        self.assertLess(lint_target.index("endif"), lint_target.index("run-check-status.py"))
+        self.assertIn("test_table_changes_exclude_every_other_use", native_harness)
+        self.assertIn("test_table_reads_run_in_parallel", native_harness)
+        self.assertIn("calls the library without the log file lock", native_check)
         self.assertIsNotNone(lint_match)
         self.assertIn(
             "$(MAKE) check-apache-ruleset-cleanup-lint", lint_match.group("body")
