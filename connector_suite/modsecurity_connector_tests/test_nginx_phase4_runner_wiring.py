@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import holds_responses, nginx_streams_responses
+from modsecurity_connector_tests.c_source_contract import nginx_streams_responses
 from modsecurity_connector_tests.framework_test_trust import trusted_framework_root
 
 
@@ -140,16 +140,11 @@ class NginxPhase4RunnerWiringTest(unittest.TestCase):
         no_buffer = manifest["capabilities"]["no_full_response_buffering"]
         self.assertEqual(streaming["state"], "implemented_not_asserted")
         self.assertEqual(no_buffer["state"], "implemented_not_asserted")
-        if holds_responses(ROOT):
-            self.assertIn("pre-EOS", streaming["reason"])
-            self.assertEqual(precommit["state"], "implemented_not_asserted")
-            self.assertIn("up to 64 KiB is held", precommit["reason"])
-            self.assertIn("at most 64 KiB", no_buffer["reason"])
-        else:
-            self.assertIn("Nonterminal brigades are forwarded immediately", streaming["reason"])
-            self.assertEqual(precommit["state"], "not_implemented")
-            self.assertIn("pre-commit", precommit["reason"])
-            self.assertIn("no response brigade", no_buffer["reason"].lower())
+        self.assertIn("progressive pre-EOS output", streaming["reason"])
+        self.assertEqual(precommit["state"], "implemented_not_asserted")
+        for reason in (streaming["reason"], precommit["reason"], no_buffer["reason"]):
+            self.assertNotIn("64 KiB", reason)
+        self.assertIn("forwards every brigade", no_buffer["reason"])
 
 
 

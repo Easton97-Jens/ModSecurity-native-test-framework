@@ -60,7 +60,9 @@ INCLUDES = r'''
 #include "msconnector/integrity_event.h"
 #include "msconnector/memory.h"
 #include "msconnector/rule_id.h"
+#if __has_include("msconnector/response_hold.h")
 #include "msconnector/response_hold.h"
+#endif
 #include "msconnector/modsecurity_engine.h"
 #include "connectors/profile_registry.h"
 typedef void Transaction;

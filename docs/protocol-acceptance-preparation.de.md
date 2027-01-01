@@ -160,7 +160,7 @@ Folgezugriff. Fehlerhafte, doppelte oder fremde Datensätze scheitern an der Zul
 
 Die Postcommit-HTX-Kampagne verwendet ausdrücklich `text/event-stream`-Antworten
 mit passenden nativen MIME-Regeln. Kleine gewöhnliche Antworten nutzen die
-getrennte Held-Route. Off verlangt das originale native Deny, einen exakten
+getrennte Late-Response-Route. Off verlangt das originale native Deny, einen exakten
 nativen Abort-Nachweis und den beobachteten verkürzten Body/Reset; Safe verlangt
 Protokollierung mit Weiterleitung.
 

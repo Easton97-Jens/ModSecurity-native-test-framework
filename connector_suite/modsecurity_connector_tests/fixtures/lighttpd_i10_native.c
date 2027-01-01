@@ -8,7 +8,12 @@
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 #include "connectors/profile_registry.h"
 #include "msconnector/late_intervention.h"
+/* Only a Connector that still holds responses back ships this header. */
+#if defined(__has_include)
+#if __has_include("msconnector/response_hold.h")
 #include "msconnector/response_hold.h"
+#endif
+#endif
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
@@ -16,14 +21,6 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/socket.h>
-/* The Parent that holds up to 64 KiB for Phase 4 also stops a committed
- * response in mode Off and answers a backend abort with 502. The older one
- * reports both as a connector failure. */
-#if __has_include("msconnector/response_hold.h")
-#define FIXTURE_HOLDS_RESPONSES 1
-#else
-#define FIXTURE_HOLDS_RESPONSES 0
-#endif
 /* Controlled fixture seams preserve real headers above. Read-only mocks
  * accept const arguments; separate native builds verify the actual ABI. */
 #define lighttpd_modsecurity_map_request                                       \
@@ -531,10 +528,8 @@ static void fixture_reenter(int operation, request_st *r, plugin_data *p,
 static int fixture_expected_status(int operation) {
   if (operation == 4)
     return 500;
-#if FIXTURE_HOLDS_RESPONSES
   if (operation == 3)
     return 502;
-#endif
   switch (fault) {
   case 5:
     return 504;
@@ -556,11 +551,7 @@ typedef struct {
 } fixture_verification_snapshot;
 
 static int fixture_stops_committed_response(const plugin_data *p) {
-#if FIXTURE_HOLDS_RESPONSES
-  if (p->runtime->mode == MSCONNECTOR_PHASE4_MODE_OFF)
-    return 1;
-#endif
-  return p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
+  return p->runtime->mode != MSCONNECTOR_PHASE4_MODE_SAFE;
 }
 
 static int fixture_expects_native_abort_failure(
@@ -586,21 +577,12 @@ static void fixture_verify_native_response(
     assert(r->http_status == (snapshot->commit ? 200 : 500));
     return;
   }
-  if (FIXTURE_HELD_RULE_POLICY && !snapshot->commit && snapshot->operation == 13 &&
-      p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF) {
-    const int stopped = p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
-    assert(snapshot->result == (stopped ? PLUGIN_BODY_HOOK_ABORT : PLUGIN_BODY_HOOK_CONTINUE));
-    assert(!ctx->technical_failed && native_calls == 1 && ack_calls == 1);
-    assert(status_calls == 0 && abort_calls == stopped && r->http_status == 200);
-    return;
-  }
   if (snapshot->commit && snapshot->operation == 12) {
     assert(snapshot->result == PLUGIN_BODY_HOOK_ABORT && !ctx->technical_failed);
     assert(status_calls == 0 && ack_calls == 1 && abort_calls == 1 && r->http_status == 200);
     return;
   }
-  if (snapshot->commit && (FIXTURE_HOLDS_RESPONSES ||
-                           p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF)) {
+  if (snapshot->commit) {
     const int stopped = fixture_stops_committed_response(p);
     assert(snapshot->result == (stopped ? PLUGIN_BODY_HOOK_ABORT : PLUGIN_BODY_HOOK_CONTINUE));
     assert(!ctx->technical_failed);

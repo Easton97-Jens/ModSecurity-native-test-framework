@@ -13,7 +13,6 @@ import shlex
 import subprocess
 import tempfile
 import unittest
-from modsecurity_connector_tests.c_source_contract import holds_responses
 MATERIALIZER = runpy.run_path(str(test_root() / "ci/checks/analysis/native-cfamily-recipes.py"))
 ROOT = connector_root()
 NATIVE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
@@ -30,9 +29,7 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
         fixture = (source_path('tests/fixtures/lighttpd_i10_native.c', root=ROOT)).read_text()
         fixture = fixture.replace('#include "native-lighttpd-definitions.inc"', parts["native-lighttpd-definitions.inc"])
         cls.binaries = {}
-        started, never = "if (r->write_queue.bytes_out > 0", "if (r->write_queue.bytes_out < 0"
-        if holds_responses(ROOT):
-            started, never = "if (mod_msconnector_response_started(r)", "if (r->write_queue.bytes_out < 0"
+        started, never = "if (mod_msconnector_response_started(r)", "if (r->write_queue.bytes_out < 0"
         variants = {"current": fixture,
                     "swallow-error": fixture.replace("return PLUGIN_BODY_HOOK_ERROR;", "return PLUGIN_BODY_HOOK_CONTINUE;"),
                     "retry-native": fixture.replace("if (ctx != NULL && (ctx->technical_failed || ctx->api_failed)) return PLUGIN_BODY_HOOK_ERROR;", "if (ctx != NULL && ctx->technical_failed) ctx->technical_failed = 0;"),

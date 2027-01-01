@@ -483,8 +483,8 @@ run_phase4_safe_barrier() {
     # The upstream sends its first HTTP/1.1 body chunk, publishes that EOS is
     # still absent, and waits for this runner to release it.  That makes the
     # client-first-byte observation a real host boundary rather than a
-    # post-response fixture check.  The connector holds a response up to
-    # 64 KiB, so the first chunk is larger.
+    # post-response fixture check.  The first chunk is large, so
+    # an older connector that holds up to 64 KiB also releases it.
     "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
         --first-chunk-fill-bytes 70000 \
         --control-root "$case_root" \

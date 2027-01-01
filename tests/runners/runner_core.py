@@ -28,8 +28,8 @@ from modsecurity_test_framework.support.runtime_path_safety import (  # noqa: E4
 )
 
 DEFAULT_RESPONSE_BODY = "TEST-OK-IF-YOU-SEE-THIS\n"
-# Connectors hold a response up to 64 KiB until the Phase 4 decision. A case that
-# needs a committed response asks for filler bytes above that bound.
+# A connector may receive a small response complete and deny it before the
+# headers are sent. A case that needs a committed response asks for filler bytes.
 MAX_RESPONSE_FILL_BYTES = 1048576
 READY_BODY = "ready\n"
 

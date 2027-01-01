@@ -399,11 +399,17 @@ def load_fixture_result(
     )
 
 
+def commitment(event: dict[str, Any]) -> set[Any]:
+    """Commitment values of one event; an older connector decides before it."""
+    return {event.get(field) for field in (
+        "late_intervention", "headers_sent", "body_started", "response_committed")}
+
+
 def validate_entity_boundary(
     path: Path, *, expected_bytes: int, label: str
 ) -> dict[str, Any]:
     if not 0 < expected_bytes <= 65536:
-        raise ValueError(f"{label} is not a complete held entity fixture")
+        raise ValueError(f"{label} is not a small entity fixture")
     matches = [
         event for event in load_events(path, non_object_error=NON_OBJECT_ERROR)
         if event.get("connector") == "lighttpd"
@@ -416,14 +422,13 @@ def validate_entity_boundary(
         and event.get("requested_action") == "deny"
         and event.get("actual_action") == "log_only"
         and event.get("late_intervention_mode") == "safe"
-        and all(event.get(field) is False for field in (
-            "late_intervention", "headers_sent", "body_started",
-            "response_committed", "connection_aborted"))
+        and event.get("connection_aborted") is False
+        and commitment(event) in ({True}, {False})
         and event.get("transport_result") == "log_only"
         and has_transaction_id(event)
     ]
     if len(matches) != 1:
-        raise ValueError(f"{label} requires exactly one complete held Safe P4 action")
+        raise ValueError(f"{label} requires exactly one Safe P4 action at the end of the body")
     event = matches[0]
     seen = nonnegative(event.get("body_bytes_seen"), f"{label}.body_bytes_seen")
     inspected = nonnegative(

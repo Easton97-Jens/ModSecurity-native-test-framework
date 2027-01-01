@@ -120,7 +120,7 @@ class FallbackYamlParserHardeningTests(unittest.TestCase):
 
 
 class ResponseFillBytesTests(unittest.TestCase):
-    """The filler keeps a case response above the connectors' 64 KiB hold."""
+    """The filler makes a case response large enough to be committed early."""
 
     def test_filler_follows_the_configured_body(self) -> None:
         case = {"response": {"body": "marker\n", "fill_bytes": 70000}}

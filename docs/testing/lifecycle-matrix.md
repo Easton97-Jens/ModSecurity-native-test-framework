@@ -16,7 +16,7 @@ itself.
 | Action | allow, deny (`403`), redirect (`302` with `Location`) |
 | Phase 4 mode | `off`, `safe`, `strict` |
 | Protocol | `h1` (HTTP/1.1), `h2c` (HTTP/2 without TLS), `h2` (HTTP/2 with TLS), `h3` (HTTP/3) |
-| Phase 4 body | 1 KiB (held) and 128 KiB (larger than the 64 KiB hold) |
+| Phase 4 body | 1 KiB and 128 KiB (always started before the rule match) |
 | Log target | `own` (own Phase 4 log), `general` (host error log), `both`, `none` |
 
 Each mode runs every request over every selected protocol with the log target
@@ -30,8 +30,12 @@ configured.
 | --- | --- |
 | allow | `200` and the complete body |
 | deny or redirect in P1 to P3 | `403`, or `302` with the rule's `Location` |
-| deny or redirect in P4, held body | the same as P1 to P3, in every mode |
-| deny or redirect in P4, larger body | `safe`: `200`, complete body, rule logged; `strict` and `off`: the response is cut off |
+| deny or redirect in P4, response not started | the same as P1 to P3, in every mode |
+| deny or redirect in P4, response started | `safe`: `200`, complete body, rule logged; `strict` and `off`: the response is cut off |
+
+No connector holds a response back for Phase 4. The 128 KiB body has always
+started when the rule matches. For the 1 KiB body the host decides, so the
+runner takes the observed status `200` as a started response.
 
 Every rule match must also appear in the log of the configured target. The
 runner records statuses, byte counts, and rule IDs only; it never stores a

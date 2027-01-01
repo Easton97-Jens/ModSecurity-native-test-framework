@@ -15,8 +15,9 @@ MODES = ("off", "safe", "strict")
 PROTOCOLS = ("h1", "h2c", "h2", "h3")
 SIZES = ("small", "large")
 
-# The connectors hold a response of up to 64 KiB until Phase 4 is decided.
-HOLD_LIMIT = 64 * 1024
+# No connector holds a response back for Phase 4. A large body always reaches
+# the client before its last bytes are inspected. For a small body the host
+# decides: the rule can match before or after the headers have been sent.
 SMALL_BODY = 1024
 LARGE_BODY = 128 * 1024
 
@@ -89,8 +90,18 @@ class Case:
             body = "p2=none"
         return {"method": method, "path": "/matrix?" + "&".join(query), "body": body}
 
-    def expected(self) -> dict[str, object]:
-        """What the client must observe, and whether a rule must be logged."""
+    def started(self, status: object) -> bool:
+        """Whether the response had started before the rule could match."""
+        if self.phase != 4 or self.action == "allow":
+            return False
+        return self.size == "large" or status == 200
+
+    def expected(self, status: object = None) -> dict[str, object]:
+        """What the client must observe, and whether a rule must be logged.
+
+        ``status`` is the observed status. It tells for a small Phase 4 body
+        whether the response had already started.
+        """
         if self.action == "allow":
             return {
                 "status": 200,
@@ -100,7 +111,7 @@ class Case:
                 "late": False,
             }
         rule_id = RULE_IDS[(self.phase, self.action)]
-        late = self.phase == 4 and self.body_size > HOLD_LIMIT
+        late = self.started(status)
         if not late:
             return {
                 "status": 403 if self.action == "deny" else 302,
@@ -188,7 +199,7 @@ def _response_body_problems(
 
 def evaluate(case: Case, observed: dict[str, object], rule_ids_logged: set[int]) -> list[str]:
     """Return the differences between expectation and observation."""
-    expected = case.expected()
+    expected = case.expected(observed.get("status"))
     problems: list[str] = []
     if observed.get("status") != expected["status"]:
         problems.append(f"status {observed.get('status')} != {expected['status']}")

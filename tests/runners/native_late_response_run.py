@@ -1,7 +1,9 @@
-"""Run small held P4 policy on a supplied Apache, NGINX or native HTX host.
+"""Run the late P4 policy on a supplied Apache, NGINX or native HTX host.
 
 This opt-in route uses fresh task-owned loopback hosts, real rule events and
-the physical HTTP/2 neighbour witness. It neither builds nor installs hosts.
+the HTTP/2 neighbour witness. The client confirms the first part of a response
+before the backend sends the marker, so each rule matches a response that has
+already started. It neither builds nor installs hosts.
 It does not replace HTTP/3, native-error, stability or throughput acceptance.
 Exit 77 means a prerequisite is unavailable, never PASS.
 """
@@ -21,7 +23,7 @@ import sys
 import threading
 import time
 
-from modsecurity_test_framework.runners import native_held_wire as wire
+from modsecurity_test_framework.runners import native_late_wire as wire
 
 RULE_ID = "1998812"
 
@@ -49,23 +51,26 @@ def event_problems(events, mode, h1_id=None):
     selected = [e for e in events if e.get("phase") == "response_body"
                 and e.get("rule_id") == RULE_ID]
     problems = []
-    if len(selected) != (1 if mode == "off" else 2):
-        problems.append("missing or duplicate held rule event")
+    if len(selected) != 2:
+        problems.append("missing or duplicate late rule event")
     identities = [e.get("transaction_id") for e in selected]
     if (any(not isinstance(identity, str) or not identity for identity in identities)
             or len(set(identities)) != len(identities)):
         problems.append("rule actions need distinct nonempty transaction identities")
     if h1_id is not None and identities.count(h1_id) != 1:
         problems.append("H1 rule action does not match the pre-H2 transaction")
+    action = "log_only" if mode == "safe" else "abort_connection"
     for event in selected:
-        if (event.get("eos_seen") is not True or event.get("response_committed") is not False
-                or event.get("late_intervention") is not False or event.get("body_started") is not False):
-            problems.append("event is not a complete healthy held response")
-        if mode != "off":
-            expected = ("log_only", 200, False) if mode == "safe" else ("abort_connection", 0, True)
-            actual = tuple(event.get(k) for k in ("actual_action", "visible_http_status", "connection_aborted"))
-            if actual != expected:
-                problems.append("held rule event contradicts client action")
+        if any(event.get(key) is not True for key in
+               ("eos_seen", "headers_sent", "response_committed", "late_intervention")):
+            problems.append("event does not describe a response that has started")
+        # HAProxy records the engine decision and states that it does not
+        # observe the host action; the client side then proves the action.
+        expected = (("", 0, False) if event.get("transport_result") == "not_observable"
+                    else (action, 200, mode != "safe"))
+        if (event.get("actual_action"), event.get("visible_http_status"),
+                event.get("connection_aborted")) != expected:
+            problems.append("late rule event contradicts client action")
     return problems
 
 
@@ -74,6 +79,26 @@ def live_socket(client):
     if sock is None or sock.fileno() < 0:
         raise AssertionError("Safe requires a live physical socket")
     return sock
+
+
+def h1_late_response(client, mode, gates):
+    """Read the first part, let the marker follow and check how the response ends."""
+    reply = client.getresponse()
+    if reply.status != 200 or reply.read(len(wire.PREFIX)) != wire.PREFIX:
+        raise AssertionError("the response did not start before the rule match")
+    gates.prefix_seen.set()
+    try:
+        rest = reply.read()
+        complete = True
+    except (http.client.IncompleteRead, ConnectionResetError) as error:
+        rest = getattr(error, "partial", b"")
+        complete = False
+    if mode == "safe":
+        if not complete or rest != wire.MARKER:
+            raise AssertionError("Safe did not deliver the original response")
+    elif complete or rest:
+        raise AssertionError("the committed response was not cut off after the first part")
+    return {"case": "h1-" + mode, "original_forwarded": complete, "pass": True}
 
 
 def h1_rule_identity(events):
@@ -118,7 +143,9 @@ backend app
         config.write_text(text)
         return [str(args.host_binary), "-c", "-f", str(config)], [str(args.host_binary), "-db", "-f", str(config)]
     if args.connector == "apache":
-        loads = "\n".join(f"LoadModule {name}_module {q(args.modules_dir / ('mod_' + name + '.so'))}"
+        # Some distributions build modules such as unixd into the server.
+        loads = "\n".join(f"<IfModule !{name}_module>\n    LoadModule {name}_module "
+                          f"{q(args.modules_dir / ('mod_' + name + '.so'))}\n</IfModule>"
                           for name in ("mpm_event", "authz_core", "authz_host", "unixd", "proxy", "proxy_http", "http2"))
         text = f"""ServerRoot {q(cell)}
 PidFile {q(private / 'run/httpd.pid')}
@@ -180,6 +207,7 @@ http {{
         location / {{
             proxy_pass http://127.0.0.1:{backend};
             proxy_http_version 1.1;
+            proxy_buffering off;
             proxy_set_header Connection "";
             modsecurity on;
             modsecurity_rules_file {q(rules)};
@@ -195,7 +223,7 @@ http {{
     return command + ["-t"], command
 
 
-def run_mode(args, backend, hold_seen, release_hold):
+def run_mode(args, backend, gates):
     cell = args.output / args.mode
     cell.mkdir(mode=0o755)
     private, worker = cell / "private", cell / "worker"
@@ -230,7 +258,7 @@ SecRule RESPONSE_BODY "@contains {wire.MARKER.decode()}" "id:{RULE_ID},phase:4,d
     env = os.environ.copy()
     env.update(TMPDIR=str(worker / "tmp"), RUNNER_TEMP=str(private))
     preflight = [sys.executable, "-P", "-B", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
-                 "--execution-context-only", "--connector", args.connector, "--profile", "native-held-h1-h2",
+                 "--execution-context-only", "--connector", args.connector, "--profile", "native-late-h1-h2",
                  "--runtime-root", str(args.output), "--output-dir", str(private / "preflight"), "--port", str(port)]
     if args.connector != "haproxy":
         preflight += ["--worker-user", args.worker_user, "--worker-group", args.worker_group,
@@ -258,44 +286,28 @@ SecRule RESPONSE_BODY "@contains {wire.MARKER.decode()}" "id:{RULE_ID},phase:4,d
                 except OSError:
                     if time.monotonic() >= deadline:
                         raise TimeoutError("host readiness")
-                    release_hold.wait(.02)
+                    time.sleep(.02)
             client = http.client.HTTPConnection("127.0.0.1", port, timeout=4)
             try:
                 client.request("GET", "/allow")
                 reply = client.getresponse()
                 if reply.status != 200 or reply.read() != wire.ORDINARY:
                     raise AssertionError("ordinary response changed")
-                original_socket = live_socket(client) if args.mode == "safe" else client.sock
+                original_socket = live_socket(client)
                 client.request("GET", "/deny")
-                if args.mode == "strict":
-                    try:
-                        reply = client.getresponse()
-                    except (http.client.RemoteDisconnected, ConnectionResetError):
-                        results.append({"case": "h1-strict", "physical_closed": True, "pass": True})
-                    else:
-                        raise AssertionError(f"Strict received HTTP status {reply.status}")
-                else:
+                results.append(h1_late_response(client, args.mode, gates))
+                if args.mode == "safe":
+                    client.request("GET", "/allow-follow-up")
                     reply = client.getresponse()
-                    body = reply.read()
-                    if reply.status != (200 if args.mode == "safe" else 403):
-                        raise AssertionError("unexpected held response status")
-                    if (body != wire.MARKER if args.mode == "safe" else wire.MARKER in body):
-                        raise AssertionError("unexpected held response body")
-                    if args.mode == "safe":
-                        if live_socket(client) is not original_socket:
-                            raise AssertionError("Safe replaced physical connection")
-                        client.request("GET", "/allow-follow-up")
-                        reply = client.getresponse()
-                        if reply.status != 200 or reply.read() != wire.ORDINARY or live_socket(client) is not original_socket:
-                            raise AssertionError("Safe follow-up failed")
-                    results.append({"case": "h1-" + args.mode, "original_forwarded": body == wire.MARKER, "pass": True})
+                    if (reply.status != 200 or reply.read() != wire.ORDINARY
+                            or live_socket(client) is not original_socket):
+                        raise AssertionError("Safe follow-up failed")
             finally:
                 client.close()
             h1_id = h1_rule_identity(events)
-            if args.mode != "off":
-                results.append(wire.check(port, args.mode, hold_seen, release_hold))
+            results.append(wire.check(port, args.mode, gates))
         finally:
-            release_hold.set()
+            gates.release()
             if proxy.poll() is None:
                 proxy.terminate()
             try:
@@ -314,7 +326,7 @@ SecRule RESPONSE_BODY "@contains {wire.MARKER.decode()}" "id:{RULE_ID},phase:4,d
     problems = event_problems(values, args.mode, h1_id)
     if problems:
         raise AssertionError("; ".join(problems))
-    results.append({"case": "held-rule-events-" + args.mode, "pass": True})
+    results.append({"case": "late-rule-events-" + args.mode, "pass": True})
     return results, 0
 
 
@@ -346,7 +358,7 @@ def main(argv=None):
         args.output = prepare_output(args.output)
     except ValueError as error:
         parser.error(str(error))
-    hold_seen, release_hold = threading.Event(), threading.Event()
+    gates = wire.Gates()
 
     class Backend(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -355,17 +367,25 @@ def main(argv=None):
             pass
 
         def do_GET(self):
-            if self.path.startswith("/hold"):
-                hold_seen.set()
-                if not release_hold.wait(10):
+            if self.path.startswith("/wait"):
+                gates.neighbour_seen.set()
+                if not gates.release_neighbour.wait(10):
                     self.close_connection = True
                     return
-            body = wire.MARKER if self.path.startswith("/deny") else wire.ORDINARY
+            late = self.path.startswith("/deny")
+            body = wire.PREFIX + wire.MARKER if late else wire.ORDINARY
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             try:
+                if late:
+                    self.wfile.write(wire.PREFIX)
+                    self.wfile.flush()
+                    if not gates.prefix_seen.wait(10):
+                        self.close_connection = True
+                        return
+                    body = wire.MARKER
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
                 pass
@@ -375,7 +395,7 @@ def main(argv=None):
     thread = threading.Thread(target=backend.serve_forever, daemon=True)
     thread.start()
     results, status = [], 0
-    receipt = {"connector": args.connector, "scope": "small-held-H1-H2; not release qualification",
+    receipt = {"connector": args.connector, "scope": "late-response-H1-H2; not release qualification",
                "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                "wire_sha256": hashlib.sha256(Path(wire.__file__).read_bytes()).hexdigest(),
                "host_sha256": hashlib.sha256(args.host_binary.read_bytes()).hexdigest(),
@@ -384,8 +404,8 @@ def main(argv=None):
                "framework_revision": os.environ.get("FRAMEWORK_REVISION"), "results": results}
     try:
         for args.mode in ("safe", "strict", "off"):
-            release_hold.clear()
-            values, status = run_mode(args, backend, hold_seen, release_hold)
+            gates.reset()
+            values, status = run_mode(args, backend, gates)
             results.extend(values)
             if status:
                 break
@@ -394,7 +414,7 @@ def main(argv=None):
                         "error": type(error).__name__, "detail": str(error)})
         status = 1
     finally:
-        release_hold.set()
+        gates.release()
         backend.shutdown()
         backend.server_close()
         thread.join(timeout=10)

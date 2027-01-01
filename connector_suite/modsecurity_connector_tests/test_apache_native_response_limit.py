@@ -30,8 +30,6 @@ FILTER_FUNCTIONS = (
     "apache_contract_failure_event_name", "apache_contract_failure_reason",
     "apache_emit_contract_failure_event_with_action", "apache_emit_contract_failure_event",
     "apache_phase4_log_event", "apache_phase4_response_committed",
-    "apache_response_announced_length", "apache_phase4_holds_response",
-    "apache_phase4_abort_held_connection",
     "apache_phase4_abort_response_connection", "apache_phase4_fail_closed",
     "apache_phase4_handle_intervention", "apache_phase4_capture_append_intervention", "apache_phase4_append_bucket",
     "apache_phase4_finish_response_body", "apache_phase4_brigade_starts_response",
@@ -275,7 +273,7 @@ class ApacheNativeResponseLimitTests(unittest.TestCase):
         # Preserve the demonstrated former behavior as an executable negative
         # control, without changing the native engine or the surrounding callers.
         start = fixture.index("    /* Native Reject is a terminal inspection failure")
-        end = fixture.index("    if (msc_config_effective_phase4_mode(&conf->common_config) ==", start)
+        end = fixture.index("    msconnector_late_intervention_policy_init(&policy);", start)
         negative_fixture = fixture[:start] + fixture[end:]
         # Recreate the former Safe downgrade by removing both independent
         # native-error guards; the production fixture retains both guards.
@@ -360,18 +358,16 @@ class ApacheNativeResponseLimitTests(unittest.TestCase):
         self.assertEqual((result["eos"], result["aborted"]), (1, 0))
         self.assertEqual(result["events"][0]["actual_action"], "log_only")
 
-    def test_held_native_rule_follows_the_configured_mode(self):
+    def test_precommit_native_rule_gets_its_status_in_every_mode(self):
         # The real engine matches while no response byte has been forwarded.
-        expected = {0: ("deny", 1, 0, 0), 1: ("log_only", 0, 0, 1), 2: ("abort_connection", 0, 1, 0)}
-        for mode, (action, responses, aborted, eos) in expected.items():
+        for mode in (0, 1, 2):
             with self.subTest(mode=mode):
                 result = self.run_case(response_limit=8, limit_action="Reject", size=8,
                                        commit=0, ordinary=1, mode=mode)
                 self.assertEqual(result["cause"], "none")
-                self.assertEqual((result["responses"], result["aborted"], result["eos"]),
-                                 (responses, aborted, eos))
-                self.assertEqual(result["forwarded"], 8 if eos else 0)
-                self.assertEqual(result["events"][0]["actual_action"], action)
+                self.assertEqual((result["responses"], result["aborted"], result["eos"]), (1, 0, 0))
+                self.assertEqual(result["forwarded"], 0)
+                self.assertEqual(result["events"][0]["actual_action"], "deny")
                 self.assertEqual(result["events"][0]["rule_id"], "1234")
 
     def test_native_reject_sink_failure_does_not_replace_first_cause(self):

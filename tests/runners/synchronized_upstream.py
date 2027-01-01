@@ -1006,8 +1006,8 @@ def _build_parser() -> argparse.ArgumentParser:
         type=_parse_first_chunk_fill_bytes,
         default=0,
         help=(
-            "filler bytes in the first chunk; connectors hold a response up to "
-            "64 KiB, so an early first byte needs a larger first chunk"
+            "filler bytes in the first chunk; a large first chunk reaches "
+            "the client before the last chunk is inspected"
         ),
     )
     parser.add_argument("--target-host", choices=(LOOPBACK_HOST,), default=LOOPBACK_HOST)

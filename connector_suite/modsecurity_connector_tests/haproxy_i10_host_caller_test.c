@@ -8,7 +8,11 @@
 #include "msconnector/config.h"
 #include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
+#if __has_include("msconnector/response_hold.h")
+/* Host seams of a Connector that still holds small responses. */
 #include "msconnector/response_hold.h"
+#define FIXTURE_RESPONSE_HOLD 1
+#endif
 #include <assert.h>
 #include <errno.h>
 #include <pthread.h>
@@ -58,7 +62,6 @@ struct channel {
   int buf;
   size_t output;
   unsigned int erase_order;
-  unsigned int kept_open;
 };
 enum htx_blk_type { HTX_BLK_HDR, HTX_BLK_DATA, HTX_BLK_EOT };
 struct htx_blk {
@@ -115,7 +118,7 @@ struct connection {
   unsigned int stream_shutdowns;
 };
 struct sedesc { struct connection *conn; unsigned int flags; };
-struct stconn { unsigned int flags; unsigned int waits_for_room; unsigned int aborts; unsigned int shutdowns; struct sedesc *sedesc; };
+struct stconn { unsigned int flags; unsigned int aborts; unsigned int shutdowns; struct sedesc *sedesc; };
 static int sc_ep_test(const struct stconn *sc, unsigned int flags) {
   return (sc->sedesc->flags & flags) != 0;
 }
@@ -163,7 +166,6 @@ static int conn_fd(const struct connection *conn) { return conn->fd; }
 #define FIXTURE_CLIENT_FD 1
 static struct { unsigned int state; } fdtab[2];
 #define HA_ATOMIC_OR(target, bits) (*(target) |= (bits))
-static struct { struct { int maxrewrite; } tune; } global = {{1024}};
 struct stream {
   unsigned int flags;
   struct http_txn *txn;
@@ -211,7 +213,6 @@ static int fixture_haproxy_modsecurity_error_event_write(
 #include "native-haproxy-product-structs.inc"
 static int native_result;
 static int native_disruptive;
-static int native_rule_id;
 static const char *native_redirect;
 static uint64_t retained_request_bytes;
 static uint64_t observed_request_bytes;
@@ -223,22 +224,18 @@ static int finish_calls;
 static int abort_calls;
 static int commit_calls;
 static int response_header_calls;
-static unsigned int appended_offset;
-static unsigned int appended_length;
 static struct htx response_htx;
-static const char *response_content_type;
-static int response_channel_full;
 static struct stream *observed_stream;
-static unsigned int socket_shutdown_calls;
+#ifdef FIXTURE_RESPONSE_HOLD
 /* Socket shutdown is a controlled host boundary here. Client-visible
  * connection closure belongs to the maintained native wire runner. */
 int fixture_shutdown(int fd, int how) {
   assert(fd == FIXTURE_CLIENT_FD && how == SHUT_RDWR);
   assert(observed_stream != NULL);
-  ++socket_shutdown_calls;
   return 0;
 }
 #define shutdown fixture_shutdown
+#endif
 static int register_calls;
 static int unregistered;
 static int redirect_api_result;
@@ -395,7 +392,6 @@ static int fixture_haproxy_modsecurity_transaction_finish_response_body(
   memset(d, 0, sizeof(*d));
   d->phase = 4;
   d->disruptive = native_disruptive;
-  d->rule_id = native_rule_id;
   d->status = 200;
   if (native_redirect != NULL) {
     d->status = 302;
@@ -414,8 +410,8 @@ haproxy_modsecurity_htx_append_request_payload(const struct filter *f,
                                                unsigned int o, unsigned int n) {
   (void)f;
   (void)m;
-  appended_offset = o;
-  appended_length = n;
+  (void)o;
+  (void)n;
   append_calls++;
   return append_result;
 }
@@ -451,6 +447,8 @@ static struct htx_blk *htx_add_endof(struct htx *h, enum htx_blk_type type) {
   assert(type == HTX_BLK_EOT);
   return &h->blocks[0];
 }
+#ifdef FIXTURE_RESPONSE_HOLD
+static struct { struct { int maxrewrite; } tune; } global = {{1024}};
 static const struct htx_blk *htx_get_first_blk(const struct htx *h) {
   return &h->blocks[0];
 }
@@ -472,9 +470,8 @@ static int http_find_header(const struct htx *h, struct ist name,
                             struct http_hdr_ctx *header, int full) {
   (void)h;
   assert(full && name.len == 12 && memcmp(name.ptr, "content-type", 12) == 0);
-  if (response_content_type == NULL) return 0;
-  header->value = ist(response_content_type);
-  return 1;
+  (void)header;
+  return 0;
 }
 static inline unsigned int http_get_hdrs_size(const struct htx *h) {
   return h->blocks[0].size;
@@ -485,16 +482,18 @@ static const struct stconn *chn_prod(const struct channel *c) {
   return observed_stream->scb;
 }
 static int sc_waiting_room(const struct stconn *sc) {
-  return sc->waits_for_room != 0;
+  (void)sc;
+  return 0;
 }
 static int channel_htx_full(const struct channel *c, const struct htx *h,
                             int reserve) {
   (void)c;
   (void)h;
   assert(reserve == global.tune.maxrewrite);
-  return response_channel_full;
+  return 0;
 }
-static inline void channel_dont_close(struct channel *c) { c->kept_open++; }
+static inline void channel_dont_close(struct channel *c) { (void)c; }
+#endif
 static int haproxy_modsecurity_htx_handle_request_headers(
     const struct stream *s, const struct filter *f, const struct http_msg *m) {
   (void)s;
@@ -548,8 +547,6 @@ static void reset(struct fixture_environment *e) {
   e->res = (struct http_msg){HTTP_MSGF_XFER_LEN, &e->response_channel};
   fdtab[FIXTURE_CLIENT_FD].state = 0;
   set_response(16U, HTX_FL_EOM);
-  response_content_type = "text/plain";
-  response_channel_full = 0;
   observed_context = c;
   observed_stream = s;
   redirect_api_result = 1;
@@ -558,8 +555,6 @@ static void reset(struct fixture_environment *e) {
   call_sequence = 0;
   native_result = 0;
   native_disruptive = 0;
-  native_rule_id = 0;
-  socket_shutdown_calls = 0;
   native_redirect = NULL;
   retained_request_bytes = 0;
   observed_request_bytes = 0;
@@ -571,8 +566,6 @@ static void reset(struct fixture_environment *e) {
   abort_calls = 0;
   commit_calls = 0;
   response_header_calls = 0;
-  appended_offset = 0;
-  appended_length = 0;
   register_calls = 0;
   unregistered = 0;
 }
@@ -654,7 +647,7 @@ static void check_failures(struct fixture_environment *e) {
   assert(!e->c.response.headers_committed && register_calls == 0);
   /* The same applies to a failed acknowledgement of the commitment. */
   reset(e);
-  set_response(MSCONNECTOR_RESPONSE_HOLD_LIMIT + 1U, 0U);
+  set_response(70000U, 0U);
   commit_result = 1;
   assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
          -1);
@@ -749,140 +742,24 @@ static void check_redirect_failure(struct fixture_environment *e, int failure) {
   assert(!haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(&e->s,&e->c,&d,"reentry"));
   assert(e->s.replies==replies && e->s.kills==kills);
 }
-/* The filter waits at the header boundary while more of a small body can
- * still arrive, and it runs P3 only once. */
-static void check_hold_waits(struct fixture_environment *e) {
-  reset(e);
-  set_response(16U, 0U);
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-         0);
-  assert(e->c.response.holding && !e->c.response.headers_committed);
-  assert(e->response_channel.kept_open == 1);
-  assert(append_calls == 0 && finish_calls == 0 && commit_calls == 0);
-  set_response(32U, HTX_FL_EOM);
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-         1);
-  assert(response_header_calls == 1 && append_calls == 1);
-  assert(appended_offset == RESPONSE_HEADER_BYTES && appended_length == 32U);
-  assert(e->c.response.headers_committed && !e->c.response.holding);
-  assert(commit_calls == 1 && finish_calls == 2 && register_calls == 0);
-  assert(e->s.replies == 0 && e->s.kills == 0);
-}
-/* Uncorrelated disruptive metadata (rule_id=0), redirects and technical
- * failures retain native status handling; healthy rules are checked below. */
-static void check_hold_decides(struct fixture_environment *e) {
-  reset(e);
-  native_disruptive = 1;
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-         1);
-  assert(e->s.replies == 1 && e->s.kills == 0 && e->txn.status == 403);
-  assert(!e->c.response.headers_committed && commit_calls == 0);
-  reset(e);
-  native_disruptive = 1;
-  native_redirect = "https://no-crs.invalid/phase4-redirect";
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-         1);
-  assert(e->s.redirects == 1 && e->s.kills == 0 && e->txn.status == 302);
-  /* Technical failures of a held response select the error status. */
-  for (int failure = 0; failure < 4; ++failure) {
+/* Nothing is held back: the headers leave right after Phase 3, whatever part
+ * of the body is present, and the body is inspected on its way. */
+static void check_headers_are_forwarded(struct fixture_environment *e) {
+  const struct { uint32_t body; uint32_t flags; } responses[] = {
+    {0U, 0U}, {16U, 0U}, {32U, HTX_FL_EOM}, {70000U, 0U}};
+  for (size_t i = 0; i < sizeof(responses) / sizeof(responses[0]); ++i) {
     reset(e);
-    append_result = failure == 0;
-    commit_result = failure == 1;
-    finish_result = failure == 2;
-    if (failure == 3) e->response_channel.output = response_htx.data;
+    set_response(responses[i].body, responses[i].flags);
+    native_disruptive = 0;
     assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
            1);
-    assert(e->s.replies == 1 && e->s.kills == 0 && e->txn.status == 500);
-    assert(e->c.lifecycle.fail_closed && !e->c.response.headers_committed);
-  }
-}
-#if FIXTURE_HELD_RULE_POLICY
-static void check_held_rule_policy(struct fixture_environment *e,
-    enum msconnector_phase4_mode mode) {
-  reset(e);
-  native_disruptive = 1;
-  native_rule_id = 1250952;
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) == 1);
-  assert(finish_calls == 2);
-  if (mode == MSCONNECTOR_PHASE4_MODE_SAFE) {
-    assert(e->txn.status == 200 && e->s.replies == 0 && e->s.kills == 0);
-    assert(e->c.response.headers_committed && socket_shutdown_calls == 0);
-  } else if (mode == MSCONNECTOR_PHASE4_MODE_STRICT) {
-    assert(e->txn.status == 200 && e->s.replies == 0 && e->s.kills == 1);
-    assert(!e->c.response.headers_committed && e->c.response.connection_aborted);
-    assert(socket_shutdown_calls == 1);
-  } else {
-    assert(e->txn.status == 403 && e->s.replies == 1 && e->s.kills == 0);
-    assert(!e->c.response.headers_committed && socket_shutdown_calls == 0);
-  }
-}
-#endif
-static void configure_release(struct fixture_environment *e, int reason) {
-  set_response(16U, 0U);
-  switch (reason) {
-    case 0: set_response(MSCONNECTOR_RESPONSE_HOLD_LIMIT + 1U, 0U); break;
-    case 1: response_htx.extra = MSCONNECTOR_RESPONSE_HOLD_LIMIT; break;
-    case 2: response_content_type = "text/event-stream; charset=utf-8"; break;
-    case 3: e->txn.meth = HTTP_METH_CONNECT; break;
-    case 4: e->txn.status = 101; break;
-    case 5: response_channel_full = 1; break;
-    case 6: e->s.backend.waits_for_room = 1; break;
-    case 7: e->s.frontend.flags = SC_FL_ERROR; break;
-    case 8: e->s.frontend.flags = SC_FL_SHUT_DONE; break;
-    default: assert(0 && "unknown release variant"); break;
-  }
-}
-static void check_hold_releases(struct fixture_environment *e) {
-  for (int reason = 0; reason < 9; ++reason) {
-    reset(e);
-    configure_release(e, reason);
-    assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-           1);
-    assert(e->c.response.headers_committed && register_calls == 1);
-    assert(append_calls == 0 && finish_calls == 0 && commit_calls == 1);
+    assert(response_header_calls == 1 && append_calls == 0);
+    /* Phase 3 finished; Phase 4 is still open. */
+    assert(!e->c.response.finished && e->c.transaction != NULL);
+    assert(e->c.response.headers_committed);
+    assert(commit_calls == 1 && finish_calls == 0 && register_calls == 1);
     assert(e->s.replies == 0 && e->s.kills == 0);
   }
-  /* A complete body of exactly the limit is still held. */
-  reset(e);
-  set_response(MSCONNECTOR_RESPONSE_HOLD_LIMIT, HTX_FL_EOM);
-  native_disruptive = 1;
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-         1);
-  assert(e->txn.status == 403 && e->s.replies == 1);
-}
-static void configure_backend_end(struct fixture_environment *e, int reason) {
-  set_response(16U, 0U);
-  switch (reason) {
-    case 0: e->s.backend.flags = SC_FL_EOS; break;
-    case 1: e->s.backend.flags = SC_FL_ERROR; break;
-    case 2: e->s.backend.flags = SC_FL_ABRT_DONE; break;
-    case 3: response_htx.flags = HTX_FL_PARSING_ERROR; break;
-    case 4: response_htx.flags = HTX_FL_PROCESSING_ERROR; break;
-    case 5: e->res.flags = 0; e->s.backend.flags = SC_FL_EOS | SC_FL_ERROR; break;
-    default: assert(0 && "unknown backend end variant"); break;
-  }
-}
-static void check_hold_backend_end(struct fixture_environment *e) {
-  for (int reason = 0; reason < 6; ++reason) {
-    reset(e);
-    configure_backend_end(e, reason);
-    assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-           1);
-    assert(e->s.replies == 1 && e->s.kills == 0 && e->txn.status == 502);
-    assert(e->c.lifecycle.error.error_class ==
-           MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT);
-    assert((e->s.flags & SF_ERR_MASK) == SF_ERR_SRVCL);
-    assert(finish_calls == 0 && !e->c.response.headers_committed);
-  }
-  /* Without an announced length a clean close ends the response. */
-  reset(e);
-  set_response(16U, 0U);
-  e->res.flags = 0;
-  e->s.backend.flags = SC_FL_EOS;
-  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) ==
-         1);
-  assert(e->c.response.headers_committed && e->s.replies == 0 &&
-         finish_calls == 2);
 }
 /* Only Safe forwards a committed response in spite of a P4 decision. */
 static void check_late_decision_case(struct fixture_environment *e, size_t queued,
@@ -927,6 +804,13 @@ static void check_late_decision(struct fixture_environment *e,
       check_late_decision_case(e, queued[n], delivered, mode);
     }
   }
+  /* A redirect that comes too late cannot replace the response either. */
+  reset_committed(e);
+  native_disruptive = 1;
+  native_redirect = "https://no-crs.invalid/phase4-redirect";
+  assert(haproxy_modsecurity_htx_filter_http_end(&e->s, &e->f, &e->res) ==
+         (mode == MSCONNECTOR_PHASE4_MODE_SAFE ? 1 : -1));
+  assert(e->s.redirects == 0 && e->s.replies == 0 && e->txn.status == 200);
   /* An allowed response keeps its queue and its transport. */
   reset_committed(e);
   e->s.res.output = 33;
@@ -1034,18 +918,12 @@ int main(void) {
     check_precommit_redirect(&e);
     for (int failure = 0; failure < 12; ++failure)
       check_redirect_failure(&e, failure);
-    check_hold_waits(&e);
-    check_hold_decides(&e);
-#if FIXTURE_HELD_RULE_POLICY
-    check_held_rule_policy(&e, modes[mode]);
-#endif
-    check_hold_releases(&e);
-    check_hold_backend_end(&e);
+    check_headers_are_forwarded(&e);
     check_late_decision(&e, modes[mode]);
     check_quic_response_end(&e);
   }
   check_abort_transport_endpoints(&e);
-  puts("HAProxy HTX: Off/Safe/Strict x terminal reentry, held and committed "
+  puts("HAProxy HTX: Off/Safe/Strict x terminal reentry, forwarded headers, "
        "P4 decisions, redirects, native and commit failures, transport abort");
   return 0;
 }

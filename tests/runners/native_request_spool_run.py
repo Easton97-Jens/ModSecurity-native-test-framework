@@ -21,7 +21,7 @@ import threading
 import textwrap
 import time
 
-from modsecurity_test_framework.runners.native_held_response_run import prepare_output, quoted
+from modsecurity_test_framework.runners.native_late_response_run import prepare_output, quoted
 
 
 def phase2_event_valid(event):

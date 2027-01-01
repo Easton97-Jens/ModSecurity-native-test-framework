@@ -67,13 +67,8 @@ class NativePhysicalEvents(unittest.TestCase):
 #include <stdatomic.h>
 #include <string.h>
 #define HAPROXY_MODSECURITY_HTX_RESPONSE_HANDLE_LENGTH 64U
-/* An internal failure answers 500; a Parent without the response hold, 503. */
-#if __has_include("msconnector/response_hold.h")
-#include "msconnector/response_hold.h"
+/* An internal failure answers 500. */
 #define INTERNAL_FAILURE_STATUS 500
-#else
-#define INTERNAL_FAILURE_STATUS 503
-#endif
 static void ha_warning(const char *format, ...) { (void)format; }
 /* Product technical rendering is covered by existing binding tests. */
 int haproxy_modsecurity_error_event_write_checked(const haproxy_modsecurity_decision *d,

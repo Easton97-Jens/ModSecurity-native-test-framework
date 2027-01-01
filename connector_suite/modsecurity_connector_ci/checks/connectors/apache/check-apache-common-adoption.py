@@ -161,6 +161,13 @@ phase4_intervention_handler = base.source_section(
     "static apr_status_t apache_phase4_handle_intervention",
     "static apr_status_t apache_output_filter_finish_response",
 )
+# Off and Strict end a committed response. An older Connector decided Off in a
+# branch of its own ahead of the Common policy.
+PHASE4_COMMITTED_ABORT_CONDITION = (
+    "mode != MSCONNECTOR_PHASE4_MODE_SAFE);"
+    if "mode != MSCONNECTOR_PHASE4_MODE_SAFE);" in phase4_intervention_handler
+    else "conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);"
+)
 finish_response_handler = base.source_section(
     base.filters_c,
     "static apr_status_t apache_output_filter_finish_response",
@@ -569,7 +576,7 @@ review_guards: list[tuple[bool, str]] = [
             "msconnector_late_intervention_policy_init(&policy);",
             "action = msconnector_late_intervention_resolve(&policy,",
             "msr->response.committed, msr->response.committed,",
-            "conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);",
+            PHASE4_COMMITTED_ABORT_CONDITION,
             "actual = apache_phase4_actual_action(action, wanted);",
             "if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)",
             RETURN_APR_SUCCESS,

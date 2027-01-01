@@ -19,7 +19,7 @@ from adapters.lighttpd.harness.safe_runtime_output import (
     write_text_atomic,
 )
 
-# The postcommit witness must exceed the native 64 KiB hold.
+# The postcommit witness must exceed the 64 KiB hold of older connectors.
 PREFIX = b"bounded-first-segment-" + b"x" * (80 * 1024)
 TAIL = b"no-crs-response-body-marker\n"
 ENTITY_SIZE = len(PREFIX) + len(TAIL)

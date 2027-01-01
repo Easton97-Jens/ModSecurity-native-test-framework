@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 ROOT = connector_root()
 HAPROXY = "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c"
@@ -63,7 +63,6 @@ int main(void) {
 '''
 
 
-@unittest.skipUnless(holds_responses(ROOT), "this Connector has the earlier request view")
 class RequestViewContract(unittest.TestCase):
     def source(self, name: str) -> str:
         return source_path(name, root=ROOT).read_text(encoding="utf-8")

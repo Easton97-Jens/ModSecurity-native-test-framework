@@ -9,7 +9,7 @@ import shlex
 import subprocess
 import tempfile
 import unittest
-from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 
 ROOT = connector_root()
@@ -99,9 +99,8 @@ class HAProxyHTXPayloadFailClosedContractTest(unittest.TestCase):
         )
         self.assertIn("return (int)len;", request_branch)
         self.assertIn("haproxy_modsecurity_htx_abort_context(ctx);", precommit)
-        # An internal failure answers 500 on every connector; a Parent without
-        # the response hold still answers 503 on HAProxy.
-        self.assertIn(f"int status = {500 if holds_responses(ROOT) else 503};", precommit)
+        # An internal failure answers 500 on every connector.
+        self.assertIn("int status = 500;", precommit)
         self.assertIn("s->txn->status = (short)status;", precommit)
         self.assertIn("http_reply_and_close(s, (short)status, http_error_message(s));", precommit)
 

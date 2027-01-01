@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import holds_responses, optional_functions
+from modsecurity_connector_tests.c_source_contract import optional_functions
 
 ROOT = connector_root()
 MODULE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
@@ -106,13 +106,11 @@ class PrecommitResponseReplacementTests(unittest.TestCase):
         parent = os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP") or str(storage_root())
         with tempfile.TemporaryDirectory(prefix="lighttpd-precommit-", dir=parent) as directory:
             binary = self.compile_hook(directory)
-            holds = holds_responses(ROOT)
-            for mode in range(8 if holds else 5):
+            for mode in range(8):
                 result = subprocess.run([str(binary), str(mode)], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, f"mode={mode}: {result.stderr}")
-            mutations = [("reset", 0), ("reset", 1), ("commit", 2), ("finish", 1)]
-            if holds:
-                mutations += [("target", 6), ("interim", 7)]
+            mutations = [("reset", 0), ("reset", 1), ("commit", 2), ("finish", 1),
+                         ("target", 6), ("interim", 7)]
             for mutation, mode in mutations:
                 binary = self.compile_hook(directory, mutation)
                 result = subprocess.run([str(binary), str(mode)], capture_output=True, text=True)

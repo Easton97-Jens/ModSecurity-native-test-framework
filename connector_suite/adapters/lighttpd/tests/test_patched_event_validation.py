@@ -724,14 +724,17 @@ class PatchedEventValidationTest(unittest.TestCase):
 
 
 
-class CompleteHeldBoundaryTests(unittest.TestCase):
-    def test_complete_held_safe_rejects_late_missing_or_incomplete_evidence(self):
+class SmallEntityBoundaryTests(unittest.TestCase):
+    def test_safe_boundary_rejects_mixed_missing_or_incomplete_evidence(self):
         from adapters.lighttpd.harness import write_patched_lifecycle_results as writer
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "held.jsonl"
             event = held_safe_p4_event(body_bytes_seen=31, body_bytes_inspected=31)
             write_jsonl(path, [event])
             self.assertEqual(writer.validate_entity_boundary(path, expected_bytes=31, label="held"), event)
+            started = safe_p4_event(body_bytes_seen=31, body_bytes_inspected=31)
+            write_jsonl(path, [started])
+            self.assertEqual(writer.validate_entity_boundary(path, expected_bytes=31, label="started"), started)
             changes = {"late_intervention":True, "headers_sent":True, "body_started":True,
                        "response_committed":True, "connection_aborted":True, "actual_action":"deny",
                        "visible_http_status":403, "original_http_status":0, "rule_id":"0",

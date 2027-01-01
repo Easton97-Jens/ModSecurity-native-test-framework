@@ -43,7 +43,7 @@ class ApacheOffProofTests(unittest.TestCase):
                       run_id="run", source_revision="a" * 40, integration_mode="native-httpd-module",
                       apache_off_proof=projected, observed_rule_ids=[])
         if deny:
-            record.update(requested_action="deny", actual_action="deny", late_intervention_mode="off",
+            record.update(requested_action="deny", actual_action="abort_connection", late_intervention_mode="off",
                           response_committed=True, transaction_ids=["tx"])
         return contract, case, record
 
@@ -735,14 +735,28 @@ class ApacheOffProofTests(unittest.TestCase):
                 verify(projected, case_id=proof["case_id"], run_id="run", authority=root,
                        allow_collector_projection=True)
 
-    def proof(self, root, deny=False):
+    def test_late_deny_accepts_only_known_action_and_reason_pairs(self):
+        for action, reason, valid in (("abort_connection", "response_committed_off", True),
+                                      ("deny", "native_phase4_mode_off", True),
+                                      ("deny", "response_committed_off", False),
+                                      ("log_only", "response_committed_off", False)):
+            with self.subTest(action=action, reason=reason), tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
+                root = Path(temp)
+                proof = self.proof(root, deny=True, late_result=(action, reason))
+                if valid:
+                    verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+                else:
+                    with self.assertRaisesRegex(ValueError, "late deny missing"):
+                        verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+
+    def proof(self, root, deny=False, late_result=("abort_connection", "response_committed_off")):
         case = "apache_phase4_off_" + ("deny" if deny else "sentinel")
         proof = dict(schema_version=1, case_id=case, run_id="run", uri="/apache-phase4/off-" + ("deny" if deny else "sentinel"),
                      mode="off", authority_root=str(root), files={}, hashes={},
                      expected_followup_sha256=digest(b"ready\n"))
         event = dict(uri="/apache-phase4/off-" + ("deny" if deny else "sentinel"), rule_id="1100301", transaction_id="tx",
-                     requested_action="deny", actual_action="deny", late_intervention_mode="off",
-                     response_committed=True, eos_seen=True, reason="native_phase4_mode_off")
+                     requested_action="deny", actual_action=late_result[0], late_intervention_mode="off",
+                     response_committed=True, eos_seen=True, reason=late_result[1])
         payloads = dict(prefix_snapshot=PREFIX,
                         paused=json.dumps(dict(upstream_paused=True, upstream_eos_sent=False,
                                                body_payload_persisted=False)).encode(),

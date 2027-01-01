@@ -23,7 +23,6 @@ static void print_headers(const char *stage, const msconnector_header *headers,
 }
 #endif
 
-#if __has_include("msconnector/response_hold.h")
 /* Prints what the rules get for one request target and one connection. */
 static void print_request_line(request_rec *request, const char *target)
 {
@@ -43,7 +42,6 @@ static void print_request_line(request_rec *request, const char *target)
     printf("fallback=%s:%d\n", msc_apache_local_address(request),
         msc_apache_local_port(request));
 }
-#endif
 
 int main(int argc, char **argv)
 {
@@ -73,13 +71,11 @@ int main(int argc, char **argv)
     if (request.headers_in == NULL || request.headers_out == NULL ||
         request.err_headers_out == NULL) goto cleanup;
     apr_table_add(request.headers_in, "Host", "localhost");
-#if __has_include("msconnector/response_hold.h")
     if (target_mode) {
         print_request_line(&request, argv[2]);
         result = 0;
         goto cleanup;
     }
-#endif
 #ifdef APACHE_PROBE_FULL_MAPPER
     {
         msconnector_request mapped_request;

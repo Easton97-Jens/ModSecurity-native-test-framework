@@ -60,7 +60,6 @@ PREAMBLE = r'''
 #include "msconnector/late_intervention.h"
 #include "msconnector/native_result.h"
 #include "msconnector/rule_id.h"
-#include "msconnector/response_hold.h"
 #include "msconnector/transaction_state.h"
 #include "ngx_http_modsecurity_response_body_limit.h"
 #include "connectors/profile_registry.h"

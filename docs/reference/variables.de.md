@@ -579,7 +579,7 @@ Diese Aufrufervariablen der Beispiele ändern keine Runtimeprofilvorgaben.
 
 ## Beispielwerte für native Laufzeitrouten
 
-Die Held-Response-/Request-Spool-Befehle im Connector-Testguide verwenden
+Die Late-Response-/Request-Spool-Befehle im Connector-Testguide verwenden
 folgende vom Aufrufer gewählte Shell-Aliase für ausdrückliche CLI-Argumente.
 Die Runner suchen keine Proxys automatisch und lesen diese sieben Aliase nicht
 selbst. Binärdateien und Module müssen aus demselben kompatiblen Einzelbuild

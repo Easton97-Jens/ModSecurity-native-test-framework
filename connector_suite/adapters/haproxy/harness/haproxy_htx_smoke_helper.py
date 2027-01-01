@@ -48,7 +48,7 @@ UPSTREAM_PHASE4_BODY = b"no-crs-response-body-marker\n"
 HTX_TRANSACTION_ID_MAX_LENGTH = 127
 MAX_HARNESS_HEADER_BYTES = 8 * 1024
 MAX_HARNESS_REQUEST_BODY_BYTES = 64 * 1024
-# Room for a response above the 64 KiB response hold of the filter.
+# Room for a response with a large first chunk.
 MAX_HARNESS_RESPONSE_BODY_BYTES = 128 * 1024
 MAX_HARNESS_EVIDENCE_BYTES = 64 * 1024
 MAX_HARNESS_LOG_BYTES = 256 * 1024
@@ -1411,14 +1411,12 @@ def write_host_evidence(
 
 # These deliberately additional operations never enter the compact active suite
 # or the canonical Safe summary. Their original per-case files remain separate.
-# The filter holds a response up to 64 KiB, so each case commits a larger first
-# chunk. A Parent without that hold still forwards a late denial in off mode.
+# Each case commits a large first chunk before the rule can match. Off and
+# Strict then end the response, Safe delivers it.
 P4_MODE_FILL_BYTES = 70000
-P4_MODE_OFF_FORWARDS = not (
-    connector_root() / "common/include/msconnector/response_hold.h").is_file()
 P4_MODE_CASES = {
     "strict": ("strict", 1048576, MIME_TEXT_PLAIN, True, False),
-    "off": ("off", 1048576, MIME_TEXT_PLAIN, True, P4_MODE_OFF_FORWARDS),
+    "off": ("off", 1048576, MIME_TEXT_PLAIN, True, False),
     "reject": ("safe", P4_MODE_FILL_BYTES + 32, MIME_TEXT_PLAIN, False, False),
     "reject_high_limit": ("safe", P4_MODE_FILL_BYTES + 64, MIME_TEXT_PLAIN, False, True),
     "reject_mime_excluded": ("safe", P4_MODE_FILL_BYTES + 32, MIME_APPLICATION_JSON, False, True),
@@ -1662,15 +1660,10 @@ def _p4_validate_decision(events: list[dict], native: str, case: str,
                         "rule intervention lacks original EOS/rule witness")
             _p4_require(decision.get("late_intervention_mode") == mode,
                         "Parent native event mode label contradicts effective " + mode)
-            if case == "strict" or not P4_MODE_OFF_FORWARDS:
-                expected = (f"transaction_id={transaction} phase=4 status=403 rule_id=1100301 "
-                            "requested_action=deny resolved_policy_action=abort_connection host_action=abort_connection")
-                _p4_require(native.count(expected) == 1, mode.capitalize() + " lacks one native host abort action")
-                host_action = "abort_connection_requested"
-            else:
-                _p4_require("response-body late intervention observed" not in native,
-                            "Off unexpectedly applied a late host intervention")
-                host_action = "off_forwarded"
+            expected = (f"transaction_id={transaction} phase=4 status=403 rule_id=1100301 "
+                        "requested_action=deny resolved_policy_action=abort_connection host_action=abort_connection")
+            _p4_require(native.count(expected) == 1, mode.capitalize() + " lacks one native host abort action")
+            host_action = "abort_connection_requested"
     else:
         _p4_require("fail-closed postcommit" not in native and "late intervention observed" not in native,
                     "control unexpectedly intervened")

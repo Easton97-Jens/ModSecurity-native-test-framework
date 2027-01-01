@@ -34,7 +34,9 @@ LIGHTTPD_FUNCTIONS = (
 LIGHTTPD_SEAMS = r'''
 #include "common/runtime/msconnector_runtime.h"
 #include "msconnector/late_intervention.h"
+#if __has_include("msconnector/response_hold.h")
 #include "msconnector/response_hold.h"
+#endif
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>

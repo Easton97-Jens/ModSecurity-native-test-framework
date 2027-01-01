@@ -103,6 +103,7 @@ HOST_FUNCTIONS = (
     "response_hold_state",
     "decide_held_response",
     "hold_response",
+    "release_response",
     "handle_response_headers",
     "finish_request",
     "filter_http_headers",
@@ -111,6 +112,21 @@ HOST_FUNCTIONS = (
     "filter_http_payload",
     "filter_http_end",
 )
+
+# A Connector has either the earlier 64 KiB response hold or the direct
+# release of the response, never both.
+OPTIONAL_HOST_FUNCTIONS = frozenset((
+    "write_response_body_snapshot",
+    "held_rule",
+    "abort_held_connection",
+    "apply_held_decision",
+    "response_streams",
+    "response_exceeds_hold",
+    "response_hold_state",
+    "decide_held_response",
+    "hold_response",
+    "release_response",
+))
 
 
 def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
@@ -129,13 +145,12 @@ def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
             "typedef int (*haproxy_modsecurity_htx_append_body_chunk)"
         )
     ]
-    structs = ("#define FIXTURE_HELD_RULE_POLICY "
-               + str(int("haproxy_modsecurity_htx_held_rule(" in source)) + "\n" + structs)
-    hold_state = source.index("enum haproxy_modsecurity_htx_hold_state {")
-    structs += source[hold_state : source.index("};", hold_state) + 2]
+    hold_state = source.find("enum haproxy_modsecurity_htx_hold_state {")
+    if hold_state >= 0:
+        structs += source[hold_state : source.index("};", hold_state) + 2]
     bodies = []
     for suffix in HOST_FUNCTIONS:
-        if suffix in {"write_response_body_snapshot", "held_rule", "abort_held_connection"} and "haproxy_modsecurity_htx_" + suffix + "(" not in source:
+        if suffix in OPTIONAL_HOST_FUNCTIONS and "haproxy_modsecurity_htx_" + suffix + "(" not in source:
             continue
         body = definition(source, "haproxy_modsecurity_htx_" + suffix)
         start = source.index(body)
@@ -173,9 +188,9 @@ LIGHTTPD_NATIVE_FUNCTIONS = (
     "mod_msconnector_reject_request_body_gate_conflict",
     "mod_msconnector_handle_request_body",
 )
-# Helpers of the 64 KiB response hold. A Parent without the hold has none of
-# them; a call without its definition still fails closed.
-LIGHTTPD_NATIVE_HOLD_FUNCTIONS = (
+# Helpers that not every Connector revision has; a call without its definition
+# still fails closed.
+LIGHTTPD_NATIVE_OPTIONAL_FUNCTIONS = (
     "mod_msconnector_response_started",
     "mod_msconnector_redirect_location",
     "mod_msconnector_set_location",
@@ -194,7 +209,7 @@ def lighttpd_parts(native: str) -> dict[str, str]:
     definition, matching = helper["function_definition"], helper["matching_delimiter"]
     names = LIGHTTPD_NATIVE_FUNCTIONS + tuple(
         name
-        for name in LIGHTTPD_NATIVE_HOLD_FUNCTIONS
+        for name in LIGHTTPD_NATIVE_OPTIONAL_FUNCTIONS
         if re.search(r"\b" + name + r"\s*\(", native)
     )
     # Source order keeps every static helper ahead of its first caller.
@@ -208,9 +223,7 @@ def lighttpd_parts(native: str) -> dict[str, str]:
         opening = native.index("{", start)
         end = matching(native, opening, "{", "}")
         definitions.append(native[start : end + 1])
-    held_policy = int("mod_msconnector_complete_held_response" in names)
-    return {"native-lighttpd-definitions.inc":
-            f"#define FIXTURE_HELD_RULE_POLICY {held_policy}\n" + "\n".join(definitions)}
+    return {"native-lighttpd-definitions.inc": "\n".join(definitions)}
 
 
 def write_lighttpd_includes(parts: dict[str, str], output: Path) -> dict[str, str]:

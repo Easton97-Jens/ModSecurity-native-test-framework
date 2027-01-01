@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-# The upstream sends more than the 64 KiB response hold before it pauses, so the
+# The upstream sends a large first part before it pauses, so the
 # client sees the prefix of a committed response.
 PREFIX = b"first-byte-prefix" + b"x" * 70000
 BODY = PREFIX + b"no-crs-phase4-exec-sentinel"
@@ -16,6 +16,8 @@ READY_BODY = b"ready\n"
 TRANSACTION_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}"
 REQUEST_WINDOW_FILENAME = "request-window.json"
 CASE_IDS = {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
+# Action and reason of a late denial in Off. The first pair is the older event.
+LATE_DENY_RESULTS = {("deny", "native_phase4_mode_off"), ("abort_connection", "response_committed_off")}
 RAW_PROOF_FIELDS = frozenset({
     "schema_version", "case_id", "run_id", "uri", "mode", "authority_root",
     "files", "hashes", "expected_followup_sha256",
@@ -419,9 +421,9 @@ def _verify_deny(proof: dict, data: dict, rule: str, transaction: str) -> None:
         raise ValueError("Apache off target transaction has multiple native decisions")
     if not (str(event.get("rule_id")) == rule
             and event.get("requested_action") == "deny"
-            and event.get("actual_action") == "deny" and event.get("late_intervention_mode") == "off"
+            and event.get("late_intervention_mode") == "off"
             and event.get("response_committed") is True and event.get("eos_seen") is True
-            and event.get("reason") == "native_phase4_mode_off"):
+            and (event.get("actual_action"), event.get("reason")) in LATE_DENY_RESULTS):
         raise ValueError("Apache off native late deny missing")
 
 

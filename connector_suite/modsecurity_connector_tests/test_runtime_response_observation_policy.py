@@ -100,12 +100,10 @@ static ssize_t sink_write(void *opaque, const char *data, size_t size) {
 static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction *tx,
                    msconnector_decision *decision, const char *scenario, const char *profile_name) {
     const msconnector_transaction_profile *profile = msconnector_profile_registry_find(profile_name);
-    int committed = strcmp(scenario, "precommit") != 0 &&
-        strncmp(scenario, "held-", 5U) != 0;
+    int committed = strcmp(scenario, "precommit") != 0;
     if (profile == NULL) return 0;
     runtime->profile = profile;
-    runtime->config.phase4_mode = (strcmp(scenario, "strict") == 0 ||
-        strcmp(scenario, "held-host-abort") == 0)
+    runtime->config.phase4_mode = strcmp(scenario, "strict") == 0
         ? MSCONNECTOR_PHASE4_MODE_STRICT : strcmp(scenario, "off") == 0
             ? MSCONNECTOR_PHASE4_MODE_OFF : MSCONNECTOR_PHASE4_MODE_SAFE;
     runtime->config.default_error_status = 500;
@@ -140,10 +138,6 @@ static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction
     tx->response_headers_processed = 1;
     tx->response_headers_sent = committed;
     tx->response_original_status = 200;
-    if (strcmp(scenario, "held-large") == 0)
-        tx->response_body.bytes_seen = 65537U;
-    if (strcmp(scenario, "held-exempt") == 0)
-        strcpy(tx->metadata.response_content_type, "text/event-stream");
     if (strcmp(scenario, "contract-strict") == 0)
         tx->contract.mode = MSCONNECTOR_TRANSACTION_MODE_STRICT;
     if (strcmp(scenario, "uncommitted-contract") == 0) tx->contract.response_committed = 0;
@@ -203,8 +197,7 @@ int main(int argc, char **argv) {
     after_first_calls = sink.calls;
     hash_after_first = runtime.previous_event_hash;
     if (handled && msconnector_decision_is_disruptive(&decision)) {
-        int aborting = strcmp(argv[1], "host-abort") == 0 ||
-            strcmp(argv[1], "held-host-abort") == 0;
+        int aborting = strcmp(argv[1], "host-abort") == 0;
         int resetting = strcmp(argv[1], "host-stream-reset") == 0;
         int denying = strcmp(argv[1], "host-status-deny") == 0;
         if (strcmp(argv[2], "host") == 0) sink.failure = 1;
@@ -300,19 +293,10 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
         self.assert_safe_finished(self.case())
         self.assert_safe_finished(self.case(scenario="body-commit"))
 
-    def test_complete_small_held_safe_response_also_survives_optional_sink_failure(self):
-        for profile in PROFILES:
-            with self.subTest(profile=profile):
-                value = self.case(scenario="precommit", profile=profile)
-                self.assert_safe_finished(value)
-                self.assertEqual(value["optional"], value["io"])
-                self.assertEqual(value["warnings"], 1)
-
     def test_real_jsonl_preserves_explicit_transport_zero_and_positive_host_status(self):
         for profile in PROFILES:
             for scenario, action, visible in (
                     ("host-abort", "abort_connection", 0),
-                    ("held-host-abort", "abort_connection", 0),
                     ("host-stream-reset", "stream_reset", 0),
                     ("host-status-deny", "deny", 403),
                     ("precommit", "log_only", 200)):
@@ -341,7 +325,7 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
 
     def test_strict_limits_errors_nonlate_or_uncorrelated_rules_remain_mandatory(self):
         for scenario in ("strict", "off", "contract-strict", "uncommitted-contract",
-                         "native-limit", "technical", "allow", "held-large", "held-exempt", "no-eos",
+                         "native-limit", "technical", "allow", "precommit", "no-eos",
                          "wrong-phase", "wrong-rule", "sticky"):
             with self.subTest(scenario=scenario):
                 value = self.case(scenario=scenario)
