@@ -31,15 +31,6 @@ _REFRESH_CONNECTOR_REPORTS_GENERATOR = "ci/evidence/reports/refresh-connector-re
 _REMAINING_FAILURE_ANALYSIS_GENERATOR = "ci/evidence/reports/generate-remaining-failure-analysis.py"
 _FRAMEWORK_CASE_MATRIX_GENERATOR = "framework:ci/reporting/generate-case-matrix.py"
 _FRAMEWORK_MRTS_NATIVE_REPORT_GENERATOR = "framework:ci/reporting/generate-mrts-native-report.py"
-UNKNOWN_VALUES = {
-    "unknown",
-    "missing",
-    "blocked",
-    "skipped",
-    "skipped_missing_input",
-    "not_run",
-    "not_available",
-}
 
 # Generated Markdown is committed and reviewed across machines.  Runtime roots
 # are intentionally local implementation details, so render them as portable
@@ -1033,12 +1024,6 @@ def report_relpath_for_filename(filename: str | Path) -> str:
     return report_relpath(key, ext)
 
 
-def report_path_for_filename(report_root: Path, filename: str | Path) -> Path:
-    key = report_key_for_filename(filename)
-    ext = Path(filename).suffix.removeprefix(".")
-    return report_path_from_root(report_root, key, ext)
-
-
 def legacy_report_relpath(key: str, ext: str) -> str:
     return str(GENERATED_ROOT / GENERATED_REPORTS[key].filename(ext))
 
@@ -1509,10 +1494,6 @@ def data_sources_section(metadata: dict[str, Any]) -> str:
             status = str(record.get("status", "unknown"))
             lines.append(f"| Declared input | `{source}` | `{source_hash}` | `{source_run_id}` | {status} |")
     return "\n".join(lines)
-
-
-def render_empty_table_note(reason: str) -> str:
-    return f"_No rows available. Reason: {reason}_"
 
 
 def missing_information_section(metadata: dict[str, Any]) -> str:

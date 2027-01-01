@@ -171,17 +171,6 @@ def is_read_only_source_path(path: Path) -> bool:
     )
 
 
-def is_configured_project_path(path: Path, env: Mapping[str, str] | None = None) -> bool:
-    """Compatibility helper that deliberately ignores mutable project-root inputs.
-
-    ``REPO_ROOT``, ``CONNECTOR_ROOT``, and ``FRAMEWORK_ROOT`` are location
-    hints.  They are not write authorization.  Known source locations remain
-    recognizable only for callers that need to preserve read-only source use.
-    """
-    del env
-    return is_read_only_source_path(path)
-
-
 def is_safe_runtime_parent(path: Path) -> bool:
     """Return whether an invocation parent is safe to derive a child run root."""
     if _contains_symbolic_link(path):

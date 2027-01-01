@@ -226,24 +226,6 @@ NO_CRS_STAGE_STATES = {
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 FRAMEWORK_NO_CRS_TOOL = source_path('modules/ModSecurity-test-Framework/ci/checks/catalog/no_crs_baseline.py', root=ROOT)
 
-_PRE_UPSTREAM_RESPONSE_REQUIRED_STATES = MappingProxyType(
-    dict.fromkeys(
-        (
-            "response_headers",
-            "response_body_buffered",
-            "response_body_streaming",
-            "phase3",
-            "phase4",
-            "phase4_rule_evaluation",
-            "phase4_pre_commit_deny",
-            "late_intervention",
-            "late_intervention_log_only",
-            "late_intervention_abort",
-            "late_intervention_status_metadata",
-        ),
-        "unsupported_by_host_model",
-    )
-)
 _HOST_MODEL_REQUIRED_STATES = MappingProxyType(
     {
         "lighttpd": MappingProxyType(

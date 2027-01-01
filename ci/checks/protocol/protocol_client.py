@@ -39,9 +39,6 @@ from urllib.parse import urlsplit, urlunsplit
 
 CANONICAL_PROTOCOLS = frozenset({"http1", "h2", "h2c", "h3"})
 CANONICAL_TRANSPORTS = frozenset({"tcp", "tls_tcp", "quic_udp"})
-OBSERVATION_STATUSES = frozenset(
-    {"PASS", "FAIL", "BLOCKED", "NOT_EXECUTED", "UNSUPPORTED_BY_HOST"}
-)
 
 _CURL_JSON_MIN_VERSION = (7, 70, 0)
 _MAX_ARTIFACT_TEXT_BYTES = 64 * 1024

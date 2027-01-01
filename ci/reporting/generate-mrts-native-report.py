@@ -172,20 +172,6 @@ def first_match(pattern: str, text: str) -> str:
     return match.group(1) if match else ""
 
 
-def parse_failed_cases(run_text: str) -> list[str]:
-    failed: list[str] = []
-    payload = first_match(r"failed to run:\s+\[(.*?)\]", run_text)
-    if payload:
-        for item in payload.split(","):
-            case_id = item.strip().strip("\"'")
-            if case_id and case_id not in failed:
-                failed.append(case_id)
-    for match in re.findall(r"\b(\d+-\d+)\s+failed\b", run_text):
-        if match not in failed:
-            failed.append(match)
-    return failed
-
-
 def collect_run_counts(
     run_log: Path, status: str, allowed_roots: list[Path] | None = None,
     *, ftw_dir: Path | None = None, stats_file: Path | None = None,

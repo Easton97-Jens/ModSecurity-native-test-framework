@@ -2698,8 +2698,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 context["haproxy_runtime_dir"],
                 context["haproxy_bin"],
                 context["binding_dir"],
-                context["spoa_dir"],
-                context["spoa_bin"],
                 context["paths_env"],
                 context["log_path"],
                 context["framework_log_dir"],
@@ -2780,10 +2778,9 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             root = Path(temporary)
             plan = self.haproxy_runtime_plan(root / "cache")
             context = components.haproxy_runtime_context(plan, root / "build")
-            for executable_path in (context["haproxy_bin"], context["spoa_bin"]):
-                executable_path.parent.mkdir(parents=True, exist_ok=True)
-                executable_path.write_text("#!/bin/sh\n", encoding="utf-8")
-                executable_path.chmod(0o700)
+            context["haproxy_bin"].parent.mkdir(parents=True, exist_ok=True)
+            context["haproxy_bin"].write_text("#!/bin/sh\n", encoding="utf-8")
+            context["haproxy_bin"].chmod(0o700)
             context["paths_env"].parent.mkdir(parents=True, exist_ok=True)
             context["paths_env"].write_text("HAPROXY_BIN=unused\n", encoding="utf-8")
 
@@ -2944,7 +2941,7 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
         self.assertEqual(record["status"], "failed")
         self.assertEqual(record["blocker_reason"], "haproxy_connector_build_failed")
         self.assertEqual(record["build_exit_code"], 23)
-        self.assertIn("target=build-modsecurity-binding build-spoa-runtime", diagnostic)
+        self.assertIn("target=build-modsecurity-binding exit_code=23", diagnostic)
         self.assertIn("build_log=private_task_owned_haproxy-build.log", diagnostic)
         self.assertIn("build_step=modsecurity_binding_self_test_source_compile", diagnostic)
         self.assertNotIn("hidden", diagnostic)
@@ -2958,7 +2955,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
         self.assertEqual(record["status"], "failed")
         self.assertEqual(record["blocker_reason"], "haproxy_connector_build_failed")
         self.assertEqual(record["build_exit_code"], 0)
-        self.assertIn("missing_artifact=spoa_runtime_binary", diagnostic)
         self.assertIn("missing_artifact=modsecurity_binding_paths", diagnostic)
         self.assertNotIn("unclassified output", diagnostic)
 
@@ -3008,9 +3004,9 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 "fatal error: modsecurity/modsecurity.h: No such file or directory\n"
                 "fatal error: modsecurity/rules_set.h: No such file or directory\n"
                 "fatal error: modsecurity/transaction.h: No such file or directory\n"
-                "FAIL: HAProxy ModSecurity binding source did not compile for diagnostic SPOP runtime\n"
-                "FAIL: HAProxy ModSecurity SPOA runtime source did not compile\n"
                 "FAIL: HAProxy ModSecurity binding source did not compile\n"
+                "FAIL: HAProxy Common SDK source did not compile: /private/source.c\n"
+                "FAIL: HAProxy ModSecurity binding self-test source did not compile\n"
             ),
             stderr=None,
         )
@@ -3023,15 +3019,15 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 "missing_header=rules_set.h",
                 "missing_header=transaction.h",
                 components.HAPROXY_DIAGNOSTIC_COMPILER_ERROR,
-                "build_step=spoa_binding_source_compile",
-                "build_step=spoa_runtime_source_compile",
                 "build_step=modsecurity_binding_source_compile",
+                "build_step=modsecurity_common_sdk_source_compile",
+                "build_step=modsecurity_binding_self_test_source_compile",
             ],
         )
 
     def test_haproxy_binding_failure_diagnostic_accepts_known_stdout_or_stderr_only(self) -> None:
-        known_message = "FAIL: HAProxy ModSecurity SPOA runtime source did not compile\n"
-        expected = {"classification=compiler_error", "build_step=spoa_runtime_source_compile"}
+        known_message = "FAIL: HAProxy ModSecurity binding source did not compile\n"
+        expected = {"classification=compiler_error", "build_step=modsecurity_binding_source_compile"}
 
         for output_name in ("stdout", "stderr"):
             with self.subTest(output_name=output_name):
@@ -3100,7 +3096,7 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             args=["make"],
             returncode=2,
             stdout=(
-                "FAIL: HAProxy ModSecurity SPOA runtime did not link with libmodsecurity\n"
+                "FAIL: HAProxy ModSecurity binding self-test did not link\n"
                 "Authorization: Bearer hidden\n"
             ),
             stderr=(
@@ -3119,7 +3115,7 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 components.HAPROXY_DIAGNOSTIC_COMPILER_ERROR,
                 "build_step=modsecurity_common_sdk_source_compile",
                 components.HAPROXY_DIAGNOSTIC_LINKER_ERROR,
-                "build_step=spoa_runtime_link",
+                "build_step=modsecurity_binding_self_test_link",
             ],
         )
         rendered = "\n".join(diagnostics)
@@ -3296,11 +3292,11 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             args=["make"],
             returncode=2,
             stdout=(
-                "make: *** [Makefile:12: build-spoa-runtime] Error 2\n"
+                "make: *** [Makefile:12: not-allowlisted] Error 2\n"
             ),
             stderr=(
+                "make[2]: *** [Makefile:13: not-allowlisted] Error 2\n"
                 "make[1]: *** [build-modsecurity-binding] Error 2\n"
-                "make: *** [Makefile:13: build-spoa-runtime] Error 2\n"
             ),
         )
 
@@ -3316,16 +3312,14 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
     def test_haproxy_binding_failure_footer_accepts_exact_make_grammar(self) -> None:
         expected_target_paths = {
             "build-modsecurity-binding": "/task/haproxy-modsecurity-binding-self-test",
-            "build-spoa-runtime": "/task/haproxy-modsecurity-spoa",
         }
         cases = (
             ("make: *** [build-modsecurity-binding] Error 2", "build-modsecurity-binding"),
-            ("make[001]: *** [Makefile:7:\tbuild-spoa-runtime] Error 12", "build-spoa-runtime"),
+            ("make[001]: *** [Makefile:7:\tbuild-modsecurity-binding] Error 12", "build-modsecurity-binding"),
             (
                 "make[0]: *** [Makefile:224:/task/haproxy-modsecurity-binding-self-test] Error 2",
                 "build-modsecurity-binding",
             ),
-            ("make: *** [Makefile:198:/task/haproxy-modsecurity-spoa] Error 2", "build-spoa-runtime"),
         )
 
         for footer, expected_target in cases:
@@ -3361,7 +3355,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
         expected_target_paths = {
             "build-modsecurity-binding": "/task/build/haproxy-modsecurity-binding/"
             "haproxy-modsecurity-binding-self-test",
-            "build-spoa-runtime": "/task/build/haproxy-spoa-runtime/haproxy-modsecurity-spoa",
         }
         proc = subprocess.CompletedProcess(
             args=["make"],
@@ -3371,21 +3364,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 "make: *** [Makefile:224: /task/build/haproxy-modsecurity-binding/"
                 "haproxy-modsecurity-binding-self-test] Error 2\n"
             ),
-        )
-        spoa = subprocess.CompletedProcess(
-            args=["make"],
-            returncode=2,
-            stdout="",
-            stderr=(
-                "make: *** [Makefile:198: /task/build/haproxy-spoa-runtime/"
-                "haproxy-modsecurity-spoa] Error 2\n"
-            ),
-        )
-        ordered = subprocess.CompletedProcess(
-            args=["make"],
-            returncode=2,
-            stdout="",
-            stderr=proc.stderr + spoa.stderr,
         )
         rejected = subprocess.CompletedProcess(
             args=["make"],
@@ -3412,14 +3390,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             "target_failure=",
             components.haproxy_failure_diagnostic_lines(rejected, expected_target_paths),
         )
-        self.assertEqual(
-            components.haproxy_failure_target_from_footers(spoa, expected_target_paths),
-            "build-spoa-runtime",
-        )
-        self.assertEqual(
-            components.haproxy_failure_target_from_footers(ordered, expected_target_paths),
-            "build-modsecurity-binding",
-        )
 
     def test_haproxy_binding_failure_footer_ignores_stdout_target_like_text(self) -> None:
         proc = subprocess.CompletedProcess(
@@ -3439,7 +3409,7 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
         proc = subprocess.CompletedProcess(
             args=["make"],
             returncode=2,
-            stdout="make: *** [Makefile:11: build-spoa-runtime] Error 2\n",
+            stdout="make: *** [Makefile:11: build-modsecurity-binding] Error 2\n",
             stderr=(
                 "make: *** [Makefile:12: not-allowlisted] Error 2\n"
                 "make: *** [Makefile:13: build-modsecurity-binding; touch /tmp/pwned] Error 2\n"

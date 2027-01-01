@@ -38,7 +38,6 @@ RULE_ID = 942270
 SUMMARY_FILE = "runtime-summary.txt"
 RESULT_FILE = "result.json"
 EVENTS_FILE = "events.jsonl"
-COMPLETION_EVENTS_FILE = "completion-events.jsonl"
 NO_MRTS_FIELDS = (
     "runner_invoked",
     "case_inventory_loaded",

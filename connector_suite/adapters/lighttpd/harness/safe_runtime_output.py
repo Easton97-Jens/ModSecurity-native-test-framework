@@ -554,21 +554,3 @@ class BoundRuntimeDirectory:
 
     def __exit__(self, _type: object, _value: object, _traceback: object) -> None:
         self.close()
-
-
-def create_private_runtime_directory(
-    root: Path, *, prefix: str, rejected_legacy_names: tuple[str, ...] = ()
-) -> BoundRuntimeDirectory:
-    """Create an opaque direct private child held by a directory descriptor."""
-
-    return BoundRuntimeDirectory.create(
-        root, prefix=prefix, rejected_legacy_names=rejected_legacy_names
-    )
-
-
-def open_private_runtime_directory(
-    root: Path, *, name: str, identity: str
-) -> BoundRuntimeDirectory:
-    """Open a previously-created private child only with its exact token."""
-
-    return BoundRuntimeDirectory.open(root, name=name, identity=identity)

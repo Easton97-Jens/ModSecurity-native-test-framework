@@ -491,12 +491,6 @@ def _require_sha(value: str, label: str, *, length: int = 40) -> str:
     return value
 
 
-def _require_positive_identity(value: object, label: str) -> int:
-    if type(value) is not int or value <= 0:
-        raise fail(f"{label} is invalid")
-    return value
-
-
 def _require_exact(mapping: Mapping[str, Any], required: set[str], label: str) -> None:
     actual = set(mapping)
     if actual != required:

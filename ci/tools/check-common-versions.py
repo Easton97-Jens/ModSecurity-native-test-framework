@@ -51,7 +51,6 @@ NGINX_GITHUB_REPOSITORY_VARIABLE = "NGINX_GITHUB_REPO"
 NGINX_SOURCE_GIT_REF_VARIABLE = "NGINX_SOURCE_GIT_REF"
 NGINX_RELEASE_TAG_VARIABLE = "NGINX_RELEASE_TAG"
 AUTOMATIC_UPDATE_POLICY = "automatic"
-GITHUB_RELEASE_MANIFEST_RESOLVER = "github_release_manifest"
 GITHUB_RELEASE_HOSTS = (GITHUB_WEB_HOST, GITHUB_API_HOST)
 GITHUB_STABLE_RELEASE_POLICY = (
     "GitHub non-draft, non-prerelease stable v<version> release"
@@ -84,7 +83,6 @@ RELEVANT_PROVENANCE_VARIABLE_RE = re.compile(
     r"_REPOSITORY|_COMMIT|_SHA"
     r")$"
 )
-TRACKED_NAME_RE = RELEVANT_PROVENANCE_VARIABLE_RE
 # Go tool pin fields that the generic suffixes above do not name.
 CI_GO_TOOL_FIELD_RE = re.compile(r"^CI_GO_TOOL_[A-Z0-9_]+_(?:MODULE|PACKAGE|MODULE_SUM)$")
 
@@ -103,21 +101,12 @@ GITHUB_CONTENT_BASE64_RE = re.compile(r"[A-Za-z0-9+/]*={0,2}\Z", re.ASCII)
 GIT_COMMIT_SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
 SAFE_REF_RE = re.compile(r"^(?!.*\.\.)(?!/)(?!.*//)[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 SAFE_VERSION_RE = re.compile(r"^\d+(?:\.\d+)+$")
-RELEASE_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
-MODSECURITY_V3_RELEASE_TAG_RE = re.compile(r"^v3\.\d+\.\d+$")
 SAFE_HTTPS_HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
 SAFE_HTTPS_PATH_RE = re.compile(r"^/[A-Za-z0-9._~/-]*$")
 URL_PATH_DYNAMIC_VALUE_RE = re.compile(
     r"\$(?:\{[A-Za-z_](?a:\w)*\}|[A-Za-z_](?a:\w)*)|\d+\.\d+(?:\.\d+)*"
 )
-NGINX_RELEASE_ASSET_RE = re.compile(
-    rf"^nginx-([A-Za-z0-9][A-Za-z0-9._-]*){re.escape(TAR_GZ_EXTENSION)}$"
-)
 SAFE_ASSET_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
-GITHUB_RELEASE_URL_RE = re.compile(
-    r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/releases/download/"
-    r"([^/]+)/([^/?#]+)$"
-)
 CANONICAL_MAINTENANCE_PATH = "ci/tools/canonical_maintenance.py"
 
 # These are checked-in generated projections of common.sh.  Keep this list
@@ -216,15 +205,6 @@ MAINTENANCE_OUTCOME_MANUAL_REVIEW_ONLY = "manual_review_only"
 MAINTENANCE_OUTCOME_SAFE_UPDATES = "safe_updates"
 MAINTENANCE_OUTCOME_SAFE_UPDATES_WITH_MANUAL_REVIEW = "safe_updates_with_manual_review"
 MAINTENANCE_OUTCOME_FATAL = "fatal"
-MAINTENANCE_OUTCOMES = frozenset(
-    {
-        MAINTENANCE_OUTCOME_NO_UPDATES,
-        MAINTENANCE_OUTCOME_MANUAL_REVIEW_ONLY,
-        MAINTENANCE_OUTCOME_SAFE_UPDATES,
-        MAINTENANCE_OUTCOME_SAFE_UPDATES_WITH_MANUAL_REVIEW,
-        MAINTENANCE_OUTCOME_FATAL,
-    }
-)
 FATAL_STATUSES = frozenset({STATUS_UNKNOWN, STATUS_BLOCKED, STATUS_ERROR})
 CRS_COMPONENT = "OWASP Core Rule Set"
 HAPROXY_HTX_COMPONENT = "HAProxy HTX"
@@ -2209,23 +2189,6 @@ def fetch_sha256(client: HttpClient, checksum_url: str, expected_filename: str) 
     return parse_sha256(text, expected_filename)
 
 
-def latest_from_listing(
-    html: str,
-    filename_prefix: str,
-    extension: str,
-    current_version: str,
-    restrict_to_current_series: bool,
-) -> str:
-    _, latest_compatible = latest_versions_from_listing(
-        html,
-        filename_prefix,
-        extension,
-        current_version,
-        restrict_to_current_series,
-    )
-    return latest_compatible
-
-
 def missing_variables_result(
     component: str,
     entries: dict[str, VariableEntry],
@@ -3012,12 +2975,6 @@ def latest_stable_github_release_in_series(
     )
 
 
-def github_release_by_tag(
-    client: HttpClient, repo_path: str, tag: str
-) -> dict[str, Any]:
-    return client.get_json(f"{GITHUB_API_ORIGIN}/repos/{repo_path}/releases/tags/{tag}")
-
-
 def release_tag_name(release: dict[str, Any], repo_path: str) -> str:
     tag = release.get("tag_name")
     if not isinstance(tag, str) or not tag.strip():
@@ -3030,96 +2987,6 @@ def release_tag_name(release: dict[str, Any], repo_path: str) -> str:
             f"GitHub release tag for {repo_path} is not shell-safe: {tag!r}"
         )
     return tag
-
-
-def check_github_release_ref(
-    component: str,
-    entries: dict[str, VariableEntry],
-    client: HttpClient,
-    *,
-    repo_var: str,
-    ref_var: str,
-) -> ComponentResult:
-    variables = [repo_var, ref_var]
-    repo_url = value(entries, repo_var)
-    current_ref = value(entries, ref_var)
-    if not repo_url or not current_ref:
-        return ComponentResult(
-            component=component,
-            status=STATUS_UNKNOWN,
-            message=NO_SAFE_UPDATER_MESSAGE,
-            variables=variables,
-            current=current_ref,
-            source=repo_url,
-            details={"reason": "repository URL or ref is empty"},
-        )
-    if (
-        not SAFE_REF_RE.fullmatch(current_ref)
-        or current_ref in {"latest", "master", "main"}
-        or "/" in current_ref
-    ):
-        return ComponentResult(
-            component=component,
-            status=STATUS_UNKNOWN,
-            message=NO_SAFE_UPDATER_MESSAGE,
-            variables=variables,
-            current=current_ref,
-            source=repo_url,
-            details={
-                "reason": "ref is branch-like or dynamic, not a concrete release tag"
-            },
-        )
-    repo_path = github_repo_path(repo_url)
-    if not repo_path:
-        return ComponentResult(
-            component=component,
-            status=STATUS_UNKNOWN,
-            message=NO_SAFE_UPDATER_MESSAGE,
-            variables=variables,
-            current=current_ref,
-            source=repo_url,
-            details={
-                "reason": "repository URL is not an official github.com owner/repo URL"
-            },
-        )
-    latest_ref = require_stable_github_release(
-        latest_github_release(client, repo_path), repo_path, ""
-    )
-    comparison = compare_versions(current_ref, latest_ref)
-    if comparison > 0:
-        return ComponentResult(
-            component=component,
-            status=STATUS_UNKNOWN,
-            message="Configured ref is newer than the latest GitHub release; refusing to guess.",
-            variables=variables,
-            current=current_ref,
-            latest=latest_ref,
-            source=f"https://github.com/{repo_path}",
-        )
-    if comparison < 0:
-        updates: list[UpdateChange] = []
-        update = plan_update(entries, ref_var, latest_ref)
-        if update:
-            updates.append(update)
-        return ComponentResult(
-            component=component,
-            status=STATUS_OUTDATED,
-            message="A newer official GitHub release tag is available.",
-            variables=variables,
-            current=current_ref,
-            latest=latest_ref,
-            source=f"https://github.com/{repo_path}/releases/latest",
-            updates=updates,
-        )
-    return ComponentResult(
-        component=component,
-        status=STATUS_CURRENT,
-        message="Release tag is current.",
-        variables=variables,
-        current=current_ref,
-        latest=latest_ref,
-        source=f"https://github.com/{repo_path}/releases/latest",
-    )
 
 
 def git_release_provenance_precondition(
@@ -3525,43 +3392,6 @@ def check_automatic_git_provenance(
             "peeled_commit": resolved_current_commit,
             "compatibility_review_required": latest_upstream != latest_tag,
         },
-    )
-
-
-def review_required_release_result(
-    result: ComponentResult,
-    *,
-    expected_tag: re.Pattern[str],
-    manual_variables: tuple[str, ...],
-    message: str,
-    reason: str,
-) -> ComponentResult:
-    """Convert only a validated newer tag into an explicit manual review state."""
-
-    if result.status != STATUS_OUTDATED:
-        return result
-    if expected_tag.fullmatch(result.latest) is None:
-        return cast(
-            ComponentResult,
-            dataclasses.replace(
-                result,
-                status=STATUS_UNKNOWN,
-                updates=[],
-                message="Latest upstream release tag is outside the reviewed component-specific form.",
-                details={
-                    "reason": "latest release tag is outside the reviewed update contract"
-                },
-            ),
-        )
-    return cast(
-        ComponentResult,
-        dataclasses.replace(
-            result,
-            status=STATUS_REVIEW_REQUIRED,
-            updates=[],
-            message=message,
-            details={"reason": reason, "manual_variables": list(manual_variables)},
-        ),
     )
 
 
@@ -4376,16 +4206,6 @@ def check_github_release_component(
     )
 
 
-def nginx_release_asset_name(release_tag: str) -> str:
-    version = release_tag.removeprefix("release-")
-    asset_name = f"nginx-{version}{TAR_GZ_EXTENSION}"
-    if ".." in asset_name or not NGINX_RELEASE_ASSET_RE.fullmatch(asset_name):
-        raise UpstreamError(
-            f"NGINX release tag cannot form a safe release asset name: {release_tag!r}"
-        )
-    return asset_name
-
-
 def check_nginx_release_provenance(
     entries: dict[str, VariableEntry], client: HttpClient
 ) -> ComponentResult:
@@ -4395,16 +4215,6 @@ def check_nginx_release_provenance(
         COMPONENT_DEFINITION_BY_NAME["NGINX"], entries
     )
     return check_github_release_component(definition, entries, client)
-
-
-def check_pcre2(
-    entries: dict[str, VariableEntry], client: HttpClient
-) -> ComponentResult:
-    """Resolve PCRE2 version and GitHub-published asset digest as one group."""
-
-    return check_github_release_component(
-        COMPONENT_DEFINITION_BY_NAME["PCRE2"], entries, client
-    )
 
 
 def latest_lighttpd_version(text: str) -> str:

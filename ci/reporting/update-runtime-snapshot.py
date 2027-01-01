@@ -584,14 +584,6 @@ def connector_smoke(
     }
 
 
-def current_test_variant() -> str:
-    return str(os.environ.get("MODSECURITY_TEST_VARIANT") or "no-crs").strip() or "no-crs"
-
-
-def current_mrts_variant() -> str:
-    return str(os.environ.get("MODSECURITY_MRTS_VARIANT") or "no-mrts").strip() or "no-mrts"
-
-
 def variant_summary_path(results_dir: Path, connector: str, fallback: Path) -> Path:
     """Return the direct summary created by the runtime-matrix invocation.
 

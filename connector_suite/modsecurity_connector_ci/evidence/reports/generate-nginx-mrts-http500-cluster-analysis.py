@@ -33,7 +33,6 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 JOB_ID = "nginx:with-crs:with-mrts"
 PRIMARY_BLOCKER = "nginx_with_crs_with_mrts_http500_cluster"
 ERROR_REWRITE_CYCLE = 'rewrite or internal redirection cycle while internally redirecting to "/index.html"'
-ERROR_PERMISSION_DENIED = "htdocs/index.html permission denied"
 DOCROOT_INDEX_PATH = "htdocs/index.html"
 PERMISSION_DENIED_TEXT = "Permission denied"
 

@@ -1516,34 +1516,6 @@ def protected_nginx_broker_caller_errors(text: str) -> list[str]:
     return errors
 
 
-def go_module_requirements(text: str) -> dict[str, tuple[int, int, int]]:
-    """Return stable semantic versions declared in Go require directives."""
-
-    requirements: dict[str, tuple[int, int, int]] = {}
-    in_require_block = False
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if line == "require (":
-            in_require_block = True
-            continue
-        if in_require_block and line == ")":
-            in_require_block = False
-            continue
-        if in_require_block:
-            candidate = line
-        elif line.startswith("require "):
-            candidate = line.removeprefix("require ").strip()
-        else:
-            continue
-        match = GO_MODULE_REQUIREMENT.fullmatch(candidate)
-        if match is None:
-            continue
-        requirements[match.group("module")] = tuple(
-            int(match.group(part)) for part in ("major", "minor", "patch")
-        )
-    return requirements
-
-
 def locked_action_pins() -> set[str]:
     """Return immutable Action SHAs from the current reviewed lock."""
 

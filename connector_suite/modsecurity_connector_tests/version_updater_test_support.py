@@ -1,7 +1,7 @@
 """Shared offline fixtures and spec-loader support for version updater tests."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import load_source
 
 import json
 from functools import partial
@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Callable
 
 
-SCRIPTS_DIRECTORY = connector_root() / "scripts"
 
 
 def load_updater(_module_name: str, script: Path) -> object:

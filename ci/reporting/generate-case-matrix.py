@@ -80,7 +80,6 @@ PHASE_RE = re.compile(r"phase:(\d)")
 TRANS_RE = re.compile(r"t:(\w+)")
 GAP_TAG_RE = re.compile(r"(connector[_-]?gap|runtime[_-]?difference|future|experimental|pending|mapped[_-]?only)", re.I)
 MRTS_RULE_ID_TOKEN_RE = re.compile(r"\b(?:mrts_)?rule_id\b")
-TABLE_SEPARATOR_2COL = "|---|---|"
 TABLE_STATUS_COUNT_HEADER = "| Status | Count |"
 TABLE_STATUS_COUNT_SEPARATOR = "|---|---:|"
 NOT_EXECUTED = "NOT EXECUTED"
@@ -742,30 +741,6 @@ def new_connector_smoke_evidence_row(connector: str, data: dict) -> str:
         f"{response_body_verified} | "
         f"`{verified_cases}` | {with_crs} | `{evidence}` |"
     )
-
-
-def render_new_connector_smoke_evidence(runtime_snapshot: dict) -> list[str]:
-    summaries = load_new_connector_smoke_summaries(runtime_snapshot)
-    lines = [
-        "",
-        "## New Connector Runtime-Smoke Evidence",
-        "",
-        "This generated section reads local connector smoke/matrix summaries from `$BUILD_ROOT/results` when present, then falls back to tracked snapshot evidence or BLOCKED/not-verified status. It is reporting only and does not invent PASS values.",
-        "",
-        "| Connector | Status | Runtime status | Runtime verified | CRS verified | RESPONSE_BODY verified | Verified cases | CRS/split detail | Evidence |",
-        "|---|---|---|---:|---:|---:|---|---|---|",
-    ]
-    for connector in NEW_CONNECTOR_SMOKE_CONNECTORS:
-        lines.append(new_connector_smoke_evidence_row(connector, summaries.get(connector, {})))
-    lines.extend(
-        [
-            "",
-            "- HAProxy CRS verification is derived from live with-CRS YAML rows in the latest HAProxy summary.",
-            "- Envoy, lighttpd, and Traefik remain not runtime-verified unless their own summary files report runtime PASS evidence.",
-            "- RESPONSE_BODY remains not verified for these new connector smoke summaries.",
-        ]
-    )
-    return lines
 
 
 def md(value: object) -> str:
@@ -1562,12 +1537,6 @@ def force_all_runtime_summary_by_connector(snapshot: dict) -> dict[str, dict]:
         if connector in RUNTIME_CONNECTORS:
             by_connector[connector] = item
     return by_connector
-
-
-def runtime_summary_by_connector_for_mode(snapshot: dict, mode: str) -> dict[str, dict]:
-    if mode == "force-all":
-        return force_all_runtime_summary_by_connector(snapshot)
-    return runtime_summary_by_connector(snapshot)
 
 
 def connector_display_name(connector: str) -> str:
@@ -2563,49 +2532,6 @@ def render_haproxy_mapped_only_details(snapshot: dict, heading_level: int) -> li
     return lines
 
 
-def render_haproxy_non_pass_summary(snapshot: dict, heading_level: int) -> list[str]:
-    smoke = haproxy_smoke(snapshot)
-    fail_count = len(haproxy_live_rows_by_matrix_status(smoke, "FAIL"))
-    rows = [
-        (
-            "FAIL",
-            fail_count,
-            "Live-executed HAProxy runtime mismatches only; PASS/FAIL require live execution.",
-        ),
-        (
-            "BLOCKED",
-            haproxy_matrix_count(smoke, "BLOCKED"),
-            "Relevant HAProxy rows blocked by current harness or prerequisites.",
-        ),
-        (
-            "NOT_EXECUTABLE",
-            haproxy_matrix_count(smoke, "NOT_EXECUTABLE"),
-            "Rows outside the current HAProxy runtime surface.",
-        ),
-        (
-            "MAPPED_ONLY",
-            haproxy_matrix_count(smoke, "MAPPED_ONLY"),
-            "Import inventory only; not runtime-executable YAML evidence.",
-        ),
-    ]
-    lines = [
-        "",
-        f"{'#' * heading_level} HAProxy Non-PASS Summary",
-        "| Status | Count | Note |",
-        "|---|---:|---|",
-    ]
-    for status, count, note in rows:
-        lines.append(f"| {status} | {count} | {md(note)} |")
-    lines.extend(
-        [
-            "",
-            f"- Detailed BLOCKED, NOT_EXECUTABLE, and MAPPED_ONLY rows are reported in `{report_doc(HAPROXY_RUNTIME_RESULTS_REPORT_DOC)}`.",
-            "- BLOCKED, NOT_EXECUTABLE, and MAPPED_ONLY rows are not runtime FAIL rows.",
-        ]
-    )
-    return lines
-
-
 def render_haproxy_runtime_details(snapshot: dict, heading_level: int) -> list[str]:
     lines: list[str] = []
     lines.extend(render_haproxy_pass_details(snapshot, heading_level))
@@ -2613,14 +2539,6 @@ def render_haproxy_runtime_details(snapshot: dict, heading_level: int) -> list[s
     lines.extend(render_haproxy_status_details(snapshot, "BLOCKED", heading_level))
     lines.extend(render_haproxy_status_details(snapshot, "NOT_EXECUTABLE", heading_level))
     lines.extend(render_haproxy_mapped_only_details(snapshot, heading_level))
-    return lines
-
-
-def render_haproxy_compact_runtime_details(snapshot: dict, heading_level: int) -> list[str]:
-    lines: list[str] = []
-    lines.extend(render_haproxy_pass_details(snapshot, heading_level))
-    lines.extend(render_haproxy_status_details(snapshot, "FAIL", heading_level))
-    lines.extend(render_haproxy_non_pass_summary(snapshot, heading_level))
     return lines
 
 
@@ -2752,67 +2670,6 @@ def force_all_runtime_smoke_rows(snapshot: dict) -> list[dict[str, object]]:
     return runtime_smoke_rows_for_key(snapshot, "force_all_runtime_smokes")
 
 
-def render_force_all_runtime_status(snapshot: dict) -> list[str]:
-    rows = force_all_runtime_smoke_rows(snapshot)
-    if not rows:
-        return [
-            "| Connector | Status | Attempted | PASS | FAIL | BLOCKED | NOT_EXECUTABLE | Evidence |",
-            "|---|---|---:|---:|---:|---:|---:|---|",
-            "| Apache | NOT_AVAILABLE | 0 | unknown | unknown | unknown | unknown | not available |",
-            "| NGINX | NOT_AVAILABLE | 0 | unknown | unknown | unknown | unknown | not available |",
-            "| HAProxy | NOT_AVAILABLE | 0 | unknown | unknown | unknown | unknown | not available |",
-        ]
-    by_connector = {str(row.get("connector", "")): row for row in rows}
-    lines = [
-        "| Connector | Status | Attempted | PASS | FAIL | BLOCKED | NOT_EXECUTABLE | Evidence |",
-        "|---|---|---:|---:|---:|---:|---:|---|",
-    ]
-    for connector in RUNTIME_CONNECTORS:
-        row = by_connector.get(connector)
-        if not row:
-            lines.append(f"| {connector_display_name(connector)} | NOT_AVAILABLE | 0 | unknown | unknown | unknown | unknown | not available |")
-            continue
-        lines.append(
-            "| "
-            + " | ".join(
-                md(value)
-                for value in [
-                    connector_display_name(connector),
-                    row.get("status", "NOT_AVAILABLE"),
-                    row.get("attempted", 0),
-                    row.get("pass", "unknown"),
-                    row.get("fail", "unknown"),
-                    row.get("blocked", "unknown"),
-                    row.get("not_executable", "unknown"),
-                    row.get("summary_path", "not available"),
-                ]
-            )
-            + " |"
-        )
-    return lines
-
-
-def runtime_failed_rows(snapshot: dict) -> list[dict[str, object]]:
-    rows = []
-    for item in snapshot_named_rows(snapshot, "runtime_smokes"):
-        if not isinstance(item, dict):
-            continue
-        connector = item.get("connector", item.get("command", "-"))
-        for failed in item.get("failed_cases", []):
-            if not isinstance(failed, dict):
-                continue
-            rows.append(
-                {
-                    "connector": connector,
-                    "case": failed.get("case", "-"),
-                    "expected": failed.get("expected", "-"),
-                    "actual": failed.get("actual", "-"),
-                    "assessment": failed.get("assessment", "-"),
-                }
-            )
-    return rows
-
-
 def append_snapshot_list(lines: list[str], title: str, values: object) -> None:
     if isinstance(values, list) and values:
         lines.extend(["", title])
@@ -2880,83 +2737,6 @@ def append_runtime_snapshot_sections(lines: list[str], runtime_snapshot: dict) -
     lines.extend(render_connector_runtime_fail_details(runtime_snapshot, "haproxy", heading_level=3))
     append_snapshot_list(lines, RUNTIME_VERIFIED_STATUS_TITLE, runtime_snapshot.get("runtime_verified_status", []))
     append_snapshot_list(lines, OPEN_RUNTIME_ISSUES_TITLE, runtime_snapshot.get("open_issues", []))
-
-
-def render_runtime_snapshot(snapshot: dict) -> list[str]:
-    if not snapshot:
-        return [
-            "",
-            "## Latest Local Runtime Validation Snapshot",
-            f"- No local runtime snapshot is recorded in `{report_doc(RUNTIME_SNAPSHOT_FILENAME)}`.",
-            "- Do not infer runtime PASS counts from generated coverage metadata.",
-        ]
-
-    lines = [
-        "",
-        "## Latest Local Runtime Validation Snapshot",
-        f"- Snapshot: **{snapshot.get('snapshot_date', 'unknown')}** ({snapshot.get('captured_at', 'unknown')})",
-        f"- Git: branch `{snapshot.get('branch', 'unknown')}`, commit `{snapshot.get('commit', 'unknown')}`",
-        f"- BUILD_ROOT: `{snapshot.get('build_root', 'unknown')}`",
-        "- This is a manual local runtime snapshot rendered from tracked snapshot data and local smoke summary files.",
-    ]
-    lines.extend(f"- {note}" for note in snapshot_named_rows(snapshot, "notes"))
-    lines.extend(
-        render_status_table(
-            FRAMEWORK_CHECK_STATUS_TITLE,
-            snapshot_named_rows(snapshot, "framework_checks"),
-            [("Command", "command"), ("Status", "status"), ("Details", "details")],
-        )
-    )
-    lines.extend(
-        render_status_table(
-            READINESS_FETCH_STATUS_TITLE,
-            snapshot_named_rows(snapshot, "readiness_checks"),
-            [("Command", "command"), ("Status", "status"), ("Details", "details")],
-        )
-    )
-    lines.extend(
-        render_status_table(
-            DEFAULT_RUNTIME_SMOKE_STATUS_TITLE,
-            runtime_smoke_rows(snapshot),
-            [
-                ("Connector", "connector"),
-                ("Command", "command"),
-                ("Status", "status"),
-                ("Exit", "exit_code"),
-                ("Attempted", "attempted"),
-                ("PASS", "pass"),
-                ("FAIL", "fail"),
-                ("BLOCKED", "blocked"),
-                ("NOT_EXECUTABLE", "not_executable"),
-                ("Evidence", "summary_path"),
-            ],
-        )
-    )
-    lines.extend(
-        render_status_table(
-            FORCE_ALL_RUNTIME_SMOKE_STATUS_TITLE,
-            force_all_runtime_smoke_rows(snapshot),
-            [
-                ("Connector", "connector"),
-                ("Command", "command"),
-                ("Status", "status"),
-                ("Exit", "exit_code"),
-                ("Attempted", "attempted"),
-                ("PASS", "pass"),
-                ("FAIL", "fail"),
-                ("BLOCKED", "blocked"),
-                ("NOT_EXECUTABLE", "not_executable"),
-                ("Evidence", "summary_path"),
-            ],
-        )
-    )
-    lines.extend(render_connector_runtime_availability(snapshot))
-    lines.extend(["", RUNTIME_FAIL_DETAILS_TITLE])
-    lines.extend(render_connector_runtime_fail_details(snapshot, "apache", heading_level=3))
-    lines.extend(render_connector_runtime_fail_details(snapshot, "nginx", heading_level=3))
-    append_snapshot_list(lines, RUNTIME_VERIFIED_STATUS_TITLE, snapshot.get("runtime_verified_status", []))
-    append_snapshot_list(lines, OPEN_RUNTIME_ISSUES_TITLE, snapshot.get("open_issues", []))
-    return lines
 
 
 def render_root_summary(

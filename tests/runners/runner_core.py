@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -13,7 +12,6 @@ import time
 from typing import Any, Iterable, Mapping
 
 
-from modsecurity_test_framework.runners.adapter_interface import ConnectorAdapter
 from modsecurity_test_framework.runners.case_roots import case_dirs, infer_runner_scope, path_is_in_extra_root
 from modsecurity_test_framework.support.generated_report_utils import write_generated_report_file  # noqa: E402
 from modsecurity_test_framework.runners.msconnector_models import (
@@ -160,14 +158,6 @@ CONNECTORS = {"apache", "haproxy", "lighttpd", "nginx", "common"}
 INTERVENTIONS = {"deny", "pass", "none", "redirect", "block"}
 REQUEST_METHODS = {"GET", "POST"}
 TRANSPORT_RESULTS = {"http_status", "connection_aborted", "aborted"}
-
-
-@dataclass
-class RunnerResult:
-    response: Any
-    artifacts: Mapping[str, Any]
-    passed: bool
-    errors: list[str]
 
 
 def _parse_scalar(value: str) -> Any:
@@ -1260,10 +1250,6 @@ def case_info(
     return info
 
 
-def intervention_info(expect: Mapping[str, Any]) -> dict[str, Any]:
-    return intervention_from_expect(expect)
-
-
 def _case_dirs(connector_root: Path, connector: str, scope: str, framework_root: Path | None = None) -> list[Path]:
     return case_dirs(connector_root, connector, scope, framework_root)
 
@@ -1652,30 +1638,3 @@ def assert_case_artifacts(
     errors.extend(assert_audit_log(case, audit_log_file))
     errors.extend(assert_phase4_log(case, phase4_log_file))
     return errors
-
-
-class RunnerCore:
-    """Minimal orchestration around a connector adapter."""
-
-    def __init__(self, adapter: ConnectorAdapter) -> None:
-        self.adapter = adapter
-
-    def run_case(self, case: Mapping[str, Any]) -> RunnerResult:
-        validate_case(case)
-        self.adapter.prepare()
-        try:
-            self.adapter.apply_config(case.get("config", {}))
-            self.adapter.apply_rules(str(case.get("rules", "")))
-            self.adapter.start()
-            response = self.adapter.send_request(case.get("request", {}))
-            artifacts = self.adapter.collect_artifacts()
-            errors = assert_case_artifacts(case, response)
-            return RunnerResult(
-                response=response,
-                artifacts=artifacts,
-                passed=not errors,
-                errors=errors,
-            )
-        finally:
-            self.adapter.stop()
-            self.adapter.cleanup()

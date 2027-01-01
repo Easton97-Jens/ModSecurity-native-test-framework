@@ -26,7 +26,6 @@ import time
 from typing import Callable
 import urllib.parse
 
-_HELPER_DIR = Path(__file__).resolve().parent
 
 
 from connector_suite.adapters.haproxy.harness.runtime_artifacts import append_text, artifact_path, read_text, verified_runtime_root, write_text_atomic

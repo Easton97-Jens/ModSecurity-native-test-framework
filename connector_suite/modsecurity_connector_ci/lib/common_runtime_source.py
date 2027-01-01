@@ -132,15 +132,6 @@ def runtime_part_paths(runtime: Path) -> tuple[Path, ...]:
     return _layout(runtime)[1]
 
 
-def runtime_receipt_bytes(runtime: Path) -> bytes:
-    """Return every runtime part concatenated in part order.
-
-    Receipt digests cover this byte string. In the single-file layout it is
-    exactly the one file, so receipts keep their meaning across layouts.
-    """
-    return b"".join(path.read_bytes() for path in runtime_part_paths(runtime))
-
-
 def expand_runtime_text(runtime: Path) -> str:
     """Return the runtime as one text: main file, private header, modules."""
     return _layout(runtime)[0]

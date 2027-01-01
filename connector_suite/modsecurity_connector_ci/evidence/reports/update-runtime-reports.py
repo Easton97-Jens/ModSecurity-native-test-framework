@@ -67,8 +67,6 @@ MARKER_START = "<!-- runtime-components:start -->"
 MARKER_END = "<!-- runtime-components:end -->"
 DIAG_MARKER_START = "<!-- runtime-diagnostics:start -->"
 DIAG_MARKER_END = "<!-- runtime-diagnostics:end -->"
-POST_LIBCRYPT_MARKER_START = "<!-- post-libcrypt-native:start -->"
-POST_LIBCRYPT_MARKER_END = "<!-- post-libcrypt-native:end -->"
 BUILD_CACHE_MARKER_START = "<!-- runtime-build-cache:start -->"
 BUILD_CACHE_MARKER_END = "<!-- runtime-build-cache:end -->"
 NATIVE_EVIDENCE_MARKER_START = "<!-- mrts-native-infrastructure-evidence:start -->"
@@ -805,27 +803,6 @@ def collect_runtime_diagnostics(components: dict[str, Any]) -> dict[str, Any]:
     return diagnostics
 
 
-def post_libcrypt_native_summary(components: dict[str, Any], diagnostics: dict[str, Any]) -> dict[str, Any]:
-    apache = components.get("apache_httpd", {})
-    nginx = components.get("nginx", {})
-    apache_diag = diagnostics.get("apache_100003_1", {})
-    nginx_diag = diagnostics.get("nginx_100003_1", {})
-    build_path = apache.get("build_path") or nginx.get("build_path") or ""
-    build_root_path = component_build_root(build_path) if build_path else None
-    build_root = str(build_root_path) if build_root_path else "-"
-    return {
-        "build_root": build_root,
-        "apachectl_bin": apache.get("apachectl_bin") or "-",
-        "apache_module": apache.get("module_file") or "-",
-        "nginx_bin": nginx.get("nginx_bin") or "-",
-        "nginx_module": nginx.get("module_file") or "-",
-        "apache_result": "FAIL" if apache_diag else "-",
-        "apache_counts": apache_diag.get("counts", {}),
-        "nginx_result": "FAIL" if nginx_diag else "-",
-        "nginx_counts": nginx_diag.get("counts", {}),
-    }
-
-
 def normalize_native_remediation(text: str, components: dict[str, Any]) -> str:
     go_ftw = components.get("go_ftw", {})
     albedo = components.get("albedo", {})
@@ -1037,26 +1014,6 @@ def remove_stale_native_blockers(text: str, report_dir: Path) -> str:
             continue
         lines.append(line)
     return "\n".join(lines) + "\n"
-
-
-def post_libcrypt_native_markdown(summary: dict[str, Any]) -> str:
-    apache_counts = summary.get("apache_counts", {})
-    nginx_counts = summary.get("nginx_counts", {})
-    lines = [
-        POST_LIBCRYPT_MARKER_START,
-        "## Post-libcrypt Native Rerun",
-        "- Scope: requested native rerun after external `libcrypt-dev` availability; the earlier full-matrix sections in this file remain historical evidence from their original generation time.",
-        "- Command: `VERIFIED_RUN_ROOT=/var/tmp/ModSecurity-conector-verified MRTS_NATIVE_TARGETS=\"apache2_ubuntu nginx-pr24\" PYTHONDONTWRITEBYTECODE=1 make mrts-native-full-run`",
-        f"- BUILD_ROOT: `{summary.get('build_root', '-')}`",
-        f"- Apache wrapper: `{summary.get('apachectl_bin', '-')}`",
-        f"- Apache module: `{summary.get('apache_module', '-')}`",
-        f"- Apache native result: `{summary.get('apache_result', '-')}`; attempted `{apache_counts.get('attempted', '-')}`, passed `{apache_counts.get('passed', '-')}`, failed cases `{apache_counts.get('failed_cases', '-')}`",
-        f"- NGINX binary: `{summary.get('nginx_bin', '-')}`",
-        f"- NGINX module: `{summary.get('nginx_module', '-')}`",
-        f"- NGINX native result: `{summary.get('nginx_result', '-')}`; attempted `{nginx_counts.get('attempted', '-')}`, passed `{nginx_counts.get('passed', '-')}`, failed cases `{nginx_counts.get('failed_cases', '-')}`",
-        POST_LIBCRYPT_MARKER_END,
-    ]
-    return "\n".join(lines)
 
 
 def runtime_build_cache_markdown(build_cache: dict[str, Any]) -> str:

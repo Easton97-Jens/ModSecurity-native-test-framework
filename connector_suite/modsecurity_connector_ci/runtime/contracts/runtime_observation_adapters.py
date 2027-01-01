@@ -369,8 +369,3 @@ def build_structured_observation(request: StructuredObservationInput) -> dict[st
             "evidence": evidence_records,
         },
     }
-
-
-def canonical_fixture_digest(label: str) -> str:
-    """Return a deterministic fixture manifest digest without host evidence."""
-    return hashlib.sha256(label.encode("ascii")).hexdigest()

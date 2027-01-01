@@ -613,10 +613,6 @@ def catalog_contract(
     return expectations, runner_case_index
 
 
-def catalog_expectations(path: Path) -> dict[str, tuple[int | None, str | None, int | None]]:
-    return catalog_contract(path)[0]
-
-
 def catalog_case_id_from_row(
     row: dict[str, Any], runner_case_index: dict[Path, str] | None
 ) -> str | None:

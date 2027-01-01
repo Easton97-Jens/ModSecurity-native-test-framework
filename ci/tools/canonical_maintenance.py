@@ -556,17 +556,6 @@ def _github_stable_releases(
     return selected
 
 
-def _github_release_for_tag(
-    releases: Iterable[dict[str, Any]], tag: str
-) -> dict[str, Any]:
-    matches = [release for release in releases if release.get("tag_name") == tag]
-    if len(matches) != 1:
-        raise MaintenanceError(
-            "official GitHub release listing is missing or duplicates its selected tag"
-        )
-    return matches[0]
-
-
 def _git_release_state(
     checker: Any,
     client: JsonClient,
@@ -1860,21 +1849,6 @@ def _resolve_tool_pin_checked(
         },
     )
     return result, reviews
-
-
-def _resolve_tool_pin_legacy(
-    entries: dict[str, Any],
-    updater: Any,
-    lock: dict[str, Any],
-    suffix: str,
-    fields: dict[str, str],
-    *,
-    checker: Any,
-    common_lines: list[str],
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Retained only as an implementation marker during migration."""
-    del entries, updater, lock, suffix, fields, checker, common_lines
-    raise AssertionError("legacy resolver is not callable")
 
 
 """LEGACY_RESOLVER_BODY_REMOVED

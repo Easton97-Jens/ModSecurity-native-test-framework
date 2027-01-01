@@ -193,21 +193,6 @@ HAPROXY_FAILURE_DIAGNOSTIC_RULES = (
         (HAPROXY_DIAGNOSTIC_COMPILER_FATAL_ERROR, "missing_header=transaction.h"),
     ),
     (
-        re.compile(
-            r"^FAIL: HAProxy ModSecurity binding source did not compile for diagnostic SPOP runtime$",
-            re.ASCII,
-        ),
-        (HAPROXY_DIAGNOSTIC_COMPILER_ERROR, "build_step=spoa_binding_source_compile"),
-    ),
-    (
-        re.compile(r"^FAIL: HAProxy ModSecurity SPOA runtime source did not compile$", re.ASCII),
-        (HAPROXY_DIAGNOSTIC_COMPILER_ERROR, "build_step=spoa_runtime_source_compile"),
-    ),
-    (
-        re.compile(r"^FAIL: HAProxy ModSecurity SPOA runtime did not link with libmodsecurity$", re.ASCII),
-        (HAPROXY_DIAGNOSTIC_LINKER_ERROR, "build_step=spoa_runtime_link"),
-    ),
-    (
         re.compile(r"^FAIL: HAProxy ModSecurity binding source did not compile$", re.ASCII),
         (HAPROXY_DIAGNOSTIC_COMPILER_ERROR, "build_step=modsecurity_binding_source_compile"),
     ),
@@ -1728,18 +1713,6 @@ def submodule_status_clean(status_text: str) -> tuple[bool, str]:
     return True, ""
 
 
-def should_skip_fsck(previous: dict[str, Any], record: dict[str, Any], strict: bool) -> bool:
-    if strict:
-        return False
-    return (
-        previous.get("url") == record.get("url")
-        and previous.get("expected_ref") == record.get("expected_ref")
-        and previous.get("actual_head") == record.get("actual_head")
-        and previous.get("submodule_status") == record.get("submodule_status")
-        and previous.get("git_fsck") == "PASS"
-    )
-
-
 def source_cache_identity(
     name: str,
     url: str,
@@ -3133,30 +3106,6 @@ def github_repo_path(url: str) -> str:
     if len(parts) != 2 or not parts[0] or not parts[1]:
         raise RuntimeError(f"not a plain GitHub owner/repo URL: {url}")
     return f"{parts[0]}/{parts[1]}"
-
-
-def nginx_archive_source_settings(env: dict[str, str]) -> tuple[str, str]:
-    provenance = nginx_pinned_provenance(env)
-    return provenance["repository"], provenance["release_tag"]
-
-
-def latest_nginx_release_tag(repo: str, latest_cache_path: Path | None) -> tuple[str, str]:
-    # Preserve the helper name for callers that imported it while making the
-    # former mutable NGINX lookup path categorically non-executable.
-    del repo, latest_cache_path
-    raise RuntimeError("nginx_pinned_provenance_latest_forbidden")
-
-
-def resolve_nginx_archive(env: dict[str, str], latest_cache_path: Path | None = None) -> tuple[str, str, str]:
-    # The optional legacy cache argument remains only for call compatibility;
-    # the pinned route never reads or writes a mutable release-lookup cache.
-    del latest_cache_path
-    provenance = nginx_pinned_provenance(env)
-    return (
-        provenance["release_tag"],
-        provenance["release_asset_url"],
-        "not_applicable_pinned_release_asset",
-    )
 
 
 def nginx_protocol_build_inputs(env: dict[str, str]) -> dict[str, Any]:
@@ -10277,93 +10226,8 @@ def prepare_haproxy_runtime(
     return write_haproxy_record(plan, record)
 
 
-KNOWN_TOOL_SOURCE_SUFFIXES = frozenset({"", ".md", ".sh", ".py", ".txt", ".yaml", ".yml", ".mk", ".json"})
 LOCAL_BUILD_READ_ONLY_EXECUTABLE = "local-build/read-only-executable"
 REPORT_VALUE_FALLBACK = "-"
-
-
-def known_tool_source_candidate(path: Path) -> bool:
-    return ".git" not in path.parts and path.is_file() and path.suffix in KNOWN_TOOL_SOURCE_SUFFIXES
-
-
-def known_tool_source_texts(roots: list[Path]):
-    for root in roots:
-        if not root.exists():
-            continue
-        for path in root.rglob("*"):
-            if not known_tool_source_candidate(path):
-                continue
-            try:
-                yield path, path.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
-                continue
-
-
-def known_tool_source(tool: str, roots: list[Path]) -> tuple[str, str, bool]:
-    token = f"github.com/coreruleset/{tool}"
-    build_markers = (f"go install {token}", f"git clone https://{token}", f"git clone https://{token}.git")
-    source_url = ""
-    known_ref = ""
-    can_build = False
-    for path, text in known_tool_source_texts(roots):
-        token_present = token in text
-        if token_present and not source_url:
-            source_url = f"https://{token}"
-        if any(marker in text for marker in build_markers):
-            can_build = True
-        if token_present and "ref=" in text and not known_ref:
-            known_ref = "see " + str(path)
-    return source_url, known_ref, can_build
-
-
-def inventory_tool(
-    dependency: str,
-    env_var: str,
-    default: str,
-    env: dict[str, str],
-    cache_root: Path,
-    build_root: Path,
-    native_root: Path,
-    source_roots: list[Path],
-) -> dict[str, Any]:
-    configured = env.get(env_var, "")
-    candidates = []
-    if configured:
-        candidates.append(configured)
-    candidates.extend(
-        [
-            default,
-            str(cache_root / f"bin/{dependency}"),
-            str(cache_root / f"tools/{dependency}"),
-            str(build_root / f"bin/{dependency}"),
-            str(build_root / f"tools/{dependency}"),
-            str(native_root / f"bin/{dependency}"),
-        ]
-    )
-    searched = []
-    resolved = ""
-    for candidate in candidates:
-        if not candidate or candidate in searched:
-            continue
-        searched.append(candidate)
-        path = resolve_executable(candidate)
-        if path and not resolved:
-            resolved = path
-    source_url, known_ref, can_build = known_tool_source(dependency, source_roots)
-    status = "present" if resolved else "blocked"
-    blocker = "" if resolved else f"missing_{dependency.replace('-', '_')}_source_ref"
-    return {
-        "dependency": dependency,
-        "status": status,
-        "path": resolved,
-        "searched_paths": searched,
-        "env_override": env_var,
-        "known_source": source_url,
-        "known_source_url": source_url,
-        "known_ref": known_ref,
-        "can_build_locally": can_build and bool(known_ref),
-        "blocker_reason": blocker,
-    }
 
 
 def dependency_inventory_entry(
@@ -11526,7 +11390,7 @@ def configured_component_file_approvals(configured: dict[str, Any]) -> list[str]
     overrides = [configured.get(key) for key in (
         "APACHE_HTTPD", "APACHE", "APXS", "APXS_BIN", "APACHE_MODULE",
         "NGINX_BINARY", "NGINX_MODULE", "MRTS_NATIVE_NGINX_BIN",
-        "MRTS_NATIVE_NGINX_MODULE_FILE", "HAPROXY_BIN", "HAPROXY_SPOA_BIN",
+        "MRTS_NATIVE_NGINX_MODULE_FILE", "HAPROXY_BIN",
         "MODSECURITY_LIB_FILE", "GO_FTW_BIN", "ALBEDO_BIN",
     )]
     for key, leaf in (

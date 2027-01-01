@@ -92,9 +92,6 @@ OUTCOMES = {
     "fatal",
 }
 FIXED_LABELS = ("maintenance", "dependencies", "manual-review", "common-version")
-ALLOWED_LABEL_RE = re.compile(
-    r"^(?:maintenance|dependencies|manual-review|common-version|component:[a-z0-9][a-z0-9._-]{0,63})$"
-)
 PLAN_FILENAME = "canonical-maintenance-plan.json"
 
 
