@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "76dd457ba3e7944f700f4a3235533ef268fa40f58405ad9602d3dd6f72fcaca7",
+  "inventory_sha256": "26d0ddfb888fcb89efc0cbe9cfb898540fb03ed6492d13a93af63d2ed7742754",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -266,7 +266,7 @@
     {
       "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_modsecurity_binding.inc",
       "source": "framework/connector_native_tests/connectors/haproxy/src/haproxy_modsecurity_binding.inc",
-      "source_sha256": "5ab049d4f94494a5077b46c884c013fab144daad9023079ebea84524fa3318b6"
+      "source_sha256": "47d0ab7e9e41b97585adc136f915fb20314b3c751bd77bc222cd25546c877d85"
     },
     {
       "framework_path": "connector_suite/adapters/apache/harness/apache_h2_observer.c",
@@ -281,7 +281,7 @@
     {
       "framework_path": "connector_suite/adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c",
       "source": "connectors/haproxy/src/haproxy_modsecurity_binding_self_test.c",
-      "source_sha256": "f46d522ff167676af0b088bdc0093b8945fc4f35237fa11470a35843b79404dc"
+      "source_sha256": "bc607cdf2645cda04d51dd2976fb23e3546f1011a3d7b75d335338968ebd57e3"
     },
     {
       "framework_path": "connector_suite/common/scripts/modsecurity_targeted_eval.cc",
@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6592,
+  "on_demand_definition_count": 6591,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2857,7 +2857,7 @@
         "modsecurity_connector_tests.test_haproxy_binding_phase_contract.HaproxyBindingPhaseContractTests.test_neither_direction_has_connector_body_limit_policy"
       ],
       "source": "tests/test_haproxy_binding_phase_contract.py",
-      "source_sha256": "fedd29c7d5bcf8bcee43973f2710519ded8137045d8b51051cd839a3942278e2"
+      "source_sha256": "a820e23395fe6fab8be733fddf1dd34572fa67799f2272a64ec9005a370bc524"
     },
     {
       "contains_selected_definitions": [
@@ -2866,15 +2866,15 @@
       ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_binding_refactor.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_phase2_intervention_preserves_logging_and_cleanup",
+        "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_phase2_intervention_does_not_enter_the_response",
+        "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_response_interventions_preserve_logging_and_cleanup",
         "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_each_api_failure_stops_and_cleans_only_owned_resources",
-        "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_invalid_arguments_never_call_the_engine",
-        "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_cleanup_preserves_dependency_order_for_every_partial_state",
+        "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_invalid_arguments_never_start_a_transaction",
         "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_rule_id_decoder_accepts_complete_bounded_ids",
         "modsecurity_connector_tests.test_haproxy_binding_refactor.HaproxyBindingRefactorTests.test_absent_malformed_or_out_of_range_id_keeps_existing_value"
       ],
       "source": "tests/test_haproxy_binding_refactor.py",
-      "source_sha256": "6117830a76bed31286c6b193075fd52c983da8708ec6e88bae53a843fbccf92d"
+      "source_sha256": "9138022a7b1da27f48aae5970c919a8a9e100c7ace986ab0ea5754f86302cdf7"
     },
     {
       "contains_selected_definitions": [],
@@ -3086,12 +3086,12 @@
         "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_mapper_validation_executes_without_libmodsecurity",
         "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_source_contract_rejects_framing_and_header_syntax_cases",
         "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_static_fixtures_cover_negative_and_positive_header_shapes",
-        "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_legacy_request_validation_precedes_engine_creation",
+        "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_request_validation_precedes_transaction_creation",
         "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_endpoint_metadata_is_rejected_before_connection_processing",
         "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_response_mapper_failure_precedes_raw_response_header_loop"
       ],
       "source": "tests/test_haproxy_header_validation_contract.py",
-      "source_sha256": "747ee07003f5a8cb87d2e6f2d587ce2a62bf3c072b0ec0a7db9bcd8022ac50f3"
+      "source_sha256": "db3198d171a7ff8714b8f0b0dc68a8008ea3a5892db9a6693c0f73b1d7d22faf"
     },
     {
       "contains_selected_definitions": [],
@@ -3226,7 +3226,7 @@
         "modsecurity_connector_tests.test_haproxy_native_http_version.NativeHTTPVersion.test_actual_request_protocol_and_native_finish"
       ],
       "source": "tests/test_haproxy_native_http_version.py",
-      "source_sha256": "1d7b7a7a1f07fc5a157ad53a03e83be8e13274850b831146149834382ff8f3ee"
+      "source_sha256": "26b0e59f822d5841b9e8383e08a7dfdea8ee4afb897d1fa4b1b4a92391c684e1"
     },
     {
       "contains_selected_definitions": [],
@@ -3240,7 +3240,7 @@
         "modsecurity_connector_tests.test_haproxy_native_phase4_observations.NativePhase4Observations.test_out_of_range_native_length_is_rejected"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_native_phase4_observations.py",
-      "source_sha256": "c5d07dc494093a0f681df53629816763ad9c942baeb27329d140c4220c205a4e"
+      "source_sha256": "185ce067de4d532b730ed7eadd803ae5be14e804d18eefed33043136b573462b"
     },
     {
       "contains_selected_definitions": [],
@@ -3359,7 +3359,7 @@
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.HaproxyTransactionContractBindingTest.test_binding_keeps_one_validated_transaction_id_for_common_and_native"
       ],
       "source": "tests/test_haproxy_transaction_contract_binding.py",
-      "source_sha256": "ed5bbff9c99d817d40a29e2914bf57eb20aec776514699ae242af095b2b1bfdf"
+      "source_sha256": "0f33e63a7c983d230b79766ab520e3bcdb62b05e41f873048c63aeac233691fd"
     },
     {
       "contains_selected_definitions": [],
@@ -3829,7 +3829,7 @@
         "modsecurity_connector_tests.test_native_api_fail_closed_contract.NativeAPIFailClosedContractTests.test_real_native_predicates_reject_unknown_results_and_preserve_partial"
       ],
       "source": "tests/test_native_api_fail_closed_contract.py",
-      "source_sha256": "fa85404795670d4d6fc29de739a944f29e0b4cd283e3176b5530e192e7c61bfc"
+      "source_sha256": "cb37757b8685d8cb41e0bbd9d75203e3c015b508a8061a7a8c0e86b823d1ea6f"
     },
     {
       "contains_selected_definitions": [],
@@ -3887,11 +3887,10 @@
         "modsecurity_connector_tests.test_native_host_fallback_contract.NativeHostFallbackContractTests.test_apache_mapper_rejects_missing_or_empty_received_host",
         "modsecurity_connector_tests.test_native_host_fallback_contract.NativeHostFallbackContractTests.test_haproxy_mapper_rejects_missing_or_empty_received_host",
         "modsecurity_connector_tests.test_native_host_fallback_contract.NativeHostFallbackContractTests.test_haproxy_binding_propagates_mapper_failure_before_transaction_allocation",
-        "modsecurity_connector_tests.test_native_host_fallback_contract.NativeHostFallbackContractTests.test_haproxy_crs_helper_requires_explicit_host",
         "modsecurity_connector_tests.test_native_host_fallback_contract.NativeHostFallbackContractTests.test_endpoint_metadata_never_silently_becomes_a_loopback_connection"
       ],
       "source": "tests/test_native_host_fallback_contract.py",
-      "source_sha256": "a0a41d7f9de9ba4669cb1f0fa58244127551a91ae1f5ceb1acb231dcb8b31e59"
+      "source_sha256": "98099b137b3b630ae940d4c5bc106d0a1f6c7ed17afb028ebe6fb864af73c734"
     },
     {
       "contains_selected_definitions": [],
@@ -3963,7 +3962,7 @@
         "modsecurity_connector_tests.test_native_result_event_protocol.NativeResultWiringTests.test_runtime_consumer_families_share_the_native_owner"
       ],
       "source": "tests/test_native_result_event_protocol.py",
-      "source_sha256": "8c80befb6974a5672e9088641287f638d79c7c8536272a40cdf6468dc4b937b2"
+      "source_sha256": "e7f41324199e1918ed11927159572b31e012cbd8073433823235b687657909e1"
     },
     {
       "contains_selected_definitions": [

@@ -111,7 +111,7 @@ def lifecycle_checks(source: str, binding: str, binding_header: str, bodies: dic
     request_end = bodies["request_end"]
     response_end = bodies["response_end"]
     return [
-        ("haproxy_modsecurity_transaction_begin_request" in binding_header and "haproxy_modsecurity_transaction_append_request_body_chunk" in binding_header and "haproxy_modsecurity_transaction_finish_request_body" in binding_header and "int haproxy_modsecurity_transaction_begin_request(" in binding and "int haproxy_modsecurity_transaction_append_request_body_chunk(" in binding and "int haproxy_modsecurity_transaction_finish_request_body(" in binding, "binding exposes an explicit Phase-1/request-chunk/request-EOS lifecycle"),
+        ("haproxy_modsecurity_transaction_begin_request" in binding_header and "haproxy_modsecurity_transaction_append_request_body_chunk" in binding_header and "haproxy_modsecurity_transaction_finish_request_body" in binding_header and "int haproxy_modsecurity_transaction_begin_request_with_profile(" in binding and "int haproxy_modsecurity_transaction_append_request_body_chunk(" in binding and "int haproxy_modsecurity_transaction_finish_request_body(" in binding, "binding exposes an explicit Phase-1/request-chunk/request-EOS lifecycle"),
         (
             "return haproxy_modsecurity_htx_handle_request_headers(s, filter, msg);" in headers
             and "haproxy_modsecurity_htx_begin_request(s, filter)" in request_headers

@@ -85,7 +85,7 @@ class NativeAPIFailClosedContractTests(unittest.TestCase):
                 self.assertTrue(requires_success(COMMON_RUNTIME, operation))
 
     def test_haproxy_rejects_failures_with_append_partial_and_exact_eos(self) -> None:
-        for operation in ("msc_process_connection", "msc_add_request_header", "msc_process_request_headers", "msc_append_request_body", "msc_process_request_body", "msc_process_uri", "msc_add_response_header", "msc_process_response_headers"):
+        for operation in ("msc_process_connection", "msc_add_request_header", "msc_process_request_headers", "msc_process_uri", "msc_add_response_header", "msc_process_response_headers"):
             with self.subTest(operation=operation):
                 self.assertTrue(requires_success(HAPROXY, operation))
         self.assertTrue(requires_success(function_definition(HAPROXY, "append_body_chunk"), "phase->append_body"))

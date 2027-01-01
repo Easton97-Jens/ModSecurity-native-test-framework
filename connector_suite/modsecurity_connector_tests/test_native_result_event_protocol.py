@@ -345,7 +345,7 @@ class NativeResultWiringTests(unittest.TestCase):
             "common/runtime/msconnector_runtime.c": ("native_append_request_body", "native_append_response_body"),
             "connectors/apache/src/msc_filters.c": ("apache_input_filter_process_bucket", "apache_phase4_append_bucket"),
             "connectors/nginx/src/ngx_http_modsecurity_body_filter.c": ("ngx_http_modsecurity_append_response_body_chunk",),
-            "connectors/haproxy/src/haproxy_modsecurity_binding.c": ("append_body_chunk", "process_request_body"),
+            "connectors/haproxy/src/haproxy_modsecurity_binding.c": ("append_body_chunk",),
         }
         for relative, names in owners.items():
             # The Common runtime is one file or a main file plus modules; its

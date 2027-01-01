@@ -173,8 +173,8 @@ class HaproxyTransactionContractBindingTest(unittest.TestCase):
         assert "bounded_cstring_length(value, out_size, &length)" in helper
         assert "msconnector_transaction_contract_validate_transaction_id_bytes(value," in helper
 
-        begin_start = SOURCE.index("static int begin_request_with_scope(")
-        begin_end = SOURCE.index("int haproxy_modsecurity_transaction_begin_request(", begin_start)
+        begin_start = SOURCE.index("char canonical_request_id[")
+        begin_end = SOURCE.index("int haproxy_modsecurity_transaction_append_request_body_chunk(", begin_start)
         begin = SOURCE[begin_start:begin_end]
         assert "invalid HAProxy transaction id" in begin
         assert "create_request_transaction_with_id(engine->modsec," in begin
