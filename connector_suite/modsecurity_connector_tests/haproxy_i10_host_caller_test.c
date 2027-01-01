@@ -8,11 +8,6 @@
 #include "msconnector/config.h"
 #include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
-#if __has_include("msconnector/response_hold.h")
-/* Host seams of a Connector that still holds small responses. */
-#include "msconnector/response_hold.h"
-#define FIXTURE_RESPONSE_HOLD 1
-#endif
 #include <assert.h>
 #include <errno.h>
 #include <pthread.h>
@@ -226,16 +221,6 @@ static int commit_calls;
 static int response_header_calls;
 static struct htx response_htx;
 static struct stream *observed_stream;
-#ifdef FIXTURE_RESPONSE_HOLD
-/* Socket shutdown is a controlled host boundary here. Client-visible
- * connection closure belongs to the maintained native wire runner. */
-int fixture_shutdown(int fd, int how) {
-  assert(fd == FIXTURE_CLIENT_FD && how == SHUT_RDWR);
-  assert(observed_stream != NULL);
-  return 0;
-}
-#define shutdown fixture_shutdown
-#endif
 static int register_calls;
 static int unregistered;
 static int redirect_api_result;
@@ -447,53 +432,6 @@ static struct htx_blk *htx_add_endof(struct htx *h, enum htx_blk_type type) {
   assert(type == HTX_BLK_EOT);
   return &h->blocks[0];
 }
-#ifdef FIXTURE_RESPONSE_HOLD
-static struct { struct { int maxrewrite; } tune; } global = {{1024}};
-static const struct htx_blk *htx_get_first_blk(const struct htx *h) {
-  return &h->blocks[0];
-}
-static const struct htx_blk *htx_get_next_blk(const struct htx *h,
-                                              const struct htx_blk *blk) {
-  return blk == &h->blocks[0] ? &h->blocks[1] : NULL;
-}
-static enum htx_blk_type htx_get_blk_type(const struct htx_blk *blk) {
-  return blk->type;
-}
-static uint32_t htx_get_blksz(const struct htx_blk *blk) { return blk->size; }
-static int htx_expect_more(const struct htx *h) {
-  return !(h->flags & HTX_FL_EOM);
-}
-static struct ist ist(const char *text) {
-  return (struct ist){text, strlen(text)};
-}
-static int http_find_header(const struct htx *h, struct ist name,
-                            struct http_hdr_ctx *header, int full) {
-  (void)h;
-  assert(full && name.len == 12 && memcmp(name.ptr, "content-type", 12) == 0);
-  (void)header;
-  return 0;
-}
-static inline unsigned int http_get_hdrs_size(const struct htx *h) {
-  return h->blocks[0].size;
-}
-static size_t co_data(const struct channel *c) { return c->output; }
-static const struct stconn *chn_prod(const struct channel *c) {
-  assert(c->flags & CF_ISRESP);
-  return observed_stream->scb;
-}
-static int sc_waiting_room(const struct stconn *sc) {
-  (void)sc;
-  return 0;
-}
-static int channel_htx_full(const struct channel *c, const struct htx *h,
-                            int reserve) {
-  (void)c;
-  (void)h;
-  assert(reserve == global.tune.maxrewrite);
-  return 0;
-}
-static inline void channel_dont_close(struct channel *c) { (void)c; }
-#endif
 static int haproxy_modsecurity_htx_handle_request_headers(
     const struct stream *s, const struct filter *f, const struct http_msg *m) {
   (void)s;

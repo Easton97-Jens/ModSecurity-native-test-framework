@@ -11,7 +11,6 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.checker_fixture_repository import fixture_environment
-from modsecurity_connector_tests.c_source_contract import nginx_streams_responses
 
 
 ROOT = connector_root()
@@ -405,158 +404,6 @@ def ensure_header_limit_classification(repository: Path) -> Path:
 
 # Reviewed v1.0.5 synthetic fixture additions. Keep the existing Parent
 # fixture as the base so pre-existing Common checks still exercise real source.
-V105_HEADER_HELPERS = r"""
-static ngx_int_t
-ngx_http_modsecurity_forward_headers(ngx_http_request_t *r,
-    ngx_http_modsecurity_ctx_t *ctx)
-{
-    ngx_int_t rc = ngx_http_next_header_filter(r);
-    if (r->header_sent && rc != NGX_ERROR && !ctx->response_headers_forwarded) {
-        ctx->response_headers_forwarded = 1;
-        ctx->no_response_body = r->header_only ||
-            r->headers_out.status == NGX_HTTP_SWITCHING_PROTOCOLS;
-    }
-    return rc;
-}
-
-static ngx_uint_t
-ngx_http_modsecurity_is_compression_coding(u_char *start, size_t len)
-{
-    static const ngx_str_t codings[] = {
-        ngx_string("gzip"), ngx_string("x-gzip"), ngx_string("deflate"),
-        ngx_string("br"), ngx_string("zstd"), ngx_string("dcb"),
-        ngx_string("dcz"), ngx_string("pack200-gzip"), ngx_string("compress"),
-        ngx_string("x-compress"), ngx_null_string
-    };
-    for (const ngx_str_t *c = codings; c->len; ++c) {
-        if (len == c->len && ngx_strncasecmp(start, c->data, c->len) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static ngx_uint_t
-ngx_http_modsecurity_contains_compression_coding(ngx_str_t value)
-{
-    u_char *pos = value.data;
-    const u_char *last = pos + value.len;
-    while (pos < last) {
-        while (pos < last && (*pos == ' ' || *pos == '\t' || *pos == ',')) {
-            ++pos;
-        }
-        u_char *start = pos;
-        while (pos < last && *pos != ' ' && *pos != '\t' && *pos != ',') {
-            ++pos;
-        }
-        if (ngx_http_modsecurity_is_compression_coding(start,
-                (size_t)(pos - start))) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static const ngx_table_elt_t *
-ngx_http_modsecurity_response_encoding(const ngx_http_request_t *r)
-{
-    static u_char header_name[] = "Content-Encoding";
-    const ngx_list_part_t *part = &r->headers_out.headers.part;
-    ngx_table_elt_t *data = part->elts;
-    ngx_uint_t i = 0;
-    const ngx_table_elt_t *h;
-
-    while ((h = ngx_http_modsecurity_next_header(&part, &data, &i)) != NULL) {
-        if (h->hash == 0 || h->key.data == NULL || h->value.data == NULL ||
-            h->key.len != sizeof(header_name) - 1U ||
-            ngx_strncasecmp(h->key.data, header_name,
-                sizeof(header_name) - 1U) != 0) {
-            continue;
-        }
-        if (ngx_http_modsecurity_contains_compression_coding(h->value)) {
-            return h;
-        }
-    }
-    return NULL;
-}
-
-static void
-ngx_http_modsecurity_prepare_response_encoding(ngx_http_request_t *r,
-    ngx_http_modsecurity_ctx_t *ctx)
-{
-    if (ngx_http_modsecurity_response_encoding(r) == NULL) {
-        r->filter_need_in_memory = 1;
-        return;
-    }
-    ctx->response_body_encoded = 1;
-    if (!r->header_only && r->method != NGX_HTTP_HEAD &&
-        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
-        r->headers_out.status != NGX_HTTP_NOT_MODIFIED) {
-        ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
-            "ModSecurity: response body not inspected due to Content-Encoding");
-    }
-}
-
-static ngx_int_t
-ngx_http_modsecurity_forward_subrequest_headers(ngx_http_request_t *r)
-{
-    if (ngx_http_modsecurity_get_module_ctx(r->main) != NULL) {
-        r->filter_need_in_memory = 1;
-    }
-    return ngx_http_next_header_filter(r);
-}
-"""
-V105_ENCODED_BUFFER = r"""
-    if (ctx->response_body_encoded) {
-        uintmax_t bytes = 0;
-        if (ngx_buf_in_memory(buffer)) {
-            if (buffer->pos == NULL || buffer->last == NULL ||
-                (uintptr_t)buffer->last < (uintptr_t)buffer->pos) {
-                return NGX_ERROR;
-            }
-            bytes = (uintmax_t)((uintptr_t)buffer->last - (uintptr_t)buffer->pos);
-        } else if (buffer->in_file) {
-            if (buffer->file_pos < 0 || buffer->file_last < buffer->file_pos ||
-                (buffer->file_last > buffer->file_pos && buffer->file == NULL)) {
-                return NGX_ERROR;
-            }
-            bytes = (uintmax_t)buffer->file_last - (uintmax_t)buffer->file_pos;
-        }
-        if (bytes > SIZE_MAX) {
-            return NGX_ERROR;
-        }
-        ctx->response_body_bytes_seen = msconnector_transaction_counter_add(
-            ctx->response_body_bytes_seen, (size_t)bytes);
-        if (bytes > 0) {
-            ctx->response_body_seen = 1;
-            ctx->response_body_truncated = 1;
-        }
-        return NGX_OK;
-    }
-"""
-V105_ENCODED_COMPLETION = r"""
-    if (ctx->response_body_encoded) {
-        /* Encoded bodies are deliberately not passed to the Engine. Do not
-         * emit a normal phase4_completion event claiming body inspection. */
-        if (retained != 0U || ctx->response_body_bytes_inspected != 0U ||
-            ctx->response_body_append_calls != 0U ||
-            native_result != 1 || ctx->contract.last_completed_phase !=
-                MSCONNECTOR_PHASE_RESPONSE_BODY) {
-            (void)msconnector_transaction_contract_fail(&ctx->contract,
-                MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE, 0U);
-            return NGX_ERROR;
-        }
-        return NGX_OK;
-    }
-
-"""
-V105_HEADER_SKIP = """        if (header->hash == 0 || header == r->headers_out.server ||
-            header == r->headers_out.date ||
-            (header == r->headers_out.last_modified &&
-             r->headers_out.last_modified_time != -1)) {
-            continue;
-        }
-"""
 V105_REQUEST_METADATA = """    if (r->method_name.len == 0U || r->unparsed_uri.len == 0U ||
         r->method_name.data == NULL || r->unparsed_uri.data == NULL) {
         return NGX_HTTP_BAD_REQUEST;
@@ -570,47 +417,10 @@ def use_v105_paths(repository: Path) -> None:
         replace_in_function(access, INITIALIZER_SIGNATURE, MAPPER_PROPAGATION,
                             V105_REQUEST_METADATA + MAPPER_PROPAGATION)
     use_location_collection(repository)
-    header = repository / HEADER_FILTER_SOURCE
-    body = repository / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c"
-    if "ngx_http_modsecurity_prepare_response_encoding" in header.read_text(encoding="utf-8"):
-        return
-    header_sig = "ngx_int_t\nngx_http_modsecurity_header_filter(ngx_http_request_t *r)"
-    allow_sig = "static ngx_int_t\nngx_http_modsecurity_allow_response_headers"
-    release_sig = "ngx_int_t\nngx_http_modsecurity_release_response_headers"
-    insert_before_signature(header, allow_sig, V105_HEADER_HELPERS)
-    replace_in_function(header, header_sig, "    ctx = ngx_http_modsecurity_get_module_ctx(r);",
-        "    if (r != r->main) {\n        return ngx_http_modsecurity_forward_subrequest_headers(r);\n    }\n"
-        "    ctx = ngx_http_modsecurity_get_module_ctx(r);")
-    replace_in_function(header, header_sig, "    r->filter_need_in_memory = 1;",
-        "    ngx_http_modsecurity_prepare_response_encoding(r, ctx);\n    ngx_http_clear_accept_ranges(r);")
-    replace_in_function(header, COLLECTION_SIGNATURE, "        key = header->key;",
-        V105_HEADER_SKIP + "        key = header->key;")
-    replace_in_function(header, allow_sig, "if (r == r->main", "if (!ctx->response_body_encoded && r == r->main")
-    for signature in (allow_sig, release_sig):
-        replace_in_function(header, signature, "return ngx_http_next_header_filter(r);",
-                            "return ngx_http_modsecurity_forward_headers(r, ctx);")
-    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_append_response_body_buffer",
-        "    if (ngx_buf_in_memory(buffer)) {", V105_ENCODED_BUFFER + "    if (ngx_buf_in_memory(buffer)) {")
-    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_phase4_log_native_completion",
-        "    if (!ngx_http_modsecurity_phase4_counters_valid", V105_ENCODED_COMPLETION +
-        "    if (!ngx_http_modsecurity_phase4_counters_valid")
-    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_process_response_body_chain",
-        "            chain->buf->last_in_chain;", "            (r != r->main && chain->buf->last_in_chain);")
-    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_discard_replaced_response_body",
-        "if (ctx->replacement_body_terminal_sent ||", "if (ctx->replacement_page_pending || ctx->replacement_body_terminal_sent ||")
-
-
-def holds_responses() -> bool:
-    """Whether the bound Parent waits for Phase 4 with up to 64 KiB of a response."""
-    body = NGINX / "src/ngx_http_modsecurity_body_filter.c"
-    return "ngx_http_modsecurity_hold_response(" in body.read_text(encoding="utf-8")
 
 
 class NginxCommonAdoptionCheckerTests(unittest.TestCase):
     def test_native_streaming_dispatch_rejects_reintroduced_hold_and_early_eos(self) -> None:
-        from modsecurity_connector_tests.c_source_contract import nginx_streams_responses
-        if not nginx_streams_responses(ROOT):
-            self.skipTest("bound Parent uses the historical scheduling contract")
         cases = (
             ("body_filter", "ngx_int_t\nngx_http_modsecurity_body_filter(",
              "status > NGX_OK && !r->header_sent", "status > NGX_OK"),
@@ -620,9 +430,13 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
              "r->upstream->cacheable = 0;", "r->upstream->cacheable = 1;"),
             ("header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers(",
              "return ngx_http_modsecurity_forward_headers(r, ctx);", "return NGX_OK;"),
+            ("header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers(",
+             "return ngx_http_modsecurity_forward_headers(r, ctx);", "return ngx_http_next_header_filter(r);"),
+            ("header_filter", "static ngx_int_t\nngx_http_modsecurity_handle_response_header_intervention(",
+             "disposition == MSCONNECTOR_NGINX_INTERVENTION_ALLOW", "1"),
         )
         for leaf, signature, old, new in cases:
-            with self.subTest(leaf=leaf, mutation=old):
+            with self.subTest(leaf=leaf, mutation=old, replacement=new):
                 def mutate(repository, leaf=leaf, signature=signature, old=old, new=new):
                     replace_in_function(repository / f"connectors/nginx/src/ngx_http_modsecurity_{leaf}.c",
                                         signature, old, new)
@@ -675,7 +489,7 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn(f"FAIL: {message}", result.stdout.splitlines())
 
-    def test_v105_adoption_preserves_legacy_and_new_routes(self) -> None:
+    def test_v105_adoption_preserves_the_reviewed_routes(self) -> None:
         result = self._run_checker(use_v105_paths)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -711,157 +525,9 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
         )
         self.assertIn(f"PASS: {RULE_ID_CONTRACT_MESSAGE}", result.stdout)
 
-    def test_precommit_const_request_has_identical_checker_result(self) -> None:
-        if holds_responses():
-            self.skipTest("bound Parent replaced the first-chain decision by the response hold")
-        if nginx_streams_responses(connector_root()):
-            self.skipTest("bound Parent decides no first chain")
-
-        def signature(with_const):
-            def mutate(repo):
-                path = repo / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c"
-                source = path.read_text(encoding="utf-8")
-                start, end = function_bounds(source,
-                    "static int\nngx_http_modsecurity_complete_first_response_chain")
-                original = source[start:end]
-                mutable = "ngx_http_modsecurity_complete_first_response_chain(ngx_http_request_t *r,"
-                qualified = "ngx_http_modsecurity_complete_first_response_chain(const ngx_http_request_t *r,"
-                normalized = original.replace(qualified, mutable, 1)
-                self.assertEqual(normalized.count(mutable), 1)
-                changed = normalized.replace(mutable, qualified, 1) if with_const else normalized
-                path.write_text(source[:start] + changed + source[end:], encoding="utf-8")
-            return mutate
-        mutable = self._run_checker(signature(False))
-        qualified = self._run_checker(signature(True))
-        self.assertEqual(mutable.returncode, 0, mutable.stdout + mutable.stderr)
-        self.assertEqual(qualified.returncode, 0, qualified.stdout + qualified.stderr)
-        self.assertEqual(mutable.stdout, qualified.stdout)
-
-    def test_bounded_precommit_admission_and_streaming_guards_are_required(self) -> None:
-        body = NGINX / "src/ngx_http_modsecurity_body_filter.c"
-        if "phase4_precommit_active" not in body.read_text(encoding="utf-8"):
-            self.skipTest("bound Parent uses the legacy direct-only path")
-        if holds_responses():
-            self.skipTest("bound Parent replaced the first-chain decision by the response hold")
-        message = "NGINX response-body filter retains only the direct prepared chain path"
-        mutations = (
-            ("pending intervention reset", "header_filter", "ngx_int_t\nngx_http_modsecurity_header_filter(ngx_http_request_t *r)", "        ctx->response_headers_pending = 0;", ""),
-            ("pending repeat header", "header_filter", "ngx_int_t\nngx_http_modsecurity_header_filter(ngx_http_request_t *r)", "return ctx->response_headers_pending ? NGX_OK\n            : ngx_http_next_header_filter(r);", "return ngx_http_next_header_filter(r);"),
-            ("local origin", "header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "r->upstream == NULL", "1"),
-            ("positive length", "header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "r->headers_out.content_length_n > 0", "1"),
-            ("bounded length", "header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "r->headers_out.content_length_n <= 65536", "1"),
-            ("HEAD exclusion", "header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "r->method != NGX_HTTP_HEAD", "1"),
-            ("off default", "header_filter", "static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF", "1"),
-            ("complete first chain", "body_filter", "static int\nngx_http_modsecurity_complete_first_response_chain", "terminal && total == r->headers_out.content_length_n", "terminal"),
-            ("main terminal", "body_filter", "static int\nngx_http_modsecurity_complete_first_response_chain", "(chain->buf->last_in_chain && !chain->buf->last_buf)", "0"),
-            ("prefix streaming", "body_filter", "static ngx_int_t\nngx_http_modsecurity_process_response_body_chain", "if (!ctx->phase4_precommit_active)", "if (0)"),
-            ("release streaming headers", "body_filter", "ngx_int_t\nngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)", "status = ngx_http_modsecurity_release_response_headers(r, ctx);", "status = NGX_OK;"),
-            ("native terminal response", "body_filter", "ngx_int_t\nngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)", "return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,\n                status);", "return status;"),
-        )
-        for name, leaf, signature, old, new in mutations:
-            with self.subTest(boundary=name):
-                self._assert_rejected(lambda repo, leaf=leaf, signature=signature, old=old, new=new:
-                    replace_in_function(repo / f"connectors/nginx/src/ngx_http_modsecurity_{leaf}.c",
-                                        signature, old, new), message)
-
-    def test_response_hold_boundaries_are_required(self) -> None:
-        if not holds_responses():
-            self.skipTest("bound Parent decides only for a complete first chain")
-        message = "NGINX response-body filter retains only the direct prepared chain path"
-        allow = "static ngx_int_t\nngx_http_modsecurity_allow_response_headers"
-        streams = "static ngx_uint_t\nngx_http_modsecurity_response_streams"
-        header = "ngx_int_t\nngx_http_modsecurity_header_filter(ngx_http_request_t *r)"
-        redirect = "ngx_int_t\nngx_http_modsecurity_send_redirect"
-        prefix = "static ngx_int_t\nngx_http_modsecurity_forward_response_body_prefix"
-        length = "static ngx_uint_t\nngx_http_modsecurity_response_length_reached"
-        chain = "static ngx_int_t\nngx_http_modsecurity_process_response_body_chain"
-        copy = "static ngx_int_t\nngx_http_modsecurity_hold_response_buffer"
-        hold = "static ngx_int_t\nngx_http_modsecurity_hold_response("
-        aborted = "static ngx_uint_t\nngx_http_modsecurity_upstream_aborted"
-        pending = "static ngx_int_t\nngx_http_modsecurity_pending_response"
-        main = "static ngx_int_t\nngx_http_modsecurity_release_main_response"
-        body = "ngx_int_t\nngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)"
-        mutations = (
-            ("pending intervention reset", "header_filter", header, "        ctx->response_headers_pending = 0;", ""),
-            ("pending repeat header", "header_filter", header, "return ctx->response_headers_pending ? NGX_OK\n            : ngx_http_next_header_filter(r);", "return ngx_http_next_header_filter(r);"),
-            ("bounded length", "header_filter", allow, "(off_t)MSCONNECTOR_RESPONSE_HOLD_LIMIT", "r->headers_out.content_length_n"),
-            ("HEAD exclusion", "header_filter", allow, "r->method != NGX_HTTP_HEAD", "1"),
-            ("streamed responses", "header_filter", allow, "!ngx_http_modsecurity_response_streams(r)", "1"),
-            ("upgraded connection", "header_filter", streams, "u->upgrade", "0"),
-            ("tunnel", "header_filter", streams, "r->method == NGX_HTTP_CONNECT", "0"),
-            ("redirect body", "header_filter", redirect, "ctx->response_replaced = 1;", ""),
-            ("slow client", "body_filter", prefix, "prefix_ret != NGX_OK && prefix_ret != NGX_AGAIN", "prefix_ret != NGX_OK"),
-            ("known length", "body_filter", length, "ctx->response_body_bytes_seen ==", "0 =="),
-            ("prefix streaming", "body_filter", chain, "if (!ctx->phase4_precommit_active)", "if (0)"),
-            ("short file read", "body_filter", copy, "source->file_pos) != (ssize_t)length", "source->file_pos) < 0"),
-            ("hold limit", "body_filter", hold, "MSCONNECTOR_RESPONSE_HOLD_LIMIT - total", "SIZE_MAX"),
-            ("end of the held response", "body_filter", hold, "ctx->held_response_tail->buf->last_buf = 1;", ""),
-            ("aborted backend", "body_filter", aborted, "r->upstream->peer.connection == NULL", "0"),
-            ("answer for an aborted backend", "body_filter", pending, "NGX_HTTP_BAD_GATEWAY", "NGX_HTTP_OK"),
-            ("failed hold", "body_filter", pending, "MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR", "MSCONNECTOR_TRANSACTION_ERROR_NONE"),
-            ("held main response", "body_filter", main, "return status == NGX_ERROR || status > NGX_OK ? NGX_ERROR : NGX_OK;", "return NGX_OK;"),
-            ("subrequest order", "body_filter", body, "r != r->main && in != NULL", "0"),
-            ("native terminal response", "body_filter", body, "return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,\n                status);", "return status;"),
-        )
-        for name, leaf, signature, old, new in mutations:
-            with self.subTest(boundary=name):
-                self._assert_rejected(lambda repo, leaf=leaf, signature=signature, old=old, new=new:
-                    replace_in_function(repo / f"connectors/nginx/src/ngx_http_modsecurity_{leaf}.c",
-                                        signature, old, new), message)
-
-    def test_precommit_streaming_only_gate_accepts_exact_shape(self) -> None:
-        source = NGINX / "src/ngx_http_modsecurity_header_filter.c"
-        if "ngx_http_modsecurity_allow_response_headers" not in source.read_text(encoding="utf-8"):
-            self.skipTest("bound Parent uses the legacy direct-only path")
-        signature = "static ngx_int_t\nngx_http_modsecurity_allow_response_headers"
-        if nginx_streams_responses(connector_root()):
-            # Native scheduling has no gate: any other result breaks the contract.
-            for replacement in ("return NGX_OK;", "return ngx_http_next_header_filter(r);"):
-                with self.subTest(streaming=replacement):
-                    self._assert_rejected(
-                        lambda repo, replacement=replacement: replace_in_function(
-                            repo / "connectors/nginx/src/ngx_http_modsecurity_header_filter.c",
-                            signature, "return ngx_http_modsecurity_forward_headers(r, ctx);",
-                            replacement),
-                        "NGINX response-body filter retains only the direct prepared chain path",
-                    )
-            return
-        mode = ("!ngx_http_modsecurity_response_streams(r)" if holds_responses()
-                else "mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF")
-        gate = "!mcf->phase4_streaming_only &&\n        "
-        source_text = source.read_text(encoding="utf-8")
-        start, end = function_bounds(source_text, signature)
-        current = gate + mode if gate + mode in source_text[start:end] else mode
-
-        def mutate(repo, replacement):
-            replace_in_function(
-                repo / "connectors/nginx/src/ngx_http_modsecurity_header_filter.c",
-                signature, current, replacement,
-            )
-
-        v105 = "!ctx->response_body_encoded" in source_text[start:end]
-        equivalents = (gate + mode,) if v105 else (mode, gate + mode)
-        for equivalent in equivalents:
-            with self.subTest(equivalent=equivalent):
-                result = self._run_checker(lambda repo: mutate(repo, equivalent))
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-        for invalid in ((mode,) if v105 else ()) + (
-            gate.removeprefix("!") + mode,
-            gate.replace("&&", "||") + mode,
-            gate + "1",
-        ):
-            with self.subTest(invalid=invalid):
-                self._assert_rejected(
-                    lambda repo: mutate(repo, invalid),
-                    "NGINX response-body filter retains only the direct prepared chain path",
-                )
-
-    def test_bounded_precommit_symbols_cannot_be_macro_redefined(self) -> None:
-        symbols = ["phase4_precommit_active", "response_headers_pending", "phase4_streaming_only", "ngx_buf_size", "MSCONNECTOR_PHASE4_MODE_OFF"]
-        if holds_responses():
-            symbols += ["ngx_http_modsecurity_hold_response", "ngx_http_modsecurity_pending_response"]
-        for symbol in symbols:
+    def test_checked_response_body_symbols_cannot_be_macro_redefined(self) -> None:
+        for symbol in ("response_body_encoded", "response_headers_forwarded", "ngx_buf_size",
+                       "ngx_http_modsecurity_allow_response_headers", "MSCONNECTOR_PHASE4_MODE_OFF"):
             with self.subTest(symbol=symbol):
                 self._assert_rejected(lambda repo, symbol=symbol:
                     prepend_directive(repo / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c",
@@ -878,88 +544,6 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
                 "#define MSCONNECTOR_DEFAULT_PHASE4_MODE MSCONNECTOR_PHASE4_MODE_SAFE"), encoding="utf-8")
         self._assert_rejected(mutate,
             "NGINX critical macro inputs reject aliases of checked lifecycle and response-body controls")
-
-    def test_legacy_direct_only_path_remains_accepted(self) -> None:
-        def legacy(repo):
-            body = repo / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c"
-            header = repo / "connectors/nginx/src/ngx_http_modsecurity_header_filter.c"
-            text = body.read_text(encoding="utf-8")
-            if "phase4_precommit_active" not in text:
-                return
-            def rewrite(text, signature, replacement=""):
-                start, end = function_bounds(text, signature)
-                return text[:start] + replacement + text[end:]
-            text = rewrite(text, "ngx_int_t\nngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)",
-                """ngx_int_t
-ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
-{
-    ngx_http_modsecurity_ctx_t *ctx;
-    ngx_int_t status;
-    status = ngx_http_modsecurity_prepare_response_body_filter(r, in, &ctx);
-    if (status == NGX_DONE) {
-        return ngx_http_modsecurity_discard_replaced_response_body(r, ctx, in);
-    }
-    if (status == NGX_DECLINED) {
-        return ngx_http_next_body_filter(r, in);
-    }
-    if (status != NGX_OK) {
-        return status;
-    }
-    return ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
-}""")
-            if "ngx_http_modsecurity_hold_response(" in text:
-                for signature in (
-                        "static ngx_uint_t\nngx_http_modsecurity_response_length_reached",
-                        "static ngx_buf_t *\nngx_http_modsecurity_held_response_room",
-                        "static ngx_int_t\nngx_http_modsecurity_hold_response_buffer",
-                        "static ngx_int_t\nngx_http_modsecurity_hold_response(",
-                        "static ngx_uint_t\nngx_http_modsecurity_upstream_aborted",
-                        "static ngx_int_t\nngx_http_modsecurity_pending_response",
-                        "static ngx_int_t\nngx_http_modsecurity_release_main_response"):
-                    text = rewrite(text, signature)
-                text = text.replace(" ||\n            ngx_http_modsecurity_response_length_reached(r, ctx)", "", 1)
-            else:
-                text = rewrite(text, "static int\nngx_http_modsecurity_complete_first_response_chain")
-            # The late policy of a held response goes together with the hold.
-            safe_release = "    /* A complete held Safe response still owns its pending headers."
-            if safe_release in text:
-                start = text.index(safe_release)
-                text = text[:start] + text[text.index("    *forwarded = 1;", start):]
-                text = rewrite(text, "    if (ctx != NULL && ctx->phase4_precommit_active && !r->header_sent &&")
-                for held, streamed in (
-                        ("held_rule = ctx != NULL && ctx->phase4_precommit_active && !r->header_sent;", "held_rule = 0;"),
-                        ("(r->header_sent || ctx->phase4_precommit_active)", "r->header_sent")):
-                    self.assertEqual(text.count(held), 1, held)
-                    text = text.replace(held, streamed)
-            text = text.replace("!ctx->phase4_precommit_active &&", "")
-            text = text.replace("        if (!ctx->phase4_precommit_active) {\n", "")
-            text = text.replace("                return ret;\n            }\n        }\n        ret = ngx_http_modsecurity_finalize_terminal_response_body", "                return ret;\n            }\n        ret = ngx_http_modsecurity_finalize_terminal_response_body", 1)
-            text = text.replace("""    if (ctx->response_headers_pending) {
-        ngx_int_t header_result = ngx_http_modsecurity_release_response_headers(r,
-            ctx);
-        if (header_result == NGX_ERROR || header_result > NGX_OK) {
-            return header_result;
-        }
-    }
-""", "", 1)
-            if "if (ctx->response_body_encoded)" in text:
-                for name in ("append_response_body_buffer", "phase4_log_native_completion"):
-                    start, end = function_bounds(text, "static ngx_int_t\nngx_http_modsecurity_" + name)
-                    function_text = text[start:end]
-                    guard_start, guard_end = function_bounds(function_text, "    if (ctx->response_body_encoded)")
-                    text = text[:start] + function_text[:guard_start] + function_text[guard_end:] + text[end:]
-            body.write_text(text, encoding="utf-8")
-            text = header.read_text(encoding="utf-8")
-            text = text.replace("    ngx_http_modsecurity_prepare_response_encoding(r, ctx);", "    r->filter_need_in_memory = 1;")
-            text = text.replace("    ngx_http_clear_accept_ranges(r);", "")
-            for signature in ("static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "ngx_int_t\nngx_http_modsecurity_release_response_headers"):
-                text = rewrite(text, signature)
-            text = text.replace("return ngx_http_modsecurity_allow_response_headers(r, ctx);", "return ngx_http_next_header_filter(r);")
-            text = text.replace("        ctx->response_headers_pending = 0;\n", "")
-            text = text.replace("return ctx->response_headers_pending ? NGX_OK\n            : ngx_http_next_header_filter(r);", "return ngx_http_next_header_filter(r);")
-            header.write_text(text, encoding="utf-8")
-        result = self._run_checker(legacy)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_response_observation_saturation_and_type_guards_are_required(self) -> None:
         message = "NGINX preserves checked response accounting without a connector-owned inspection limit"

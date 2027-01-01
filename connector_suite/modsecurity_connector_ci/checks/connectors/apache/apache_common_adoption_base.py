@@ -23,7 +23,6 @@ mapper_h = read(SRC / "msc_apache_mapper.h") if (SRC / "msc_apache_mapper.h").ex
 mapper_c = read(SRC / "msc_apache_mapper.c") if (SRC / "msc_apache_mapper.c").exists() else ""
 apache_text = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in SRC.glob("*.c")) + "\n" + "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in SRC.glob("*.h"))
 docs_text = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in [APACHE / "README.md", APACHE / "README.de.md", source_path('docs/connectors/apache.md', root=ROOT), source_path('reports/audits/architecture-and-evidence.md', root=ROOT)] if p.exists())
-DISCARD_RESPONSE_BRIGADE_CALL = "msc_discard_response_brigade(msr);"
 RC_NOT_SUCCESS = "if (rc != APR_SUCCESS)"
 
 
@@ -379,18 +378,6 @@ phase4_release_helper = source_section(
     "apr_status_t phase4_terminal_guard_filter",
 )
 output_filter_c = filters_c.split("apr_status_t output_filter", 1)[1]
-phase4_hold_condition = function_section(filters_c, "apache_phase4_holds_response")
-phase4_hold_helper = function_section(filters_c, "apache_phase4_hold_brigade")
-
-
-def phase4_splits_at_eos(text: str) -> bool:
-    """Forward every brigade before EOS and decide with the EOS fragment."""
-    return (
-        "if (eos_bucket == NULL)\n    {\n        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);\n    }" in text
-        and "apr_brigade_split_ex(bb_in, eos_bucket, NULL)" in text
-        and "APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in)" in text
-        and "apache_output_filter_finish_response(msr, conf, f," in text
-    )
 
 
 def phase4_decides_before_last_data(text: str) -> bool:
@@ -414,40 +401,11 @@ def phase4_forwards_every_brigade(text: str) -> bool:
     """Forward each inspected brigade at once and keep none for a later call."""
     return (
         phase4_decides_before_last_data(text)
-        and "apache_phase4_holds_response" not in filters_c
         and "apr_bucket_brigade" not in config_h
         and "ap_save_brigade(" not in text
     )
 
 
-def phase4_holds_until_eos(text: str) -> bool:
-    """Hold up to 64 KiB and never forward data that arrives with EOS early."""
-    return (
-        tokens_in_order(
-            text,
-            "if (eos_bucket == NULL && apache_phase4_holds_response(msr, r))",
-            "rc = apache_phase4_hold_brigade(msr, r, bb_in);",
-            "return rc == APR_SUCCESS ? APR_SUCCESS",
-            ": apache_phase4_fail_closed(msr, f, bb_in,",
-            "apache_phase4_take_held_brigade(msr, bb_in);",
-            "if (eos_bucket == NULL)",
-        )
-        and phase4_decides_before_last_data(text)
-        and "apr_bucket_brigade *brigade;" in config_h
-        and DISCARD_RESPONSE_BRIGADE_CALL in filters_c
-        and DISCARD_RESPONSE_BRIGADE_CALL in utils_c
-        and tokens_in_order(
-            phase4_hold_condition,
-            "apache_phase4_response_committed(msr, r)",
-            "msr->response_body_bytes_seen > MSCONNECTOR_RESPONSE_HOLD_LIMIT",
-            "r->method_number == M_CONNECT",
-            "msconnector_response_hold_exempt_type(type,",
-            "return 0;",
-            "return apache_response_announced_length(r) <=",
-            "(apr_off_t)MSCONNECTOR_RESPONSE_HOLD_LIMIT;",
-        )
-        and "ap_pass_brigade(" not in phase4_hold_helper
-    )
 intervention_action_mapper = source_section(
     module_c,
     "static msconnector_transaction_decision_kind apache_intervention_decision_kind",
@@ -550,8 +508,7 @@ checks.extend([
         and "apache_phase4_release_response_brigade" in filters_c
         and "apache_phase4_normalize_response_brigade" in filters_c
         and "APR_BUCKET_IS_FLUSH(bucket)" in filters_c
-        and (phase4_splits_at_eos(output_filter_c) or phase4_holds_until_eos(output_filter_c)
-             or phase4_forwards_every_brigade(output_filter_c))
+        and phase4_forwards_every_brigade(output_filter_c)
         and "ap_save_brigade(" not in filters_c
         and "msconnector_body_limit_plan_chunk" not in phase4_append_helper
         and phase4_append_observation_contract(filters_c)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import re
 
 
@@ -30,13 +29,6 @@ def optional_functions(source: str, *names: str) -> str:
         for name in names
         if re.search(rf"^\w[^;\n]*\b{re.escape(name)}\s*\(", source, re.MULTILINE)
     )
-
-
-def nginx_streams_responses(root: Path) -> bool:
-    """The selected NGINX declares its native-scheduling configuration contract."""
-    header = root / "connectors/nginx/src/ngx_http_modsecurity_common.h"
-    return bool(re.search(r"^#define\s+NGX_HTTP_MODSECURITY_PHASE4_STREAMING\s+1$",
-                          header.read_text(), re.MULTILINE))
 
 
 def matching_delimiter(source: str, opening: int, left: str, right: str) -> int:

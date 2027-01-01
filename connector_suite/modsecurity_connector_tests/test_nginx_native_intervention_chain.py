@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 ROOT = connector_root()
 NATIVE = source_path('connectors/nginx/src', root=ROOT)
@@ -102,8 +102,8 @@ typedef struct {
     ngx_int_t last_intervention_status;
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
     int phase4_processed, phase4_headers_checked, phase4_intervention, phase4_strict_abort;
-    int phase4_terminal_error_started, phase4_terminal_error_emitting, phase4_precommit_active;
-    int response_committed, response_body_seen, response_headers_pending;
+    int phase4_terminal_error_started, phase4_terminal_error_emitting;
+    int response_committed, response_body_seen;
     int request_intervention_pending;
     ModSecurityIntervention pending_request_intervention;
     ngx_int_t ended_status;
@@ -120,10 +120,6 @@ enum { NGX_OK = 0, NGX_ERROR = -1, NGX_DECLINED = -5, NGX_LOG_ERR = 4, NGX_LOG_W
        NGX_HTTP_REQUEST_ENTITY_TOO_LARGE = 413, NGX_HTTP_INTERNAL_SERVER_ERROR = 500,
        NGX_HTTP_GATEWAY_TIME_OUT = 504 };
 static int ngx_http_modsecurity_module;
-static ngx_int_t ngx_http_modsecurity_abort_held_connection(ngx_http_request_t *r) {
-    r->connection->error = 1;
-    return NGX_OK;
-}
 static ngx_http_modsecurity_ctx_t context;
 static ngx_http_modsecurity_conf_t config;
 static int raw_result, phase_result = 1, append_result = 1, disruptive = 1, use_redirect;
@@ -312,9 +308,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[5], "sink-error") == 0) { sink_result = NGX_ERROR; }
     if (strcmp(argv[5], "native-error") == 0) { phase_result = 0; }
     if (!prepare_context(request.header_sent)) { return 3; }
-    if (strcmp(argv[2], "held") == 0) {
-        context.phase4_precommit_active = 1;
-        context.response_headers_pending = 1;
+    if (strcmp(argv[2], "delayed") == 0) {
         context.response_body_bytes_seen = 1024U;
     }
     context.modsec_transaction = strcmp(argv[5], "missing-transaction") == 0 ? NULL : &transaction;
@@ -356,14 +350,10 @@ class NativeInterventionChainTests(unittest.TestCase):
         for path, functions in FUNCTIONS.items():
             source = (NATIVE / path).read_text(encoding="utf-8")
             definitions.extend("static " + result_type + "\n" + function_definition(source, name)
-                               for result_type, name in functions
-                               if name != "ngx_http_modsecurity_phase4_abort_action" or name in source)
+                               for result_type, name in functions)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         fixture = directory / "chain.c"
-        preamble = PREAMBLE
-        if nginx_streams_responses(ROOT):
-            preamble = preamble.replace(function_definition(preamble, "ngx_http_modsecurity_abort_held_connection"), "")
-        fixture.write_text(preamble + declarations + "\n" + "\n".join(definitions) + MAIN, encoding="utf-8")
+        fixture.write_text(PREAMBLE + declarations + "\n" + "\n".join(definitions) + MAIN, encoding="utf-8")
         cls.binary = directory / "chain"
         sources = ("transaction_state.c", "decision_action.c", "intervention.c", "block_statuses.c",
                    "http_status.c", "late_intervention.c", "rule_id.c")
@@ -396,21 +386,17 @@ class NativeInterventionChainTests(unittest.TestCase):
     def test_delayed_headers_preserve_native_dispatch_in_safe_and_strict(self):
         for mode, scenario in itertools.product(("safe", "strict"), ("normal", "redirect")):
             with self.subTest(mode=mode, scenario=scenario):
-                result = self.case(mode=mode, commitment="held", scenario=scenario)
-                if nginx_streams_responses(ROOT):
-                    self.assertEqual(result["result"], 302 if scenario == "redirect" else 403)
-                    self.assertEqual(result["redirects"], scenario == "redirect")
-                    self.assertEqual(result["forwards"], 0)
-                    self.assertEqual(result["cause"], "none")
-                else:
-                    self.assertEqual(result["result"], 0 if mode == "safe" else -1)
-                    self.assertEqual(result["actual"], "log_only" if mode == "safe" else "abort_connection")
+                result = self.case(mode=mode, commitment="delayed", scenario=scenario)
+                self.assertEqual(result["result"], 302 if scenario == "redirect" else 403)
+                self.assertEqual(result["redirects"], scenario == "redirect")
+                self.assertEqual(result["forwards"], 0)
+                self.assertEqual(result["cause"], "none")
                 self.assertEqual(result["cleanup"], 1)
 
-    def test_complete_held_off_keeps_native_deny_and_redirect_dispatch(self):
+    def test_delayed_headers_in_off_keep_native_deny_and_redirect_dispatch(self):
         for scenario in ("normal", "redirect"):
             with self.subTest(scenario=scenario):
-                result = self.case(mode="off", commitment="held", scenario=scenario)
+                result = self.case(mode="off", commitment="delayed", scenario=scenario)
                 self.assertEqual(result["result"], 302 if scenario == "redirect" else 403)
                 self.assertEqual(result["redirects"], scenario == "redirect")
                 self.assertEqual(result["cleanup"], 1)
@@ -456,8 +442,7 @@ class NativeInterventionChainTests(unittest.TestCase):
         # Phase-4 log names the rule once before the failure is recorded.
         self.assertEqual(result["events"], 1)
         self.assertEqual(result["forwards"], 0)
-        if nginx_streams_responses(ROOT):
-            self.assertEqual(result["cause"], "none")
+        self.assertEqual(result["cause"], "none")
 
     def test_before_commit_preserves_real_status_and_redirect(self):
         for mode, scenario in itertools.product(("off", "safe", "strict"), ("normal", "redirect")):

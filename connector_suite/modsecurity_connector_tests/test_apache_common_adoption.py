@@ -83,14 +83,11 @@ class ApacheAdoptionCheckBatchingTests(unittest.TestCase):
             else:
                 normalized.append(node)
         tree.body = normalized
-        # Pin the current reviewed checker, including the 8f7c8b1c hold/EOS
-        # predicates and the earlier source-context/style migrations. The old
-        # fingerprint predated those changes. Python 3.14 and 3.15 produce this
-        # same normalized AST; keep predicate/message/order mutations below.
-        # Last reviewed change (CR-20270101-phase4-without-response-hold): the
-        # Phase 4 predicate also accepts a filter that keeps no response data.
+        # Pin the current reviewed checker. Last reviewed change
+        # (CR-20270101-remove-old-response-hold): the output filter forwards
+        # every inspected brigade; no earlier output path is accepted.
         digest = hashlib.sha256(reviewed_ast_dump(tree).encode()).hexdigest()
-        self.assertEqual(digest, "03bbadf14d064fec8cf2e9a18f8dc8158e7c5e584c56c41e24e425e01d981209")
+        self.assertEqual(digest, "6c86c5abaa61fe605bbe29a373231e988c6fdf6812eca3426287f1d6ba3d3ee9")
 
     def test_reviewed_dump_retains_every_semantic_change(self) -> None:
         source = "checks.append((predicate == 1, 'first'))\nchecks.append((other, 'second'))"

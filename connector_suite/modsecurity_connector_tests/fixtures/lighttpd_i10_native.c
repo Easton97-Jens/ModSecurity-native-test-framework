@@ -8,12 +8,6 @@
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 #include "connectors/profile_registry.h"
 #include "msconnector/late_intervention.h"
-/* Only a Connector that still holds responses back ships this header. */
-#if defined(__has_include)
-#if __has_include("msconnector/response_hold.h")
-#include "msconnector/response_hold.h"
-#endif
-#endif
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
