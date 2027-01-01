@@ -55,6 +55,27 @@ def manifest(version="3.15.7"):
 
 
 class UpdaterReadinessTests(unittest.TestCase):
+    def test_publishers_accept_only_the_current_framework_repository(self):
+        current = "Easton97-Jens/ModSecurity-native-test-framework"
+        former = "Easton97-Jens/ModSecurity-test-Framework"
+        gates = {
+            "check-python-version.yml": CHECKER.python_version_publisher_gate_errors,
+            "check-common-versions.yml": lambda path, publish: (
+                CHECKER._common_version_publish_required_errors(
+                    path, publish, "", yaml.safe_dump(publish)
+                )
+            ),
+        }
+        for name, gate in gates.items():
+            path = ROOT / ".github/workflows" / name
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertEqual(text.count(f"github.repository == '{current}'"), 1)
+                publish = yaml.safe_load(text)["jobs"]["publish"]
+                accepted = gate(path, publish)
+                publish["if"] = publish["if"].replace(current, former)
+                self.assertEqual(len(gate(path, publish)), len(accepted) + 1)
+
     def test_silent_generator_results_satisfy_unchanged_reconciler(self):
         consumer = MAINTENANCE._load_module(
             ROOT, "reconcile-common-version-review-issues.py", "readiness_reconciler"
