@@ -42,6 +42,7 @@ Requirements for functions without a product caller are removed. Tests that reac
 - `active_header_case.c`, `run-active-header-case.sh`, `active-cases.json`
 - `event_json_query_redaction_test.c`, `event_json_utf8_smoke.c`, `test_resource_limits_hard_caps.c`, `transaction_phase_contract_test.c`, `transaction_runtime_events_test.c`
 - `test_pr382_decision_safety.py`, `test_sonar_reliability_contract.py`
+- `connector_action_pins.py`, `test_connector_action_pins.py`: reviewed amendment for the common structure action, bound to its exact new bytes
 - C standards checks for Apache, HAProxy and NGINX, `adapter_metadata.py`, `write_smoke_result.py`, the common structure action
 - `test-selection-archive.generated.json` and the inventory bindings, regenerated with their tools
 
@@ -55,6 +56,7 @@ Requirements for functions without a product caller are removed. Tests that reac
 | header fuzz harness, 60,000 random inputs with AddressSanitizer and UndefinedBehaviorSanitizer, both Connectors | 0 | no finding | None |
 | `python -m unittest`, 160 test modules, Connector without the unused functions | 1 | 126 modules pass; the same failures as the unchanged Framework with the current Connector | None |
 | the same modules, current Connector | 1 | one additional failure in `test_c_cpp_diagnostics`, see limitations | None |
+| the 24 targets of `make lint`, run one by one | 1 | 23 pass; two tests in `test-live-matrix-contract` fail here with and without this change | None |
 | `make check-documentation test-change-record-contract` | 0 | pass | None |
 
 ## Security impact

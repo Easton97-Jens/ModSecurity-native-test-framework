@@ -41,6 +41,12 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
         "reason": "Bind the guard, protected base identity and candidate checkout to the current Connector repository name.",
         "change_record": "CR-20261231-connector-repository-name",
     },
+    ".github/actions/connector-ci/test-common/common-structure/action.yml": {
+        "baseline_sha256": "994b7c995961d9be71fafc55ff95fc1fb171308e330e0a2b4be62da039c52285",
+        "current_sha256": "15c6273268f7458fd6de3d3436843a2acea30f2bae3330e8cca2ee501c974dfd",
+        "reason": "Do not require Common files that no connector uses. Jobs, credentials, action pins and the remaining checks are unchanged.",
+        "change_record": "CR-20261231-drop-unused-common-checks",
+    },
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml": {
         "baseline_sha256": "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
         "current_sha256": "7debcbce070b0ffa06a6708f5ad2268798b8cef88e814e2c433148b6e7bb8bb0",

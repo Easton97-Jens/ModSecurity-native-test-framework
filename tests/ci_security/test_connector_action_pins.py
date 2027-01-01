@@ -246,6 +246,12 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ),
         }
         reviewed[
+            ".github/actions/connector-ci/test-common/common-structure/action.yml"
+        ] = (
+            "994b7c995961d9be71fafc55ff95fc1fb171308e330e0a2b4be62da039c52285",
+            "15c6273268f7458fd6de3d3436843a2acea30f2bae3330e8cca2ee501c974dfd",
+        )
+        reviewed[
             ".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml"
         ] = (
             "e9e165a97f5e19c3f538a3a35de6c51757b596f6a31280edb481aea4c2dcb91e",

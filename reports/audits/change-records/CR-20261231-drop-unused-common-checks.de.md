@@ -42,6 +42,7 @@ Anforderungen an Funktionen ohne Aufrufer im Produkt entfallen. Tests, die aktiv
 - `active_header_case.c`, `run-active-header-case.sh`, `active-cases.json`
 - `event_json_query_redaction_test.c`, `event_json_utf8_smoke.c`, `test_resource_limits_hard_caps.c`, `transaction_phase_contract_test.c`, `transaction_runtime_events_test.c`
 - `test_pr382_decision_safety.py`, `test_sonar_reliability_contract.py`
+- `connector_action_pins.py`, `test_connector_action_pins.py`: geprüfte Ergänzung für die Aktion der Common-Struktur, gebunden an deren genaue neue Bytes
 - C-Standard-Prüfungen für Apache, HAProxy und NGINX, `adapter_metadata.py`, `write_smoke_result.py`, die Aktion für die Common-Struktur
 - `test-selection-archive.generated.json` und die Inventar-Bindungen, mit den zugehörigen Werkzeugen neu erzeugt
 
@@ -55,6 +56,7 @@ Anforderungen an Funktionen ohne Aufrufer im Produkt entfallen. Tests, die aktiv
 | Fuzz-Programm für Header, 60.000 zufällige Eingaben mit AddressSanitizer und UndefinedBehaviorSanitizer, beide Connectoren | 0 | kein Befund | None |
 | `python -m unittest`, 160 Testmodule, Connector ohne die unbenutzten Funktionen | 1 | 126 Module bestehen; dieselben Fehlschläge wie das unveränderte Framework mit dem aktuellen Connector | None |
 | dieselben Module, aktueller Connector | 1 | ein zusätzlicher Fehlschlag in `test_c_cpp_diagnostics`, siehe Einschränkungen | None |
+| die 24 Ziele von `make lint`, einzeln ausgeführt | 1 | 23 bestehen; zwei Tests in `test-live-matrix-contract` schlagen hier mit und ohne diese Änderung fehl | None |
 | `make check-documentation test-change-record-contract` | 0 | bestanden | None |
 
 ## Sicherheitsauswirkung
