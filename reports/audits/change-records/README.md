@@ -18,6 +18,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 - [NGINX root broker caller pins (2027-01-01)](CR-20270101-native-nginx-root-broker-caller.md)
 - [NGINX root broker for the current repository (2027-01-01)](CR-20270101-native-nginx-root-broker.md)
 - [HAProxy self-tests use the HTX transaction interface (2027-01-01)](CR-20270101-haproxy-transaction-self-test.md)
+- [libModSecurity 3.0.19 (2027-01-01)](CR-20270101-libmodsecurity-3-0-19.md)
 - [Version updaters use the current Framework name (2027-01-01)](CR-20270101-version-updater-repository-name.md)
 - [Checks for unused Common code removed (2026-12-31)](CR-20261231-drop-unused-common-checks.md)
 - [Current Connector repository name (2026-12-31)](CR-20261231-connector-repository-name.md)
