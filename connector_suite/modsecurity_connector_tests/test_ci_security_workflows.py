@@ -2877,7 +2877,7 @@ jobs:
                 "",
             ),
             "wrong repository guard": (
-                "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+                "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'",
                 "github.repository == 'attacker/example'",
             ),
             "missing fork guard": (

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "aee3764d7175dc2dc96b962c0e7e4f663a55a0c1ec0b3356dcc18c081885f6dc",
+  "inventory_sha256": "262f8aee059c60eaf8c43b68d17bbe8e9c1aac920e7067313278b0559a3f99b9",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -2004,7 +2004,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.NativeCppSonarContractTests.test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "1b50c40912efb45e72c6c96ac8e6e2ac880e1670a930fe9b7ce2a97295f54201"
+      "source_sha256": "dec3e62320badf605e03e63dab110fe8da041a5cb99716360d510676cac1535e"
     },
     {
       "contains_selected_definitions": [],
