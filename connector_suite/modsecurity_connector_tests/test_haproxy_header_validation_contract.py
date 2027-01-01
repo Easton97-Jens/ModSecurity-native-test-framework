@@ -247,13 +247,13 @@ int main(void) {
         self.assertGreater(len(fixtures[7][0][1]), 8192)
         self.assertGreater(sum(len(name) + len(value) for name, value in fixtures[8]), 65536)
 
-    def test_legacy_request_validation_precedes_engine_creation(self) -> None:
-        eval_start = BINDING.index("static int eval_request_internal(")
-        init = BINDING.index("modsec = msc_init();", eval_start)
+    def test_request_validation_precedes_transaction_creation(self) -> None:
+        begin_start = BINDING.index("char canonical_request_id[")
+        create = BINDING.index("create_request_transaction_with_id(engine->modsec", begin_start)
         validate = BINDING.index(
-            "validate_common_mapped_request(0, request, decision)", eval_start
+            "validate_common_mapped_request(engine, request, decision)", begin_start
         )
-        self.assertLess(validate, init)
+        self.assertLess(validate, create)
 
     def test_endpoint_metadata_is_rejected_before_connection_processing(self) -> None:
         connection_start = BINDING.index("static int process_request_connection(")

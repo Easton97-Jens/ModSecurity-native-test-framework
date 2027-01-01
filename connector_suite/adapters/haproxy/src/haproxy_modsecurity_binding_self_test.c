@@ -443,7 +443,7 @@ int main(int argc, char **argv) {
     int rc;
 
     if (argc == 2 && strcmp(argv[1], "--describe") == 0) {
-        printf("%s\n", haproxy_modsecurity_binding_scope());
+        printf("HAProxy ModSecurity HTX binding self-test\n");
         printf("limitations: self-test only; live enforcement requires make runtime-smoke-haproxy-htx; no RESPONSE_BODY verification\n");
         return 0;
     }

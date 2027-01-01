@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [HAProxy self-tests use the HTX transaction interface (2027-01-01)](CR-20270101-haproxy-transaction-self-test.md)
 - [Checks for unused Common code removed (2026-12-31)](CR-20261231-drop-unused-common-checks.md)
 - [Current Connector repository name (2026-12-31)](CR-20261231-connector-repository-name.md)
 - [Failing connector test modules repaired (2026-12-31)](CR-20261231-connector-test-module-repair.md)

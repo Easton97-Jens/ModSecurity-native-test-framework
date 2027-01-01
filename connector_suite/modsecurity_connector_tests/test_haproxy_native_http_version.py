@@ -45,10 +45,10 @@ int main(int argc, char **argv) {
     r.server_ip = "198.51.100.1"; r.server_port = 8080;
     r.headers = headers; r.header_count = 1; r.request_id = "native-version";
     assert(haproxy_modsecurity_engine_create(&config, &engine, &d) == 0);
-    assert(haproxy_modsecurity_transaction_begin_request_authorization(engine, &r, &d, &tx) != 0);
+    assert(haproxy_modsecurity_transaction_begin_request_with_profile(engine, &r, "test-request-only", &d, &tx) != 0);
     assert(tx == NULL && logging_calls == 0 && cleanups == 0);
-    assert(strstr(d.log_message, "request-only authorization is unavailable") != NULL);
-    assert(haproxy_modsecurity_transaction_begin(engine, &r, &d, &tx) == 0);
+    assert(haproxy_modsecurity_transaction_begin_request_with_profile(engine, &r, "haproxy-htx", &d, &tx) == 0);
+    if (!d.disruptive) assert(haproxy_modsecurity_transaction_finish_request_body(tx, &d) == 0);
     int expected = atoi(argv[3]);
     assert(d.disruptive == (expected != 200));
     assert(d.status == expected);

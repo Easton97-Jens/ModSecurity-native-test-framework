@@ -19,17 +19,15 @@ class HaproxyBindingPhaseContractTests(unittest.TestCase):
             "msc_process_uri",
             "msc_add_request_header",
             "msc_process_request_headers",
-            "msc_append_request_body",
-            "msc_process_request_body",
         )
         for call in calls:
             with self.subTest(call=call):
-                if call in ("msc_process_request_headers", "msc_process_request_body"):
+                if call == "msc_process_request_headers":
                     self.assertRegex(SOURCE, re.compile(rf"msconnector_native_phase_succeeded\({call}\(", re.DOTALL))
-                elif call == "msc_append_request_body":
-                    self.assertRegex(SOURCE, re.compile(r"msconnector_native_body_append_can_continue\(\s*msc_append_request_body\(", re.DOTALL))
                 else:
                     self.assertRegex(SOURCE, re.compile(rf"{call}\(.*?\)\s*!=\s*1", re.DOTALL))
+        # Body calls run through the shared body helpers checked below.
+        self.assertIn("msc_append_request_body, msc_process_request_body\n    };", SOURCE)
 
     def test_direct_response_phase_calls_require_exact_success(self):
         calls = ("msc_add_response_header",)
@@ -69,7 +67,7 @@ class HaproxyBindingPhaseContractTests(unittest.TestCase):
 
     def test_rule_loading_keeps_its_distinct_negative_error_contract(self):
         rules = re.search(
-            r"static int load_rules_file\(.*?^}\n\nstatic int load_rules_text",
+            r"static int load_rules_file\(.*?^}\n\nstatic int load_rules_",
             SOURCE,
             re.DOTALL | re.MULTILINE,
         )

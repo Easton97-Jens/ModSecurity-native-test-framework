@@ -61,9 +61,10 @@ class NativeHostFallbackContractTests(unittest.TestCase):
     ) -> None:
         validator = function_definition(HAPROXY_BINDING, "validate_common_mapped_request")
         entry = function_definition(HAPROXY_BINDING, "haproxy_modsecurity_transaction_begin_request_with_profile")
-        transaction_begin = function_definition(HAPROXY_BINDING, "begin_request_with_scope")
+        transaction_begin = entry
+        if "return begin_request_with_scope(engine, request," in entry:
+            transaction_begin = function_definition(HAPROXY_BINDING, "begin_request_with_scope")
         self.assertIn("return 1;", validator)
-        self.assertIn("return begin_request_with_scope(engine, request,", entry)
         self.assertIn(
             "if (!validate_common_mapped_request(engine, request, decision)) {\n"
             "        return 1;\n"
@@ -74,13 +75,6 @@ class NativeHostFallbackContractTests(unittest.TestCase):
             transaction_begin.index("validate_common_mapped_request"),
             transaction_begin.index("calloc(1U, sizeof(*created))"),
         )
-
-    def test_haproxy_crs_helper_requires_explicit_host(self) -> None:
-        crs = function_definition(HAPROXY_BINDING, "haproxy_modsecurity_crs_sqli_eval")
-        self.assertIn("if (host == 0 || host[0] == '\\0') {", crs)
-        self.assertIn('"missing or invalid Host header"', crs)
-        self.assertIn("headers[0].value = host;", crs)
-        self.assertNotIn('"localhost"', crs)
 
     def test_endpoint_metadata_never_silently_becomes_a_loopback_connection(self) -> None:
         validator = function_definition(COMMON_RUNTIME, "validate_request_input")

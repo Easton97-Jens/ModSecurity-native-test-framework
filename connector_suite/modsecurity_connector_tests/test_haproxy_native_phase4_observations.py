@@ -60,7 +60,8 @@ int main(int argc, char **argv) {
     request.headers = &host; request.header_count = 1;
     request.request_id = "native-p4-original";
     assert(!haproxy_modsecurity_engine_create(&cfg, &engine, &decision));
-    assert(!haproxy_modsecurity_transaction_begin_request(engine, &request, &decision, &tx));
+    assert(!haproxy_modsecurity_transaction_begin_request_with_profile(engine, &request,
+        "haproxy-htx", &decision, &tx));
     haproxy_modsecurity_phase4_snapshot snapshot;
     msconnector_error error; msconnector_error_init(&error);
     assert(!haproxy_modsecurity_transaction_response_body_snapshot(NULL, &snapshot, &error));
