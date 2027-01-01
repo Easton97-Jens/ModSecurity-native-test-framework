@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6590,
+  "on_demand_definition_count": 6591,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8829,6 +8829,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/ci_security/test_updater_readiness.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.ci_security.test_updater_readiness.UpdaterReadinessTests.test_publishers_accept_only_the_current_framework_repository",
         "modsecurity_test_framework.selftests.ci_security.test_updater_readiness.UpdaterReadinessTests.test_silent_generator_results_satisfy_unchanged_reconciler",
         "modsecurity_test_framework.selftests.ci_security.test_updater_readiness.UpdaterReadinessTests.test_python_release_waits_for_exact_runner_build_without_writes",
         "modsecurity_test_framework.selftests.ci_security.test_updater_readiness.UpdaterReadinessTests.test_common_python_resolver_requires_same_runner_build",
@@ -8843,7 +8844,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_updater_readiness.UpdaterReadinessTests.test_actionlint_only_adds_the_exact_official_runner_label"
       ],
       "source": "framework/tests/ci_security/test_updater_readiness.py",
-      "source_sha256": "ab23a8f0276db43dc9506546b917c6aade38aa4975f7e25da09e58933ce3c826"
+      "source_sha256": "0e8b837537e2b17ea2afb507b03077cdcbf6128d4b32a3031f7635d6e6b6e3e7"
     },
     {
       "contains_selected_definitions": [],

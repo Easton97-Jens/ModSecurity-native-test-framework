@@ -131,7 +131,7 @@ jobs:
       - candidate-validate
     if: >-
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      github.repository == 'Easton97-Jens/ModSecurity-test-Framework' &&
+      github.repository == 'Easton97-Jens/ModSecurity-native-test-framework' &&
       github.ref == 'refs/heads/master' &&
       needs.resolve.outputs.update_available == 'true' &&
       needs.candidate-validate.outputs.candidate_validated == 'true'
