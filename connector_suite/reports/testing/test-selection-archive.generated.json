@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "12152fdeda630dc1f37f8777cdef5c06aa6cd20ad5b7295c1662785cf4c454d0",
+  "inventory_sha256": "17c3c7e9606e679bd247b96779b806120b1e1d037665a2557df10fccb61f10fc",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6570,
+  "on_demand_definition_count": 6572,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3683,10 +3683,11 @@
         "modsecurity_connector_tests.test_lint_workflows.LintWorkflowsTests.test_cli_rejects_arbitrary_tools_and_file_arguments_before_execution",
         "modsecurity_connector_tests.test_lint_workflows.LintWorkflowsTests.test_fixed_tool_locations_reject_symlinks_and_writable_files",
         "modsecurity_connector_tests.test_lint_workflows.LintWorkflowsTests.test_workflow_discovery_is_contained_and_keeps_both_yaml_extensions",
+        "modsecurity_connector_tests.test_lint_workflows.LintWorkflowsTests.test_composite_actions_reach_the_linter_as_workflow_steps",
         "modsecurity_connector_tests.test_lint_workflows.LintWorkflowsTests.test_candidate_mode_and_runner_temp_cannot_escape_staging"
       ],
       "source": "tests/test_lint_workflows.py",
-      "source_sha256": "d871680e8d3383371f0c8247563e50a986f99b66ef74970bca971f84a67e167b"
+      "source_sha256": "147ea705a67f9015237dfaf44ba4e0a1580248c9a4fd3d166fba7e5f7743b956"
     },
     {
       "contains_selected_definitions": [],
@@ -8906,6 +8907,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_source_symlink_alias_or_unknown_nested_action_rejects",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_missing_source_or_incomplete_pin_never_falls_back_to_old_workflow",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_plain_fixture_workflow_stays_independent_of_connector_context",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_shared_connector_action_expands_to_its_inline_steps",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_static_lint_input_retains_actual_shared_helper_commands",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_historical_broker_preserves_actual_immutable_inner_identity",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_historical_broker_rejects_changed_source_contracts",
@@ -8927,7 +8929,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeShellcheckAdmissionTests.test_shellcheck_rechecked_before_actionlint_process"
       ],
       "source": "framework/tests/connector_adapter/test_workflow_sources.py",
-      "source_sha256": "f9a19c3b571d8a59b658474cc6cb8007bba5079b36d08ad88fc287f78efde77e"
+      "source_sha256": "cc4fd33924df397a813f42463fdee927854b3be2746950af87077c3aec10fbe6"
     },
     {
       "contains_selected_definitions": [],

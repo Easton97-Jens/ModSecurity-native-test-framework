@@ -7,6 +7,7 @@ to its equivalent local-path syntax in memory; security audits read originals.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.workflow_sources import composite_validation_workflow
 
 import argparse
 import os
@@ -110,6 +111,17 @@ def workflow_paths() -> list[Path]:
     return [checked_path(path) for path in paths]
 
 
+def action_paths() -> list[Path]:
+    """Discover the composite actions owned by the repository, if it has any."""
+
+    directory = ROOT / ".github/actions"
+    if not directory.exists() and not directory.is_symlink():
+        return []
+    checked_path(directory, directory=True)
+    return [checked_path(path) for path in sorted(directory.rglob("*"))
+            if path.name in {"action.yml", "action.yaml"}]
+
+
 def lint(*, candidate_tree: bool = False) -> int:
     """Check fixed workflows with the reviewed tool, preserving original files."""
 
@@ -119,8 +131,12 @@ def lint(*, candidate_tree: bool = False) -> int:
     if system_shellcheck.exists() or system_shellcheck.is_symlink():
         shellcheck = str(checked_path(system_shellcheck, owner=0))
     status = 0
-    for workflow in workflow_paths():
-        source = actionlint_source(workflow.read_text(encoding="utf-8"))
+    sources = [(path, actionlint_source(path.read_text(encoding="utf-8")))
+               for path in workflow_paths()]
+    # actionlint does not read composite steps, so it gets them as a workflow.
+    sources += [(path, composite_validation_workflow(path.read_text(encoding="utf-8")))
+                for path in action_paths()]
+    for workflow, source in sources:
         result = subprocess.run(
             [actionlint, f"-shellcheck={shellcheck}", "-stdin-filename", str(workflow), "-"],
             input=source,

@@ -83,6 +83,13 @@ ROOT_BROKER_JOB_FIELDS = {
     "steps",
 }
 
+# One Connector-owned composite action holds the Framework bootstrap that many
+# jobs share. Its fixed path and its single input keep the expansion closed.
+CONNECTOR_CONTEXT_ACTION = "$/.github/actions/framework-context"
+CONNECTOR_CONTEXT_INPUT = "python-path"
+CONNECTOR_CONTEXT_PYTHON = "${{ steps.setup-python.outputs.python-path }}"
+CONNECTOR_CONTEXT_METADATA = ".github/actions/framework-context/action.yml"
+
 SHA = re.compile(r"[a-f0-9]{40}\Z")
 MAX_SOURCE_BYTES = 1024 * 1024
 
@@ -715,10 +722,87 @@ def expand_workflow_source(
     return "".join(lines)
 
 
+def _connector_context_steps(connector: Path) -> list[tuple[str, int]]:
+    """Read the steps of the shared Connector action as they run in a job."""
+    text = _read(connector, CONNECTOR_CONTEXT_METADATA)
+    document = _document(text)
+    declared = _field(document, "inputs")
+    if (
+        not isinstance(declared, MappingNode)
+        or [key.value for key, _ in declared.value] != [CONNECTOR_CONTEXT_INPUT]
+        or _scalar(declared.value[0][1], "required") != "true"
+        or _field(document, "outputs") is not None
+    ):
+        raise WorkflowSourceError("shared Connector action has an unreviewed interface")
+    runs = _field(document, "runs")
+    steps = _field(runs, "steps") if runs is not None else None
+    if (
+        not isinstance(steps, SequenceNode)
+        or not steps.value
+        or _scalar(runs, "using") != "composite"
+    ):
+        raise WorkflowSourceError("shared Connector action must be composite")
+    _validate_composite_steps(steps)
+    if any(_field(step, "uses") is not None for step in steps.value):
+        raise WorkflowSourceError("shared Connector action must not call other actions")
+    lines = text.splitlines(keepends=True)
+    return [
+        (
+            re.sub(
+                r"\$\{\{\s*inputs\." + CONNECTOR_CONTEXT_INPUT + r"\s*\}\}",
+                lambda _: CONNECTOR_CONTEXT_PYTHON,
+                "".join(lines[step.start_mark.line : step.end_mark.line]),
+            ),
+            step.start_mark.column,
+        )
+        for step in steps.value
+    ]
+
+
+def expand_connector_context(text: str, *, connector_root: Path) -> str:
+    """Show the shared Connector action as the inline steps that a job executes."""
+    if CONNECTOR_CONTEXT_ACTION not in text:
+        return text
+    jobs = _field(_document(text), "jobs")
+    if not isinstance(jobs, MappingNode):
+        raise WorkflowSourceError("workflow jobs are missing")
+    lines, edits = text.splitlines(keepends=True), []
+    for _, job in jobs.value:
+        steps = _field(job, "steps")
+        if not isinstance(steps, SequenceNode):
+            continue
+        for step in steps.value:
+            if _scalar(step, "uses") != CONNECTOR_CONTEXT_ACTION:
+                continue
+            if {key.value for key, _ in step.value} != {"name", "uses", "with"} or {
+                name: _compact(value)
+                for name, value in _scalars(_field(step, "with")).items()
+            } != {CONNECTOR_CONTEXT_INPUT: _compact(CONNECTOR_CONTEXT_PYTHON)}:
+                raise WorkflowSourceError(
+                    "shared Connector action requires its exact unconditional call"
+                )
+            edits.append(
+                (
+                    step.start_mark.line,
+                    step.end_mark.line,
+                    "".join(
+                        _shift(block, step.start_mark.column - column)
+                        for block, column in _connector_context_steps(connector_root)
+                    ),
+                )
+            )
+    for first, last, replacement in reversed(edits):
+        lines[first:last] = replacement.splitlines(keepends=True)
+    return "".join(lines)
+
+
 def read_connector_workflow(path: str | Path) -> str:
-    """Read Parent workflow plus its explicitly pinned Framework test actions offline."""
+    """Read a Parent workflow with the shared and pinned actions it calls, offline."""
     path = Path(path)
     text = _read(path.parent, path.name)
+    if CONNECTOR_CONTEXT_ACTION in text:
+        # The action belongs to the same checkout as <root>/.github/workflows.
+        text = expand_connector_context(text, connector_root=path.absolute().parents[2])
     if not any(owner in text for owner in OWNERS):
         return text
     from .connector_context import connector_root, test_root, framework_revision
