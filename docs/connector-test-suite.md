@@ -157,6 +157,16 @@ cases require `--on-demand` and an explicit group/case/execution selector.
 Named specialist interfaces also require `ON_DEMAND_TESTS=1`. Broad campaigns
 require their own current scope and prerequisites.
 
+### Framework core event self-test
+
+From the Framework checkout, run `make test-native-core-event-contract` to
+check native NGINX event roles with synthetic fixtures. `make lint` also runs
+these three self-tests. They bind the append-time streaming observation to the
+same transaction's real Safe rule decision, require one native EOS completion
+and one consistent intervention, and reject missing, duplicate or foreign
+records. The self-test requires no product checkout or live host. It does not
+admit cases into the Parent's compact default suite or promote a capability.
+
 ### On-demand triage
 
 Modules behind `ON_DEMAND_TESTS` never run in the 100-case default suite, so

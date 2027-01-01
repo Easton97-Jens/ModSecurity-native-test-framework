@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6576,
+  "on_demand_definition_count": 6579,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8895,6 +8895,17 @@
       ],
       "source": "framework/tests/connector_adapter/test_inventory_sources.py",
       "source_sha256": "54887f1cdd3c117bc74ef139abbeadda196374408fe22ff1c81aac477047e318"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_native_nginx_core_event_contract.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_native_nginx_core_event_contract.NativeNginxCoreEventContractTest.test_nginx_barrier_binds_append_observation_to_real_same_transaction_rule",
+        "modsecurity_test_framework.selftests.connector_adapter.test_native_nginx_core_event_contract.NativeNginxCoreEventContractTest.test_nginx_safe_eos_requires_one_completion_one_intervention_and_no_extra_roles",
+        "modsecurity_test_framework.selftests.connector_adapter.test_native_nginx_core_event_contract.NativeNginxCoreEventContractTest.test_nginx_eos_counters_and_generic_hosts_keep_exactly_once_guards"
+      ],
+      "source": "framework/tests/connector_adapter/test_native_nginx_core_event_contract.py",
+      "source_sha256": "5ec9789165b68e5a376435a35c118dbb220bc5dfdb4806e003ca15c4e6f222b8"
     },
     {
       "contains_selected_definitions": [],

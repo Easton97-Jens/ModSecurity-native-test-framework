@@ -167,6 +167,17 @@ Ausführungsselektor. Benannte Spezialisteneinstiege verlangen zusätzlich
 `ON_DEMAND_TESTS=1`. Breite Kampagnen benötigen ihren eigenen aktuellen Umfang
 und ihre Voraussetzungen.
 
+### Framework-Selbsttest für Kernereignisse
+
+Im Framework-Checkout prüft `make test-native-core-event-contract` die nativen
+NGINX-Ereignisrollen mit synthetischen Fixtures. `make lint` führt diese drei
+Selbsttests ebenfalls aus. Sie binden die Streaming-Beobachtung während Append
+an die echte Safe-Regelentscheidung derselben Transaktion, verlangen einen
+nativen EOS-Abschluss und eine dazu passende Intervention und weisen fehlende,
+doppelte oder fremde Datensätze zurück. Der Selbsttest benötigt keinen
+Produkt-Checkout oder laufenden Host. Er aktiviert keine Fälle in der kompakten
+Parent-Standardsuite und promotet keine Capability.
+
 ### Triage der Abruf-Tests
 
 Module hinter `ON_DEMAND_TESTS` laufen nie in der Standard-Suite mit 100 Fällen

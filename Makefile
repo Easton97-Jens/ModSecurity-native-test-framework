@@ -276,6 +276,7 @@ lint:
 	$(MAKE) test-workflow-action-pins
 	$(MAKE) test-workflow-contract
 	$(MAKE) test-contract-api
+	$(MAKE) test-native-core-event-contract
 	$(MAKE) test-live-matrix-contract
 	$(PYTHON) ci/tools/check-python-deps.py
 	$(PYTHON) ci/checks/documentation/check-workflow-yaml.py
@@ -402,6 +403,10 @@ check-framework-contract-catalog:
 
 test-contract-api: check-framework-contract-catalog
 	PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" TMPDIR="$(TMP_ROOT)" $(PYTHON) -m unittest discover -s tests/contract_api -v
+
+.PHONY: test-native-core-event-contract
+test-native-core-event-contract:
+	$(PYTHON) -m unittest discover -s tests/connector_adapter -p 'test_native_nginx_core_event_contract.py' -v
 
 test-workflow-contract:
 	PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" $(PYTHON) -m unittest discover -s tests/workflow_contract -v

@@ -33,6 +33,9 @@ CORE_CASES = {
 }
 APACHE_H1_SELECTION_PROFILE = "apache_h1_v1"
 STRICT_CASE_ID = "phase4_deny_after_commit_abort_strict"
+NGINX_BARRIER_CASES = frozenset({
+    "phase4_first_byte_before_response_end", "phase4_no_full_response_buffering",
+})
 ALTERNATIVE_CASES = {
     "deny_with_alternative_status": (1, 1100002),
     "phase3_redirect_before_commit": (3, 1100202),
@@ -166,7 +169,9 @@ def require_case(
     )
     if not matches:
         errors.append(f"{connector}: {case_id} has no same-transaction raw host event")
-    return record, matches
+    return record, case_observation_matches(
+        connector, case_id, integration_mode, events, matches, errors,
+    )
 
 
 def safe_event(event: dict[str, Any]) -> bool:
@@ -184,6 +189,92 @@ def safe_event(event: dict[str, Any]) -> bool:
         and normalized_int(event.get("visible_http_status")) == 200
         and event.get("transport_result") == "log_only"
     )
+
+
+def native_nginx_safe_intervention(event: dict[str, Any]) -> bool:
+    return (
+        event.get("connector") == "nginx"
+        and event.get("integration_mode") == IDENTITIES["nginx"][1]
+        and normalized_int(event.get("phase")) == 4
+        and event.get("event") == "phase4_intervention"
+        and event.get("message_id") == "MSCONN_EVENT_PHASE4_LATE_INTERVENTION"
+        and normalized_int(event.get("rule_id")) == 1100301
+        and event.get("eos_seen") is True
+        and safe_event(event)
+    )
+
+
+def native_nginx_barrier_observation(
+    event: dict[str, Any], integration_mode: str, rule_transactions: set[str],
+) -> bool:
+    return (
+        event.get("connector") == "nginx"
+        and event.get("integration_mode") == integration_mode
+        and normalized_int(event.get("phase")) == 4
+        and str(event.get("transaction_id") or "") in rule_transactions
+        and event.get("event") == "phase4_append"
+        and event.get("message_id") == "MSCONN_PHASE4_APPEND"
+        and event.get("eos_seen") is False
+    )
+
+
+def case_observation_matches(
+    connector: str, case_id: str, integration_mode: str,
+    events: list[dict[str, Any]], rule_matches: list[dict[str, Any]], errors: list[str],
+) -> list[dict[str, Any]]:
+    if connector != "nginx" or case_id not in NGINX_BARRIER_CASES:
+        return rule_matches
+    # The client/upstream barrier is observed during append. The subsequent
+    # rule decision is at EOS. Bind both real records to the same transaction;
+    # never copy a timing observation onto a later rule event.
+    decisions = [event for event in rule_matches if native_nginx_safe_intervention(event)]
+    if not decisions:
+        errors.append(f"{connector}: {case_id} lacks a native Safe rule decision")
+        return []
+    rule_transactions = transaction_ids(decisions)
+    observations = [event for event in events
+                    if native_nginx_barrier_observation(event, integration_mode, rule_transactions)]
+    return [*decisions, *observations]
+
+
+def native_nginx_completion(event: dict[str, Any]) -> bool:
+    return (
+        event.get("connector") == "nginx"
+        and event.get("integration_mode") == IDENTITIES["nginx"][1]
+        and normalized_int(event.get("phase")) == 4
+        and event.get("event") == "phase4_completion"
+        and event.get("message_id") == "MSCONN_PHASE4_COMPLETE"
+        and event.get("status") == "ok"
+        and event.get("eos_seen") is True
+    )
+
+
+def native_nginx_eos_counters_match(
+    completion: dict[str, Any], intervention: dict[str, Any],
+) -> bool:
+    seen = normalized_int(completion.get("body_bytes_seen"))
+    inspected = normalized_int(completion.get("body_bytes_inspected"))
+    decision_seen = normalized_int(intervention.get("body_bytes_seen"))
+    decision_inspected = normalized_int(intervention.get("body_bytes_inspected"))
+    if seen is None or inspected is None or decision_seen is None or decision_inspected is None:
+        return False
+    return 0 <= inspected <= seen and seen == decision_seen and inspected == decision_inspected
+
+
+def native_nginx_eos_errors(events: list[dict[str, Any]], transaction_id: str) -> list[str]:
+    prefix = f"nginx: P4 Safe transaction {transaction_id}"
+    completions = [event for event in events if native_nginx_completion(event)]
+    decisions = [event for event in events if native_nginx_safe_intervention(event)]
+    errors = []
+    if len(completions) != 1:
+        errors.append(prefix+" does not have exactly one native EOS completion")
+    if len(decisions) != 1:
+        errors.append(prefix+" does not have exactly one native Safe intervention at EOS")
+    if len(events) != 2:
+        errors.append(prefix+" has missing, duplicate or unrecognized EOS-state records")
+    if len(completions) == len(decisions) == 1 and not native_nginx_eos_counters_match(completions[0], decisions[0]):
+        errors.append(prefix+" has inconsistent native completion/intervention byte counters")
+    return errors
 
 
 def strict_event(event: dict[str, Any]) -> bool:
@@ -350,6 +441,12 @@ def safe_eos_errors(connector: str, events: list[dict[str, Any]], safe_transacti
         errors.append(f"{connector}: P4 Safe has no transaction to audit for EOS")
     for transaction_id in safe_transactions:
         eos_events = [event for event in events if normalized_int(event.get("phase")) == 4 and str(event.get("transaction_id") or "") == transaction_id and event.get("eos_seen") is True]
+        if connector == "nginx":
+            # eos_seen records state, not the number of Engine invocations.
+            # Native NGINX logs completion and the resulting intervention as
+            # separate records. Both roles must occur once, with equal counters.
+            errors.extend(native_nginx_eos_errors(eos_events, transaction_id))
+            continue
         if len(eos_events) != 1:
             errors.append(f"{connector}: P4 Safe transaction {transaction_id} does not have exactly one EOS event")
     return errors
