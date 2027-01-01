@@ -769,6 +769,11 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
              '%s", write_failure_message);\n        return 0;',
              '%s", write_failure_message);\n        return 1;'),
         )
+        client = ("!ngx_http_modsecurity_apply_event_client(r, &projected,\n"
+                  "            client_ip, sizeof(client_ip)) ||")
+        header = source_path("connectors/nginx/src/ngx_http_modsecurity_common.h", root=ROOT)
+        if client in header.read_text(encoding="utf-8"):
+            cases += (("client address bypassed", client, "0 ||"),)
         for name, old, new in cases:
             for decoy in (False, True):
                 with self.subTest(case=name, inactive_decoy=decoy):

@@ -69,6 +69,7 @@ HOST_FUNCTIONS = (
     "event_reason",
     "event_eos",
     "phase4_mode_name",
+    "set_event_request",
     "prepare_event",
     "event_sink_failed",
     "write_optional_late_event",
@@ -106,6 +107,11 @@ HOST_FUNCTIONS = (
 )
 
 
+# Not every Connector revision has it; a call without its definition still
+# fails to compile.
+HOST_OPTIONAL_FUNCTIONS = ("set_event_request",)
+
+
 def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
     """Extract the same complete Product structs and functions used by native tests."""
     if (
@@ -124,6 +130,11 @@ def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
     ]
     bodies = []
     for suffix in HOST_FUNCTIONS:
+        if (
+            suffix in HOST_OPTIONAL_FUNCTIONS
+            and "haproxy_modsecurity_htx_" + suffix + "(" not in source
+        ):
+            continue
         body = definition(source, "haproxy_modsecurity_htx_" + suffix)
         start = source.index(body)
         previous = source[source.rfind("\n", 0, start - 1) + 1 : start].strip()

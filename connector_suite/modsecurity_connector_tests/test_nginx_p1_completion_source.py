@@ -153,6 +153,11 @@ static int ngx_http_modsecurity_apply_event_provenance(ngx_http_request_t *r,
     msconnector_event *event, char *connection_id, size_t capacity) {
     (void)r; (void)event; (void)connection_id; (void)capacity; return 1;
 }
+#define NGX_HTTP_MODSECURITY_EVENT_CLIENT_SIZE 64
+__attribute__((unused)) static int ngx_http_modsecurity_apply_event_client(ngx_http_request_t *r,
+    msconnector_event *event, char *client_ip, size_t capacity) {
+    (void)r; (void)event; (void)client_ip; (void)capacity; return 1;
+}
 '''
 
 

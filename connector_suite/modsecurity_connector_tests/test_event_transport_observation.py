@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
         source.decision.status = MSCONNECTOR_STATUS_ERROR;
     }
     source.flags.connection_aborted = strcmp(argv[2], "connection_aborted") == 0;
+    source.meta.timestamp = "2027-01-01T00:00:00Z"; /* compared across two lines */
     source.integrity.event_hash = msconnector_integrity_event_hash(&source, 7);
     CHECK(msconnector_event_protocol_view(&source, &view));
     CHECK(msconnector_event_protocol_view(&view, &twice));

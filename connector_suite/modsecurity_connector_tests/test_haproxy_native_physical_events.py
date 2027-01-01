@@ -21,6 +21,8 @@ class NativePhysicalEvents(unittest.TestCase):
             "haproxy_modsecurity_htx_observed_error_phase",
             "haproxy_modsecurity_htx_event_reason",
             "haproxy_modsecurity_htx_event_eos",
+            "haproxy_modsecurity_htx_record_event_request",
+            "haproxy_modsecurity_htx_set_event_request",
             "haproxy_modsecurity_htx_prepare_event",
             "haproxy_modsecurity_htx_phase4_mode_name",
             "haproxy_modsecurity_htx_prepare_request_body_event",
@@ -60,12 +62,14 @@ class NativePhysicalEvents(unittest.TestCase):
 #include <assert.h>
 #include <errno.h>
 #include <limits.h>
+#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <string.h>
 #define HAPROXY_MODSECURITY_HTX_RESPONSE_HANDLE_LENGTH 64U
+#define HAPROXY_MODSECURITY_HTX_MAX_METHOD_BYTES 32U
 /* An internal failure answers 500. */
 #define INTERNAL_FAILURE_STATUS 500
 static void ha_warning(const char *format, ...) { (void)format; }
@@ -164,6 +168,17 @@ int haproxy_modsecurity_transaction_response_body_snapshot(
 #endif
 /* STRUCTS */
 /* FUNCTIONS */
+/* Every record names the request it belongs to, without the query. */
+static void assert_event_request(const char *line) {
+#if FIXTURE_EVENT_REQUEST
+ assert(strstr(line, "\"method\":\"GET\""));
+ assert(strstr(line, "\"uri\":\"/native-event?<redacted>\""));
+ assert(strstr(line, "\"client_ip\":\"192.0.2.7\""));
+ assert(!strstr(line, "SECRET-QUERY"));
+#else
+ (void)line;
+#endif
+}
 static int sink_fault_writes, sink_recovered;
 static ssize_t native_sink_fault(void *opaque, const char *data, size_t size) {
  (void)opaque; (void)data; sink_fault_writes++;
@@ -250,6 +265,12 @@ int main(void) {
  haproxy_modsecurity_decision d = {0};
  d.disruptive = 1; d.phase = 1; d.status = 403; d.rule_id = 1250921;
  strcpy(d.action, "deny"); strcpy(d.log_message, "SECRET-MATCHED-PAYLOAD");
+#if FIXTURE_EVENT_REQUEST
+ char request_method[] = "GET", request_uri[] = "/native-event?SECRET-QUERY=1";
+ ctx.request.method = request_method; ctx.request.uri = request_uri;
+ haproxy_modsecurity_htx_record_event_request(&ctx, "192.0.2.7");
+ ctx.request.method = NULL; ctx.request.uri = NULL;
+#endif
  for (int phase = 1; phase <= 4; ++phase) {
    d.phase = phase;
    ctx.request.finished = phase >= 2;
@@ -261,6 +282,7 @@ int main(void) {
  assert(fflush(sink) == 0);
  assert(ftell(sink) > 0); /* stderr/audit is not the configured Common sink. */
  rewind(sink); char line[8192]; assert(fgets(line, sizeof(line), sink) != NULL);
+ assert_event_request(line);
  assert(strstr(line, "native-independent-physical") != NULL);
  assert(strstr(line, "1250921") != NULL);
  assert(strstr(line, "SECRET-MATCHED-PAYLOAD") == NULL);
@@ -268,6 +290,7 @@ int main(void) {
  assert(strstr(line, "engine_decision") != NULL);
  for (int phase = 2; phase <= 4; ++phase) {
    assert(fgets(line, sizeof(line), sink) != NULL);
+   assert_event_request(line);
    assert(strstr(line, "native-independent-physical") != NULL);
    assert(strstr(line, "1250921") != NULL);
    assert(strstr(line, "\"actual_action\":\"\"") != NULL);
@@ -284,6 +307,7 @@ int main(void) {
    assert(strstr(line, "native-independent-physical"));
    assert(strstr(line, "\"actual_action\":\"\""));
    assert(strstr(line, "not_observable"));
+   assert_event_request(line);
    assert(strstr(line, "\"visible_http_status\":0,"));
    assert(strstr(line, "\"connection_aborted\":false"));
    assert(strstr(line, "\"body_bytes_seen\":8,"));
@@ -591,8 +615,10 @@ int main(void) {
  return 0;
 }
 '''
+        event_request = "1" if "haproxy_modsecurity_htx_record_event_request(" in source else "0"
         append_observation = ", NULL" if "haproxy_modsecurity_decision *observed_decision" in source else ""
-        program = "#define FIXTURE_APPEND_OBSERVATION " + append_observation + "\n" + program
+        program = ("#define FIXTURE_APPEND_OBSERVATION " + append_observation + "\n"
+                   "#define FIXTURE_EVENT_REQUEST " + event_request + "\n" + program)
         program = program.replace("/* STRUCTS */", structs).replace("/* FUNCTIONS */", "\n".join(bodies)).replace("/* SETUP */", setup)
         temp_root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         temp_root.mkdir(parents=True, exist_ok=True)
