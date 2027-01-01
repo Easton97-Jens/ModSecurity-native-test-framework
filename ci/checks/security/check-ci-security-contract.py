@@ -481,7 +481,7 @@ COMMON_VERSION_RESOLVER_OUTPUTS = {
 }
 COMMON_VERSION_PUBLISHER_IF = (
     "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') "
-    "&& github.repository == 'Easton97-Jens/ModSecurity-test-Framework' && "
+    "&& github.repository == 'Easton97-Jens/ModSecurity-native-test-framework' && "
     "github.ref == format('refs/heads/{0}', github.event.repository.default_branch) "
     "&& needs.resolve.outputs.update_available == 'true' && "
     "(needs.resolve.outputs.maintenance_outcome == 'safe_updates' || "
@@ -2043,7 +2043,7 @@ def python_version_publisher_gate_errors(path: Path, publish: Any) -> list[str]:
         "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
         RESOLVER_UPDATE_AVAILABLE_CONDITION,
         "needs.candidate-validate.outputs.candidate_validated == 'true'",
-        "github.repository == 'Easton97-Jens/ModSecurity-test-Framework'",
+        "github.repository == 'Easton97-Jens/ModSecurity-native-test-framework'",
         "github.ref == 'refs/heads/master'",
     )
     if not isinstance(publish_if, str) or any(
@@ -4215,7 +4215,7 @@ def _common_version_publish_required_errors(
     publish_if = str(publish.get("if", "")) if isinstance(publish, dict) else ""
     errors: list[str] = []
     for required in (
-        "github.repository == 'Easton97-Jens/ModSecurity-test-Framework'",
+        "github.repository == 'Easton97-Jens/ModSecurity-native-test-framework'",
         DEFAULT_BRANCH_CONTEXT,
         "needs.candidate.result == 'success'",
         "WORKFLOW_UPDATER_APP_CLIENT_ID",
