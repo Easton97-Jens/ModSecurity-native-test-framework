@@ -269,7 +269,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
         )
         reviewed[".github/workflows/connector-nginx-root-broker-historical.yml"] = (
             "d6c7dece672be6feae9fae12f04d6ae71bdc26146860b5a86683c37b9dc7a936",
-            "817dac8ea40dfed747db51829b392173df1abb97dd39b1816d94315b2bb50295",
+            "18c49c80a73196f9440e6264c7bb0b4b730777a161fac91d8c4103c70e2e2127",
         )
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
         self.assertEqual(set(amendments), set(reviewed))

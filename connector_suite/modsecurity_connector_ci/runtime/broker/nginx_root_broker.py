@@ -124,6 +124,8 @@ CRS_BUNDLE_MANIFEST_FILENAME = "manifest.json"
 CRS_RUNTIME_DIRECTORY_NAME = "crs"
 CRS_SETUP_FILENAME = "crs-setup.conf"
 CRS_SETUP_EXAMPLE_FILENAME = "crs-setup.conf.example"
+NGINX_BINARY_LABEL = "NGINX binary"
+BROKER_PID_FILE_LABEL = "broker NGINX PID file"
 CRS_RULE_SUFFIX = ".conf"
 # Pattern lists that rule files read by name from their own directory.
 CRS_RULE_DATA_SUFFIX = ".data"
@@ -2253,6 +2255,18 @@ def protected_git_value(directory: Path, label: str, *arguments: str) -> str:
         fail(f"{label} is not UTF-8: {exc}")
 
 
+def validate_empty_crs_placeholders(source_root: Path) -> None:
+    for placeholder in CRS_EMPTY_PLACEHOLDERS:
+        blob = protected_git_value(
+            source_root,
+            "protected CRS empty placeholder object",
+            "rev-parse",
+            f"{CRS_APPROVED_COMMIT}:{placeholder.as_posix()}",
+        )
+        if blob != CRS_EMPTY_PLACEHOLDER_BLOB:
+            fail("fresh protected CRS empty placeholder object is invalid")
+
+
 def validate_protected_crs_contract(
     source_root: Path,
     framework_root: Path,
@@ -2307,15 +2321,7 @@ def validate_protected_crs_contract(
         != CRS_APPROVED_COMMIT
     ):
         fail("fresh protected CRS release tag is invalid")
-    for placeholder in CRS_EMPTY_PLACEHOLDERS:
-        blob = protected_git_value(
-            source_root,
-            "protected CRS empty placeholder object",
-            "rev-parse",
-            f"{CRS_APPROVED_COMMIT}:{placeholder.as_posix()}",
-        )
-        if blob != CRS_EMPTY_PLACEHOLDER_BLOB:
-            fail("fresh protected CRS empty placeholder object is invalid")
+    validate_empty_crs_placeholders(source_root)
 
 
 def prepare_crs_bundle(arguments: argparse.Namespace) -> Path:
@@ -2672,8 +2678,8 @@ def prepare_candidate(arguments: argparse.Namespace) -> Path:
     worker = validated_worker(arguments)
     trusted_build_root = trusted_build_root_from_arguments(arguments)
     reject_dynamic_search_paths(
-        validated_artifact_for_dynamic_inspection(Path(arguments.binary), "NGINX binary", trusted_build_root),
-        "NGINX binary",
+        validated_artifact_for_dynamic_inspection(Path(arguments.binary), NGINX_BINARY_LABEL, trusted_build_root),
+        NGINX_BINARY_LABEL,
     )
     reject_dynamic_search_paths(
         validated_artifact_for_dynamic_inspection(Path(arguments.module), "NGINX module", trusted_build_root),
@@ -3049,7 +3055,7 @@ def copy_into_root(source: Path, destination: Path, expected_sha: str, label: st
             if sha256_fd(destination_fd) != expected_sha:
                 fail(f"{label} digest mismatch after root admission")
             os.fchown(destination_fd, 0, 0)
-            os.fchmod(destination_fd, 0o500 if label == "NGINX binary" else 0o400)
+            os.fchmod(destination_fd, 0o500 if label == NGINX_BINARY_LABEL else 0o400)
         finally:
             os.close(destination_fd)
         after = os.fstat(source_fd)
@@ -3496,7 +3502,7 @@ def admit_candidate_artifacts(
             Path(record["path"]),
             destination,
             record["sha256"],
-            "NGINX binary" if name == "binary" else name,
+            NGINX_BINARY_LABEL if name == "binary" else name,
         )
         admitted[name] = {"path": str(destination), "sha256": record["sha256"]}
     return admitted
@@ -4450,12 +4456,12 @@ def discard_empty_pid_file(path: Path) -> None:
 
     if not path.exists() and not path.is_symlink():
         return
-    if regular_metadata(path, "broker NGINX PID file").st_size == 0:
+    if regular_metadata(path, BROKER_PID_FILE_LABEL).st_size == 0:
         remove_bound_pid_file(path)
 
 
 def read_bound_pid_file(path: Path) -> int:
-    descriptor, metadata = open_regular_no_follow(path, "broker NGINX PID file")
+    descriptor, metadata = open_regular_no_follow(path, BROKER_PID_FILE_LABEL)
     try:
         if metadata.st_uid != 0 or metadata.st_size <= 0 or metadata.st_size > 32:
             fail("broker NGINX PID file metadata is invalid")
@@ -4541,7 +4547,7 @@ def start(payload: dict[str, Any]) -> None:
             if (
                 pid_path.exists()
                 and not pid_path.is_symlink()
-                and regular_metadata(pid_path, "broker NGINX PID file").st_size > 0
+                and regular_metadata(pid_path, BROKER_PID_FILE_LABEL).st_size > 0
             ):
                 break
             if process.poll() is not None:
@@ -4932,7 +4938,7 @@ def project_evidence(payload: dict[str, Any]) -> None:
 def remove_bound_pid_file(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         return
-    descriptor, metadata = open_regular_no_follow(path, "broker NGINX PID file")
+    descriptor, metadata = open_regular_no_follow(path, BROKER_PID_FILE_LABEL)
     try:
         if metadata.st_uid != 0:
             fail("broker NGINX PID file owner is invalid")

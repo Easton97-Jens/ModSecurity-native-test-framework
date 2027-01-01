@@ -83,13 +83,13 @@ jobs:
             echo "BLOCKED: caller SHA must be exactly 40 lowercase hex characters" >&2
             exit 77
           fi
-          case "$CALLER_SHA" in *[!0-9a-f]*) echo "BLOCKED: caller SHA must be lowercase hex" >&2; exit 77;; esac
+          case "$CALLER_SHA" in *[!0-9a-f]*) echo "BLOCKED: caller SHA must be lowercase hex" >&2; exit 77;; *) ;; esac
           if [ -n "$CALLER_WORKFLOW_SHA" ]; then
             if [ "${#CALLER_WORKFLOW_SHA}" -ne 40 ]; then
               echo "BLOCKED: caller workflow SHA must be exactly 40 lowercase hex characters" >&2
               exit 77
             fi
-            case "$CALLER_WORKFLOW_SHA" in *[!0-9a-f]*) echo "BLOCKED: caller workflow SHA must be lowercase hex" >&2; exit 77;; esac
+            case "$CALLER_WORKFLOW_SHA" in *[!0-9a-f]*) echo "BLOCKED: caller workflow SHA must be lowercase hex" >&2; exit 77;; *) ;; esac
             test "$CALLER_WORKFLOW_SHA" = "$CALLER_SHA"
           else
             printf '%s\n' 'CALLER_WORKFLOW_SHA unavailable; binding caller file through github.sha Git object.'
@@ -98,12 +98,13 @@ jobs:
             echo "BLOCKED: protected broker SHA must be exactly 40 lowercase hex characters" >&2
             exit 77
           fi
-          case "$BROKER_SHA" in *[!0-9a-f]*) echo "BLOCKED: protected broker SHA must be lowercase hex" >&2; exit 77;; esac
+          case "$BROKER_SHA" in *[!0-9a-f]*) echo "BLOCKED: protected broker SHA must be lowercase hex" >&2; exit 77;; *) ;; esac
           case "$BROKER_RUN_ID" in
             ''|*[!A-Za-z0-9._-]*)
               echo "BLOCKED: broker run identifier is unsafe" >&2
               exit 77
               ;;
+            *) ;;
           esac
           if [ "${#BROKER_RUN_ID}" -gt 128 ]; then
             echo "BLOCKED: broker run identifier is too long" >&2

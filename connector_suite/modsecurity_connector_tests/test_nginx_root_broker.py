@@ -1437,6 +1437,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
             with self.subTest(signal=name), tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
                 root = Path(temporary)
                 self.write(root / BROKER.PID_FILENAME, "1234567\n", 0o644)
+                payload = self.lifecycle_payload(root)
                 process = self.shell_master(root, script)
                 with (
                     self.root_owned_pid_open(),
@@ -1445,7 +1446,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                     mock.patch.object(BROKER, "write_state") as write_state,
                     self.assertRaisesRegex(BROKER.BrokerError, "does not bind the current root master"),
                 ):
-                    BROKER.start(self.lifecycle_payload(root))
+                    BROKER.start(payload)
                 write_state.assert_not_called()
                 self.assertIsNotNone(process.returncode)
 

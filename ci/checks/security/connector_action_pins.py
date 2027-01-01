@@ -37,7 +37,7 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/workflows/connector-nginx-root-broker-historical.yml": {
         "baseline_sha256": "d6c7dece672be6feae9fae12f04d6ae71bdc26146860b5a86683c37b9dc7a936",
-        "current_sha256": "817dac8ea40dfed747db51829b392173df1abb97dd39b1816d94315b2bb50295",
+        "current_sha256": "18c49c80a73196f9440e6264c7bb0b4b730777a161fac91d8c4103c70e2e2127",
         "reason": "Run the reviewed root broker for the current Connector repository instead of forwarding to a commit of the retired one, and authenticate its program through the pinned Framework.",
         "change_record": "CR-20270101-native-nginx-root-broker",
     },
