@@ -8905,7 +8905,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_native_nginx_core_event_contract.NativeNginxCoreEventContractTest.test_nginx_eos_counters_and_generic_hosts_keep_exactly_once_guards"
       ],
       "source": "framework/tests/connector_adapter/test_native_nginx_core_event_contract.py",
-      "source_sha256": "5ec9789165b68e5a376435a35c118dbb220bc5dfdb4806e003ca15c4e6f222b8"
+      "source_sha256": "316c890aa092065f463b91c1fa03b81f74e553b80b1b566b4d30244cb0d829c7"
     },
     {
       "contains_selected_definitions": [],

@@ -58,6 +58,9 @@ Counterexamples cover unrelated declared transaction IDs, wrong connector,
 integration, phase or role, absent rule decisions, invalid barrier flags,
 missing/duplicate/unknown EOS records, unsafe decisions and inconsistent counters.
 
+The Sonar follow-up splits the module-loader precondition into two assertions,
+so a failure identifies the missing component directly; test behavior is unchanged.
+
 ## Commands and results
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |

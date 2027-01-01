@@ -60,6 +60,9 @@ Phase oder Rolle, fehlende Regelentscheidungen, falsche Barriere-Flags,
 fehlende/doppelte/unbekannte EOS-Datensätze, falsche Entscheidungen und
 widersprüchliche Zähler ab.
 
+Der Sonar-Nachtrag teilt die Modul-Lader-Voraussetzung in zwei Prüfungen auf,
+damit ein Fehler die fehlende Komponente direkt benennt; das Testverhalten bleibt gleich.
+
 ## Befehle und Ergebnisse
 
 | Befehl | Exit-Code | Ergebnis | Run-ID oder freigegebener Nachweispfad |

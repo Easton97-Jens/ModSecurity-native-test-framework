@@ -8,7 +8,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "connector_suite/modsecurity_connector_ci/checks/evidence/check-six-connector-core-completion.py"
 spec = importlib.util.spec_from_file_location("native_nginx_core_event_contract", CHECKER)
-assert spec is not None and spec.loader is not None
+assert spec is not None
+assert spec.loader is not None
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
