@@ -1515,14 +1515,13 @@ def _p4_response_completion_contracts(case: str, transaction: str, control: str,
               "phase": "response_body", "status": "ok", "action": "allow",
               "requested_action": "allow", "actual_action": "", "rule_id": "",
               "reason": "native_phase4_matches_complete", "eos_seen": True,
+              "response_committed": True,
               "late_intervention": False, "transport_result": "not_observable"}
     followup_bytes = len(UPSTREAM_OK_BODY)
-    contracts = {control: {**common, "response_committed": False,
-                          "body_bytes_seen": followup_bytes,
+    contracts = {control: {**common, "body_bytes_seen": followup_bytes,
                           "body_bytes_inspected": followup_bytes if mime == MIME_TEXT_PLAIN else 0}}
     if not has_rule and case != "reject":
-        contracts[transaction] = {**common, "response_committed": True,
-                                  "body_bytes_seen": response_bytes,
+        contracts[transaction] = {**common, "body_bytes_seen": response_bytes,
                                   "body_bytes_inspected": response_bytes if mime == MIME_TEXT_PLAIN else 0}
     return contracts
 

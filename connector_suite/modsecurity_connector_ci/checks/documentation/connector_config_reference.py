@@ -310,85 +310,10 @@ DIRECTIVE_DETAILS: dict[str, dict[str, str]] = {
 }
 
 
-# Apache's progressive Phase-4 adapter intentionally differs from the shared
-# late-intervention descriptions used by other native hosts. Keep the override
-# local so a connector-specific streaming invariant cannot silently rewrite the
-# NGINX/HTX documentation contract.
-APACHE_DIRECTIVE_DETAILS: dict[str, dict[str, str]] = {
-    "modsecurity_phase4_mode": {
-        "effect": (
-            "Apache appends each normalized response bucket exactly once and forwards non-terminal "
-            "output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the "
-            "current EOS-containing brigade before forwarding any of its data. It retains no response "
-            "brigades across filter calls. It finishes P4 exactly once at actual "
-            "EOS. With policy off the connector keeps its native intervention path. After the next-filter "
-            "commitment boundary, safe records log_only and strict "
-            "requests abort_connection instead of a late status rewrite."
-        ),
-        "security": (
-            "Already forwarded response bytes cannot be rewritten. Safe records a post-commit "
-            "disruptive decision as log_only; strict requests the configured host abort action "
-            "rather than synthesizing a later 403."
-        ),
-        "phase_relevance": (
-            "P4 only. Apache commits at the next-filter boundary before it forwards a current "
-            "non-terminal brigade; this setting controls the canonical pre- and post-commit "
-            "decision mapping."
-        ),
-    },
-}
-
-
-APACHE_LEGACY_PHASE4_EFFECT = (
-    "Apache appends each normalized response bucket exactly once and forwards non-terminal "
-    "output to the next filter without waiting for EOS. It retains only the terminal EOS fragment "
-    "for phase completion. It finishes P4 exactly once at actual "
-    "EOS. With policy off the connector keeps its native intervention path. After the next-filter "
-    "commitment boundary, safe records log_only and strict "
-    "requests abort_connection instead of a late status rewrite."
-)
-
-
 APACHE_PHASE4_SOURCE_CONTRACT_ERROR = "Apache Phase-4 output-filter source contract is unknown"
 
 
-# One Common header bounded the response that Apache and HAProxy kept back until
-# P4 had decided. A Parent without that header forwards every response at once.
-RESPONSE_HOLD_HEADER = "common/include/msconnector/response_hold.h"
-RESPONSE_HOLD_CONSUMERS = {
-    "apache": "connectors/apache/src/msc_filters.c",
-    "haproxy": "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c",
-}
-PHASE4_HOLD_RESULT = (
-    "holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely "
-    "in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it "
-    "and records log_only; strict and off end it"
-)
-PHASE4_HOLD_RESULT_GERMAN = (
-    "hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung "
-    "ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes "
-    "schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie"
-)
 RESOURCE_LIMIT_SECURITY = "Limits bound resource use. "
-PHASE4_HOLD_EFFECTS = {
-    "apache": f"Apache {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 stream reset.",
-    "haproxy": f"The HTX filter {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
-}
-PHASE4_HOLD_SECURITY = {
-    "apache": (
-        "A larger response can already have sent matching data, and its status can no longer change. Event streams, "
-        "gRPC, multipart/x-mixed-replace and upgraded connections are never held."
-    ),
-    "haproxy": (
-        "A larger response can already have sent matching data, and its status can no longer change. Event streams, "
-        "gRPC, multipart/x-mixed-replace and upgraded connections are never held. Set tune.bufsize to at least 81920; "
-        "a smaller buffer releases a response before 64 KiB, and HAProxy warns about it at startup."
-    ),
-}
-PHASE4_HOLD_PHASE = (
-    "P4 only. The mode neither turns response inspection off nor changes the result of a held response. "
-    "SecResponseBodyMimeType selects the inspected media types."
-)
 PHASE4_STREAM_RESULT = (
     "safe delivers the complete response and records log_only; strict and off end it"
 )
@@ -414,40 +339,20 @@ PHASE4_STREAM_SECURITY = (
 PHASE4_STREAM_PHASE = (
     "P4 only. The mode does not turn response inspection off. SecResponseBodyMimeType selects the inspected media types."
 )
-PHASE4_HOLD_COMMON_EFFECT = (
-    "Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 "
-    "has decided, so the mode does not change its result. Common alone owns no host abort primitive."
-)
 
-
-def holds_responses(root: Path) -> bool:
-    """Whether the Parent holds up to 64 KiB, rejecting a changed bound."""
-    if not (root / RESPONSE_HOLD_HEADER).is_file():
-        return False
-    header = _read(root, RESPONSE_HOLD_HEADER)
-    if re.search(r"^#define\s+MSCONNECTOR_RESPONSE_HOLD_LIMIT\s+65536U$", header, re.MULTILINE) is None:
-        raise ValueError("the documented 64 KiB response hold does not match its Common header")
-    return True
-
-
-def phase4_mode_details(root: Path, connector: str) -> dict[str, str]:
-    """Return the mode description of Apache or HAProxy for this Parent."""
-    if holds_responses(root):
-        if "MSCONNECTOR_RESPONSE_HOLD_LIMIT" not in _read(root, RESPONSE_HOLD_CONSUMERS[connector]):
-            raise ValueError(f"{connector} does not apply the Common response hold")
-        effect, phase, security = PHASE4_HOLD_EFFECTS[connector], PHASE4_HOLD_PHASE, PHASE4_HOLD_SECURITY[connector]
-    else:
-        effect, phase, security = PHASE4_STREAM_EFFECTS[connector], PHASE4_STREAM_PHASE, PHASE4_STREAM_SECURITY
+def phase4_mode_details(connector: str) -> dict[str, str]:
+    """Return the mode description of Apache or HAProxy."""
+    effect = PHASE4_STREAM_EFFECTS[connector]
     return {
         "runtime_effect": effect,
         "description": effect,
-        "phase_relevance": phase,
-        "security_relevance": security,
+        "phase_relevance": PHASE4_STREAM_PHASE,
+        "security_relevance": PHASE4_STREAM_SECURITY,
     }
 
 
-def apache_phase4_runtime_effect(root: Path) -> str:
-    """Select documentation only for a complete recognized Parent output path."""
+def assert_apache_phase4_output_path(root: Path) -> None:
+    """Document the mode only for a complete recognized Parent output path."""
     source = _read(root, "connectors/apache/src/msc_filters.c")
     # Preserve string/character literals while discarding C comments. A token
     # mentioned in a comment cannot admit a partial or reordered implementation.
@@ -469,52 +374,15 @@ def apache_phase4_runtime_effect(root: Path) -> str:
         "rc=apache_output_filter_prepare_response_brigade(msr,conf,f,&bb_in,&eos_bucket);"
         "if(rc!=APR_SUCCESS){returnrc;}"
     )
-    nonterminal = (
-        "if(eos_bucket==NULL){"
-        "returnapache_phase4_release_response_brigade(msr,f,bb_in,0);}"
-    )
-    terminal = (
-        "terminal_brigade=apr_brigade_split_ex(bb_in,eos_bucket,NULL);"
-        "if(terminal_brigade==NULL){"
-        "returnapache_phase4_fail_closed(msr,f,bb_in,"
-        '\"failedtosplitresponsebrigadeatEOS\");}'
-        "if(APR_BRIGADE_FIRST(bb_in)!=APR_BRIGADE_SENTINEL(bb_in)){"
-        "rc=apache_phase4_release_response_brigade(msr,f,bb_in,0);"
-        "if(rc!=APR_SUCCESS){apr_brigade_cleanup(terminal_brigade);returnrc;}}"
-        "returnapache_output_filter_finish_response(msr,conf,f,"
-        "terminal_brigade,terminal_brigade);"
-    )
-    uncommitted = (
-        "if(!apache_phase4_response_committed(msr,r)){"
-        "returnapache_output_filter_finish_response(msr,conf,f,bb_in,bb_in);}"
-    )
-    hold = (
-        "if(eos_bucket==NULL&&apache_phase4_holds_response(msr,r)){"
-        "rc=apache_phase4_hold_brigade(msr,r,bb_in);"
-        "returnrc==APR_SUCCESS?APR_SUCCESS:apache_phase4_fail_closed(msr,f,bb_in,"
-        '\"responsecouldnotbeheldforthePhase4decision\");}'
-        "apache_phase4_take_held_brigade(msr,bb_in);"
-    )
+    empty = "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
     streamed = (
         "if(eos_bucket==NULL){if(apache_phase4_backend_body_complete(msr,r)){"
         "rc=apache_phase4_decide(msr,conf,f,bb_in);if(rc!=APR_SUCCESS){returnrc;}}"
         "returnapache_phase4_release_response_brigade(msr,f,bb_in,0);}"
         "returnapache_output_filter_finish_response(msr,conf,f,bb_in,bb_in);"
     )
-    if body.count(prepare) != 1:
+    if body.count(prepare) != 1 or not body.endswith(prepare + empty + streamed):
         raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
-    tail = body[body.index(prepare):]
-    if tail == prepare + nonterminal + terminal:
-        return APACHE_LEGACY_PHASE4_EFFECT
-    if tail == (prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
-                + nonterminal + uncommitted + terminal):
-        return APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"]["effect"]
-    empty = "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
-    if tail == prepare + empty + hold + streamed:
-        return PHASE4_HOLD_EFFECTS["apache"]
-    if tail == prepare + empty + streamed:
-        return PHASE4_STREAM_EFFECTS["apache"]
-    raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
 
 
 def _directive_option(
@@ -529,9 +397,7 @@ def _directive_option(
     validation: str,
     example: str,
 ) -> dict[str, Any]:
-    detail = dict(DIRECTIVE_DETAILS[name])
-    if connector == "apache":
-        detail.update(APACHE_DIRECTIVE_DETAILS.get(name, {}))
+    detail = DIRECTIVE_DETAILS[name]
     return _option(
         connector,
         name,
@@ -572,7 +438,7 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
     source = "connectors/apache/src/msc_config.c"
     text = _read(root, source)
     macros = directive_macros(root)
-    phase4_effect = apache_phase4_runtime_effect(root)
+    assert_apache_phase4_output_path(root)
     expected = re.findall(
         r"AP_INIT_(TAKE[12])\s*\(\s*(MSCONNECTOR_DIRECTIVE_[A-Z0-9_]+)\s*,\s*(?:&\s*)?(msc_[a-z0-9_]+)",
         text,
@@ -599,9 +465,7 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
             example,
         )
         if name == "modsecurity_phase4_mode":
-            option.update(runtime_effect=phase4_effect, description=phase4_effect)
-            if phase4_effect in (PHASE4_HOLD_EFFECTS["apache"], PHASE4_STREAM_EFFECTS["apache"]):
-                option.update(phase4_mode_details(root, "apache"))
+            option.update(phase4_mode_details("apache"))
         if name == "modsecurity_rules_remote":
             option.update(
                 inheritance=REMOTE_RULE_INHERITANCE,
@@ -838,7 +702,7 @@ def extract_haproxy(root: Path) -> list[dict[str, Any]]:
                 security_relevance="strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.",
                 runtime_effect="Initialises common_config.phase4_mode for the filter.", example_file=common["example"], description="Native HTX late-P4 policy argument."),
     ]
-    result[-1].update(phase4_mode_details(root, "haproxy"))
+    result[-1].update(phase4_mode_details("haproxy"))
     return result
 
 
@@ -1219,9 +1083,6 @@ def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
     options = []
     for name in keys:
         option = common_runtime_option(name, "common/runtime/msconnector_runtime.c")
-        if name == "phase4_mode" and holds_responses(root):
-            option.update(runtime_effect=PHASE4_HOLD_COMMON_EFFECT, description=PHASE4_HOLD_COMMON_EFFECT,
-                          security_relevance=RESOURCE_LIMIT_SECURITY + PHASE4_HOLD_COMMON_EFFECT)
         if name in limits:
             cap = limits[name]
             # Keep the explicit unit/security wording from the shared
@@ -2385,21 +2246,10 @@ GERMAN_TEXT: dict[str, str] = {
     "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
     "none; deprecated Apache compatibility input": "kein Wert; veraltete Apache-Kompatibilitätseingabe",
     "Apache compatibility parser; deprecated": "Apache-Kompatibilitätsparser; veraltet",
-    PHASE4_HOLD_EFFECTS["apache"]: f"Apache {PHASE4_HOLD_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 mit einem Stream-Reset.",
-    PHASE4_HOLD_EFFECTS["haproxy"]: f"Der HTX-Filter {PHASE4_HOLD_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.",
-    PHASE4_HOLD_SECURITY["apache"]: "Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten.",
-    PHASE4_HOLD_SECURITY["haproxy"]: "Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten. tune.bufsize muss mindestens 81920 sein; ein kleinerer Puffer gibt eine Response schon vor 64 KiB frei, und HAProxy warnt beim Start davor.",
     PHASE4_STREAM_EFFECTS["apache"]: f"Apache hält keine Response zurück. Jeder Teil des Bodys wird nach der Prüfung weitergeleitet. Eine P4-Entscheidung vor dem Beginn der Response ersetzt sie in jedem Modus. Danach entscheidet der Modus: {PHASE4_STREAM_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 mit einem Stream-Reset.",
     PHASE4_STREAM_EFFECTS["haproxy"]: f"Der HTX-Filter hält keine Response zurück. Er leitet die Header nach P3 und jeden Teil des Bodys nach der Prüfung weiter; eine P4-Entscheidung fällt deshalb immer nach dem Beginn der Response. Der Modus entscheidet: {PHASE4_STREAM_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.",
     PHASE4_STREAM_SECURITY: "Passende Daten können den Client schon erreicht haben, und der Status einer begonnenen Response lässt sich nicht mehr ändern. Nur Regeln aus P1 bis P3 wirken immer vor dem Beginn der Response.",
     PHASE4_STREAM_PHASE: "Nur P4. Der Modus schaltet die Response-Inspektion nicht ab. SecResponseBodyMimeType wählt die geprüften Medientypen.",
-    PHASE4_HOLD_PHASE: "Nur P4. Der Modus schaltet die Response-Inspektion nicht ab und ändert das Ergebnis einer zurückgehaltenen Response nicht. SecResponseBodyMimeType wählt die geprüften Medientypen.",
-    PHASE4_HOLD_COMMON_EFFECT: "Speichert die P4-Policy für eine Response über 64 KiB. Das native lighttpd-Plugin hält eine kleinere Response zurück, bis P4 entschieden hat; der Modus ändert ihr Ergebnis daher nicht. Common allein besitzt keine Host-Abbruchoperation.",
-    RESOURCE_LIMIT_SECURITY + PHASE4_HOLD_COMMON_EFFECT: "Limits begrenzen den Ressourcenverbrauch. Dieser Wert speichert die P4-Policy für eine Response über 64 KiB; er ändert das Ergebnis einer kleineren Response nicht. Common allein besitzt keine Host-Abbruchoperation.",
-    APACHE_LEGACY_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
-    "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Vor dem Commit beendet es P4 für die aktuelle EOS enthaltende Brigade, bevor es deren Daten weiterleitet. Es hält keine Response-Brigaden über Filteraufrufe hinweg zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
-    "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.": "Bereits weitergeleitete Response-Bytes können nicht umgeschrieben werden. Safe zeichnet eine disruptive Entscheidung nach Commit als log_only auf; strict fordert die konfigurierte Host-Abort-Action an, statt eine spätere 403 zu synthetisieren.",
-    "P4 only. Apache commits at the next-filter boundary before it forwards a current non-terminal brigade; this setting controls the canonical pre- and post-commit decision mapping.": "Nur P4. Apache committet an der Grenze zum nächsten Filter, bevor es eine aktuelle nichtterminale Brigade weiterleitet; diese Einstellung steuert die kanonische Decision-Zuordnung vor und nach Commit.",
     "Deprecated Apache compatibility parser for a legacy MIME list. It does not narrow the universal P4 inspection path; use SecResponseBodyMimeType to select libModSecurity inspection.": "Veralteter Apache-Kompatibilitätsparser für eine Legacy-MIME-Liste. Er schränkt den universellen P4-Inspektionspfad nicht ein; SecResponseBodyMimeType wählt die libModSecurity-Inspektion.",
     "Do not use this legacy list to permit an uninspected pass-through route. The connector cannot safely query libModSecurity's effective MIME selection, so every response passes through the bounded P4 path.": "Diese Legacy-Liste darf keinen uninspektierten Pass-through-Pfad erlauben. Der Connector kann die wirksame MIME-Auswahl von libModSecurity nicht sicher abfragen, daher durchläuft jede Response den begrenzten P4-Pfad.",
     "P4 only. The parser is retained for compatibility but cannot select which Apache responses bypass the bounded inspection path.": "Nur P4. Der Parser bleibt aus Kompatibilitätsgründen erhalten, kann aber nicht auswählen, welche Apache-Responses den begrenzten Inspektionspfad umgehen.",

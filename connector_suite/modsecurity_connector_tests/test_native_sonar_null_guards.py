@@ -34,9 +34,6 @@ LIGHTTPD_FUNCTIONS = (
 LIGHTTPD_SEAMS = r'''
 #include "common/runtime/msconnector_runtime.h"
 #include "msconnector/late_intervention.h"
-#if __has_include("msconnector/response_hold.h")
-#include "msconnector/response_hold.h"
-#endif
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
@@ -174,9 +171,7 @@ class NativeSonarNullGuardTests(unittest.TestCase):
 
     def _lighttpd(self, operation, null_context, assertion, *, source=None, expect_failure=False):
         source = (ROOT / LIGHTTPD).read_text() if source is None else source
-        definitions = optional_functions(source, "mod_msconnector_response_started",
-                                         "mod_msconnector_abort_held_connection",
-                                         "mod_msconnector_complete_held_response")
+        definitions = optional_functions(source, "mod_msconnector_response_started")
         definitions += "\n\n".join(function_definition(source, name) for name in LIGHTTPD_FUNCTIONS)
         main = r'''
 int main(int argc, char **argv) {

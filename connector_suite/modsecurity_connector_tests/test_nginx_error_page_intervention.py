@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 ROOT = connector_root()
 SOURCE = source_path('connectors/nginx/src', root=ROOT)
@@ -50,7 +50,6 @@ typedef struct {
     int enable, use_error_log;
     void *transaction_id;
     unsigned phase4_mode, engine_call_budget_ms, early_hints;
-    int phase4_streaming_only;
     void *phase4_log_file;
 } ngx_http_modsecurity_conf_t;
 typedef struct request_s {
@@ -186,13 +185,12 @@ int main(int argc, char **argv) {
     request.core = &target_core;
     if (strcmp(argv[1], "rules") == 0) target.rules_identity = &identity2;
     if (strcmp(argv[1], "mode") == 0) target.phase4_mode = 1;
-    if (strcmp(argv[1], "streaming") == 0) target.phase4_streaming_only = 1;
     if (strcmp(argv[1], "early-hints") == 0) target.early_hints = 1;
     if (strcmp(argv[1], "disabled") == 0) target.enable = 0;
     if (strcmp(argv[1], "foreign") == 0) ctx.r = &foreign;
     if (strcmp(argv[1], "same") == 0 || strcmp(argv[1], "rules") == 0 ||
         strcmp(argv[1], "mode") == 0 || strcmp(argv[1], "disabled") == 0 ||
-        strcmp(argv[1], "streaming") == 0 || strcmp(argv[1], "early-hints") == 0 ||
+        strcmp(argv[1], "early-hints") == 0 ||
         strcmp(argv[1], "foreign") == 0 || strcmp(argv[1], "access-same") == 0) {
         ctx.contract.engine_decision = MSCONNECTOR_TRANSACTION_DECISION_ALLOW;
     }
@@ -302,10 +300,7 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
         self.assertEqual(self.observe_context("same"), (1, 1, 0, 0, 403, 0))
 
     def test_different_rules_or_mode_cannot_recover_source_policy(self) -> None:
-        scenarios = ("rules", "mode", "early-hints")
-        if not nginx_streams_responses(ROOT):
-            scenarios += ("streaming",)
-        for scenario in scenarios:
+        for scenario in ("rules", "mode", "early-hints"):
             with self.subTest(scenario=scenario):
                 self.assertEqual(self.observe_context(scenario)[:2], (0, 0))
 
@@ -320,8 +315,6 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
                 self.assertEqual(self.observe_context(scenario)[:2], (1, 1))
 
     def test_response_phase_error_pages_keep_the_same_target_and_error_guards(self) -> None:
-        if not nginx_streams_responses(ROOT):
-            self.skipTest("response-origin error-page handoff belongs to the new NGINX contract")
         for phase in (4, 5):
             for scenario in ("error-page", "error-page-200", "error-page-auto", "named"):
                 with self.subTest(phase=phase, scenario=scenario):
@@ -386,7 +379,7 @@ typedef struct {
     ngx_int_t enable, use_error_log;
     void *transaction_id, *phase4_log_file, *rules_set;
     ngx_uint_t phase4_mode, engine_call_budget_ms, early_hints;
-    ngx_int_t phase4_streaming_only, enable_in_location;
+    ngx_int_t enable_in_location;
     ngx_str_t phase4_log_path;
     const void *rules_identity;
     int rules_configured;
@@ -453,7 +446,6 @@ static void init(ngx_http_modsecurity_conf_t *config) {
     config->transaction_id = config->phase4_log_file = NGX_CONF_UNSET_PTR;
     config->rules_identity = config;
     config->engine_call_budget_ms = config->early_hints = NGX_CONF_UNSET_UINT;
-    config->phase4_streaming_only = NGX_CONF_UNSET;
 }
 static char *set(ngx_http_modsecurity_conf_t *config, char *value) {
     ngx_str_t args[2] = {{0, NULL}, {strlen(value), (unsigned char *)value}};
@@ -478,11 +470,11 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (strcmp(argv[1], "inherit") == 0) {
-        parent.phase4_streaming_only = 1; parent.early_hints = 1U;
-        if (strcmp(argv[2], "override") == 0) { child.phase4_streaming_only = 0; child.early_hints = 0U; }
+        parent.early_hints = 1U;
+        if (strcmp(argv[2], "override") == 0) child.early_hints = 0U;
         if (strcmp(argv[2], "unset") == 0) init(&parent);
         if (ngx_http_modsecurity_merge_conf(&cf, &parent, &child) != NGX_CONF_OK) return 3;
-        printf("%ld %lu\n", child.phase4_streaming_only, child.early_hints);
+        printf("%lu\n", child.early_hints);
         return 0;
     }
     first = set(&parent, argv[1]);
@@ -510,15 +502,12 @@ class NginxPhase4ModeSetterTests(unittest.TestCase):
         module = (SOURCE / "ngx_http_modsecurity_module.c").read_text(encoding="utf-8")
         parser = source_path('common/src/config_parser.c', root=ROOT).read_text(encoding="utf-8")
         fixture = directory / "mode.c"
-        mode_main = MODE_MAIN
-        if nginx_streams_responses(ROOT):
-            mode_main = mode_main.replace("child.phase4_streaming_only, child.early_hints", "0L, child.early_hints")
         fixture.write_text(MODE_PREAMBLE + "\n" + function_definition(parser, "token_equals") +
             "\n" + function_definition(parser, "msconnector_parse_phase4_mode") +
             "\nchar *\n" + function_definition(module, "ngx_conf_set_phase4_mode") +
             "\nstatic char *\n" + function_definition(module, "ngx_http_modsecurity_rules_error") +
             "\nchar *\n" + function_definition(module, "ngx_http_modsecurity_merge_conf") +
-            mode_main, encoding="utf-8")
+            MODE_MAIN, encoding="utf-8")
         cls.binary = directory / "mode"
         build = subprocess.run(compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror",
             "-I", str(source_path('common/include', root=ROOT)), str(fixture), "-o", str(cls.binary)],
@@ -563,10 +552,10 @@ class NginxPhase4ModeSetterTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(self.observe_mode("merge-error", kind), expected)
 
-    def test_response_hold_and_early_hint_settings_inherit(self) -> None:
-        self.assertEqual(self.observe_mode("inherit", "-"), (0, 1) if nginx_streams_responses(ROOT) else (1, 1))
-        self.assertEqual(self.observe_mode("inherit", "override"), (0, 0))
-        self.assertEqual(self.observe_mode("inherit", "unset"), (0, 0))
+    def test_early_hint_setting_inherits(self) -> None:
+        self.assertEqual(self.observe_mode("inherit", "-"), (1,))
+        self.assertEqual(self.observe_mode("inherit", "override"), (0,))
+        self.assertEqual(self.observe_mode("inherit", "unset"), (0,))
 
 
 class NginxErrorPageInterventionTests(unittest.TestCase):

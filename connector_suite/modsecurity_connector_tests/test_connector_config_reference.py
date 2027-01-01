@@ -122,7 +122,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         )
 
     @staticmethod
-    def apache_output_fixture(*, precommit: bool, hold: bool = False, stream: bool = False) -> str:
+    def apache_output_fixture() -> str:
         prepare = """
     rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
         &eos_bucket);
@@ -138,47 +138,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         return APR_SUCCESS;
     }
 """
-        nonterminal = """
-    if (eos_bucket == NULL)
-    {
-        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
-    }
-"""
-        uncommitted = """
-    if (!apache_phase4_response_committed(msr, r))
-    {
-        return apache_output_filter_finish_response(msr, conf, f,
-            bb_in, bb_in);
-    }
-"""
-        terminal = """
-    terminal_brigade = apr_brigade_split_ex(bb_in, eos_bucket, NULL);
-    if (terminal_brigade == NULL)
-    {
-        return apache_phase4_fail_closed(msr, f, bb_in,
-            "failed to split response brigade at EOS");
-    }
-    if (APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in))
-    {
-        rc = apache_phase4_release_response_brigade(msr, f, bb_in, 0);
-        if (rc != APR_SUCCESS)
-        {
-            apr_brigade_cleanup(terminal_brigade);
-            return rc;
-        }
-    }
-    return apache_output_filter_finish_response(msr, conf, f,
-        terminal_brigade, terminal_brigade);
-"""
-        held = """
-    if (eos_bucket == NULL && apache_phase4_holds_response(msr, r))
-    {
-        rc = apache_phase4_hold_brigade(msr, r, bb_in);
-        return rc == APR_SUCCESS ? APR_SUCCESS
-            : apache_phase4_fail_closed(msr, f, bb_in,
-                "response could not be held for the Phase 4 decision");
-    }
-    apache_phase4_take_held_brigade(msr, bb_in);
+        streamed = """
     if (eos_bucket == NULL)
     {
         if (apache_phase4_backend_body_complete(msr, r))
@@ -193,122 +153,42 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
     }
     return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);
 """
-        if stream:
-            held = held[held.index("    if (eos_bucket == NULL)\n"):]
-        if hold or stream:
-            return ("apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n"
-                    + prepare + empty + held + "}\n")
-        body = prepare + (empty if precommit else "") + nonterminal
-        body += (uncommitted if precommit else "") + terminal
-        return "apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n" + body + "}\n"
+        return ("apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n"
+                + prepare + empty + streamed + "}\n")
 
-    def test_apache_phase4_descriptions_follow_each_parent_without_shared_state(self) -> None:
-        old_root, new_root = Path("/fixture/apache-old"), Path("/fixture/apache-new")
-        sources = {
-            old_root: self.apache_output_fixture(precommit=False),
-            new_root: self.apache_output_fixture(precommit=True),
-        }
-        original_read = REFERENCE._read
-
-        def read(root: Path, relative: str) -> str:
-            if relative == "connectors/apache/src/msc_filters.c":
-                return sources[root]
-            return original_read(ROOT, relative)
-
-        original_detail = dict(REFERENCE.APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"])
-        with patch.object(REFERENCE, "_read", side_effect=read):
-            for root in (old_root, new_root, old_root, new_root):
-                with self.subTest(root=root):
-                    option = next(item for item in REFERENCE.extract_apache(root)
-                                  if item["name"] == "modsecurity_phase4_mode")
-                    german = REFERENCE._german_option(option)
-                    self.assertEqual(option["description"], option["runtime_effect"])
-                    self.assertEqual(german["description"], german["runtime_effect"])
-                    if root == old_root:
-                        self.assertIn("retains only the terminal EOS fragment", option["runtime_effect"])
-                        self.assertIn("hält nur das terminale EOS-Fragment", german["runtime_effect"])
-                        self.assertNotIn("Before commitment", option["runtime_effect"])
-                    else:
-                        self.assertIn("current EOS-containing brigade before forwarding", option["runtime_effect"])
-                        self.assertIn("Vor dem Commit beendet es P4", german["runtime_effect"])
-                        self.assertIn("keine Response-Brigaden über Filteraufrufe", german["runtime_effect"])
-                    self.assertEqual(REFERENCE.german_translation_errors([option]), [])
-        self.assertEqual(REFERENCE.APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"], original_detail)
-
-    def test_apache_phase4_unknown_partial_or_reordered_paths_are_rejected(self) -> None:
-        current = self.apache_output_fixture(precommit=True)
-        old = self.apache_output_fixture(precommit=False)
+    def test_apache_phase4_output_path_is_exact(self) -> None:
+        current = self.apache_output_fixture()
+        with patch.object(REFERENCE, "_read", return_value=current):
+            self.assertIsNone(REFERENCE.assert_apache_phase4_output_path(ROOT))
         empty_start = current.index("    if (APR_BRIGADE_EMPTY(bb_in))")
         empty_end = current.index("    if (eos_bucket == NULL)", empty_start)
         empty = current[empty_start:empty_end]
-        branch_start = current.index("    if (!apache_phase4_response_committed(msr, r))")
-        branch_end = current.index("    terminal_brigade =", branch_start)
-        branch = current[branch_start:branch_end]
+        checked = "            if (rc != APR_SUCCESS)\n            {\n                return rc;\n            }\n"
+        release = "        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);\n"
+        finish = "    return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);\n"
         malformed = {
             "unknown output": "apr_status_t output_filter(void)\n{\nreturn 0;\n}\n",
-            "empty callback missing": current[:empty_start] + current[empty_end:],
-            "precommit branch missing": current[:branch_start] + current[branch_end:],
-            "precommit after split": current.replace(branch, "").replace(
-                "    if (terminal_brigade == NULL)", branch + "    if (terminal_brigade == NULL)"),
-            "uninspected output before decision": current.replace(branch, "    forward(bb_in);\n" + branch),
-            "inverted commitment": current.replace("if (!apache_phase4_response_committed", "if (apache_phase4_response_committed"),
-            "different finish input": current.replace("            bb_in, bb_in);", "            terminal_brigade, bb_in);"),
-            "comment-only branch": old.replace("    terminal_brigade =", "/* " + empty + branch + " */\n    terminal_brigade =").replace(
-                "        /* An empty callback establishes P3 without committing output. */", ""),
-            "duplicate output filters": current + old,
-        }
-        # Comments containing the complete new path must not upgrade old code.
-        comment_only = malformed.pop("comment-only branch")
-        with patch.object(REFERENCE, "_read", return_value=comment_only):
-            self.assertEqual(REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.APACHE_LEGACY_PHASE4_EFFECT)
-        for label, source in malformed.items():
-            with self.subTest(case=label), patch.object(REFERENCE, "_read", return_value=source):
-                with self.assertRaisesRegex(ValueError, "output-filter source contract"):
-                    REFERENCE.apache_phase4_runtime_effect(ROOT)
-
-    def test_apache_phase4_hold_path_is_exact(self) -> None:
-        held = self.apache_output_fixture(precommit=True, hold=True)
-        with patch.object(REFERENCE, "_read", return_value=held):
-            self.assertEqual(
-                REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.PHASE4_HOLD_EFFECTS["apache"])
-        streamed = self.apache_output_fixture(precommit=True, stream=True)
-        with patch.object(REFERENCE, "_read", return_value=streamed):
-            self.assertEqual(
-                REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.PHASE4_STREAM_EFFECTS["apache"])
-        malformed = {
-            "streamed decision result ignored": streamed.replace("            if (rc != APR_SUCCESS)\n            {\n                return rc;\n            }\n", ""),
-            "held data dropped": held.replace("    apache_phase4_take_held_brigade(msr, bb_in);\n", ""),
-            "hold failure forwarded": held.replace(": apache_phase4_fail_closed(msr, f, bb_in,", ": forward(msr, f, bb_in,"),
-            "complete body undecided": held.replace("apache_phase4_backend_body_complete(msr, r)", "0"),
-            "decision result ignored": held.replace("            if (rc != APR_SUCCESS)\n            {\n                return rc;\n            }\n", ""),
+            "empty callback missing": current.replace(empty, ""),
+            "empty callback only in a comment": current.replace(
+                empty, "    /* if (APR_BRIGADE_EMPTY(bb_in)) { return APR_SUCCESS; } */\n"),
+            "decision result ignored": current.replace(checked, ""),
+            "complete body undecided": current.replace("apache_phase4_backend_body_complete(msr, r)", "0"),
+            "brigade kept back": current.replace(release, "        return APR_SUCCESS;\n"),
+            "uninspected output before the decision": current.replace(finish, "    forward(bb_in);\n" + finish),
+            "duplicate output filters": current + current,
         }
         for label, source in malformed.items():
             with self.subTest(case=label), patch.object(REFERENCE, "_read", return_value=source):
-                self.assertNotIn(source, (held, streamed))
+                self.assertNotEqual(source, current)
                 with self.assertRaisesRegex(ValueError, "output-filter source contract"):
-                    REFERENCE.apache_phase4_runtime_effect(ROOT)
+                    REFERENCE.assert_apache_phase4_output_path(ROOT)
 
-    def test_response_hold_text_requires_the_reviewed_bound_and_its_consumer(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for connector in ("apache", "haproxy"):
-                details = REFERENCE.phase4_mode_details(root, connector)
+    def test_phase4_mode_text_names_no_response_hold(self) -> None:
+        for connector in ("apache", "haproxy"):
+            with self.subTest(connector=connector):
+                details = REFERENCE.phase4_mode_details(connector)
                 self.assertIn("holds no response back", details["runtime_effect"])
-            header = root / REFERENCE.RESPONSE_HOLD_HEADER
-            consumer = root / REFERENCE.RESPONSE_HOLD_CONSUMERS["haproxy"]
-            for path in (header, consumer):
-                path.parent.mkdir(parents=True)
-            header.write_text("#define MSCONNECTOR_RESPONSE_HOLD_LIMIT 65536U\n", encoding="utf-8")
-            consumer.write_text("limit = MSCONNECTOR_RESPONSE_HOLD_LIMIT;\n", encoding="utf-8")
-            details = REFERENCE.phase4_mode_details(root, "haproxy")
-            self.assertIn("up to 64 KiB until P4 has decided", details["runtime_effect"])
-            self.assertIn("tune.bufsize", details["security_relevance"])
-            consumer.write_text("limit = 4096;\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "does not apply the Common response hold"):
-                REFERENCE.phase4_mode_details(root, "haproxy")
-            header.write_text("#define MSCONNECTOR_RESPONSE_HOLD_LIMIT 32768U\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "64 KiB response hold"):
-                REFERENCE.phase4_mode_details(root, "haproxy")
+                self.assertIn("can no longer change", details["security_relevance"])
 
     def test_haproxy_native_htx_inventory_is_closed(self) -> None:
         options = {
@@ -328,7 +208,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         self.assertIn("rules-file <path>", options["filter modsecurity-htx"]["syntax"])
         self.assertEqual(options["phase4-mode"]["allowed_values"], "off | safe | strict")
         self.assertIn(
-            "Set tune.bufsize to at least 81920" if REFERENCE.holds_responses(ROOT) else "can no longer change",
+            "can no longer change",
             options["phase4-mode"]["security_relevance"],
         )
 

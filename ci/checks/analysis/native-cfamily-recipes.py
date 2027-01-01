@@ -69,7 +69,6 @@ HOST_FUNCTIONS = (
     "event_reason",
     "event_eos",
     "phase4_mode_name",
-    "held_rule",
     "prepare_event",
     "event_sink_failed",
     "write_optional_late_event",
@@ -90,19 +89,12 @@ HOST_FUNCTIONS = (
     "apply_precommit_decision",
     "fail_closed_precommit",
     "abort_response_stream",
-    "abort_held_connection",
     "fail_closed_postcommit",
     "fail_closed_request_phase",
     "apply_precommit_decision_or_fail_closed",
     "request_version",
-    "apply_held_decision",
     "mark_quic_response_end",
     "finish_response",
-    "response_streams",
-    "response_exceeds_hold",
-    "response_hold_state",
-    "decide_held_response",
-    "hold_response",
     "release_response",
     "handle_response_headers",
     "finish_request",
@@ -112,21 +104,6 @@ HOST_FUNCTIONS = (
     "filter_http_payload",
     "filter_http_end",
 )
-
-# A Connector has either the earlier 64 KiB response hold or the direct
-# release of the response, never both.
-OPTIONAL_HOST_FUNCTIONS = frozenset((
-    "write_response_body_snapshot",
-    "held_rule",
-    "abort_held_connection",
-    "apply_held_decision",
-    "response_streams",
-    "response_exceeds_hold",
-    "response_hold_state",
-    "decide_held_response",
-    "hold_response",
-    "release_response",
-))
 
 
 def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
@@ -145,13 +122,8 @@ def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
             "typedef int (*haproxy_modsecurity_htx_append_body_chunk)"
         )
     ]
-    hold_state = source.find("enum haproxy_modsecurity_htx_hold_state {")
-    if hold_state >= 0:
-        structs += source[hold_state : source.index("};", hold_state) + 2]
     bodies = []
     for suffix in HOST_FUNCTIONS:
-        if suffix in OPTIONAL_HOST_FUNCTIONS and "haproxy_modsecurity_htx_" + suffix + "(" not in source:
-            continue
         body = definition(source, "haproxy_modsecurity_htx_" + suffix)
         start = source.index(body)
         previous = source[source.rfind("\n", 0, start - 1) + 1 : start].strip()
@@ -195,8 +167,6 @@ LIGHTTPD_NATIVE_OPTIONAL_FUNCTIONS = (
     "mod_msconnector_redirect_location",
     "mod_msconnector_set_location",
     "mod_msconnector_host_rejected_request_body",
-    "mod_msconnector_abort_held_connection",
-    "mod_msconnector_complete_held_response",
 )
 
 

@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from modsecurity_connector_tests.c_source_contract import function_definition, matching_delimiter, nginx_streams_responses
+from modsecurity_connector_tests.c_source_contract import function_definition, matching_delimiter
 
 
 ROOT = connector_root()
@@ -701,28 +701,14 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         )
         self.assertIn("ngx_http_modsecurity_process_final_response_body", terminal)
 
-    def test_terminal_chain_releases_progressive_prefix_before_eos_decision(self) -> None:
+    def test_terminal_chain_forwards_every_brigade_without_a_hold(self) -> None:
         body_chain = function_definition(
             self.body, "ngx_http_modsecurity_process_response_body_chain"
         )
-        if nginx_streams_responses(ROOT):
-            self.assertNotIn("ngx_http_modsecurity_forward_response_body_prefix", self.body)
-            self.assertNotIn("ngx_http_modsecurity_response_length_reached", self.body)
-            self.assertIn("is_request_processed = chain->buf->last_buf", body_chain)
-            self.assertNotIn("MSCONNECTOR_RESPONSE_HOLD_LIMIT", self.common)
-            return
-        prefix = function_definition(
-            self.body, "ngx_http_modsecurity_forward_response_body_prefix"
-        )
-        self.assertIn("ngx_chain_t *segment_start = in;", body_chain)
-        self.assertIn("ngx_chain_t *segment_previous = NULL;", body_chain)
-        self.assertIn("segment_previous->next = NULL;", prefix)
-        self.assertIn("prefix_ret = ngx_http_next_body_filter(r, segment_start);", prefix)
-        self.assertIn("segment_previous->next = chain;", prefix)
-        self.assertLess(
-            body_chain.index("ngx_http_modsecurity_forward_response_body_prefix"),
-            body_chain.index("ngx_http_modsecurity_finalize_terminal_response_body"),
-        )
+        self.assertNotIn("ngx_http_modsecurity_forward_response_body_prefix", self.body)
+        self.assertNotIn("ngx_http_modsecurity_response_length_reached", self.body)
+        self.assertIn("is_request_processed = chain->buf->last_buf", body_chain)
+        self.assertNotIn("MSCONNECTOR_RESPONSE_HOLD_LIMIT", self.common)
 
     def test_phase4_counter_and_late_policy_preserve_exact_body_start_state(self) -> None:
         plan = function_definition(
@@ -765,32 +751,26 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertLess(final.index("msc_process_response_body"), native)
         self.assertLess(native, off)
         self.assertLess(off, policy)
-        if nginx_streams_responses(ROOT):
-            native_late = conditional_block(
-                final,
-                "if (mcf != NULL && mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF &&",
-            )
-            for guard in (
-                "r->header_sent && ctx->last_intervention_status > 0",
-                "MSCONNECTOR_TRANSACTION_DECISION_BLOCK",
-                "MSCONNECTOR_TRANSACTION_DECISION_REDIRECT",
-                "MSCONNECTOR_TRANSACTION_DECISION_RATE_LIMIT",
-                "ctx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE",
-                "ngx_http_modsecurity_phase4_abort_action(r)",
-                '"response_committed_off"',
-                "r->upstream->cacheable = 0;",
-                "return NGX_ERROR;",
-            ):
-                self.assertIn(guard, native_late)
-            self.assertIn(
-                "return ret;",
-                conditional_block(final, "if (!r->header_sent || (mcf != NULL &&"),
-            )
-        else:
-            self.assertIn(
-                "return ret;",
-                conditional_block(final, "if (mcf != NULL && mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF)"),
-            )
+        native_late = conditional_block(
+            final,
+            "if (mcf != NULL && mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF &&",
+        )
+        for guard in (
+            "r->header_sent && ctx->last_intervention_status > 0",
+            "MSCONNECTOR_TRANSACTION_DECISION_BLOCK",
+            "MSCONNECTOR_TRANSACTION_DECISION_REDIRECT",
+            "MSCONNECTOR_TRANSACTION_DECISION_RATE_LIMIT",
+            "ctx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE",
+            "ngx_http_modsecurity_phase4_abort_action(r)",
+            '"response_committed_off"',
+            "r->upstream->cacheable = 0;",
+            "return NGX_ERROR;",
+        ):
+            self.assertIn(guard, native_late)
+        self.assertIn(
+            "return ret;",
+            conditional_block(final, "if (!r->header_sent || (mcf != NULL &&"),
+        )
         phase4 = function_definition(self.body, "ngx_http_modsecurity_phase4_handle_intervention")
         self.assertNotIn("content_type_not_in_scope", phase4)
         reason = self.capabilities["capabilities"]["content_type_scope"]["reason"]

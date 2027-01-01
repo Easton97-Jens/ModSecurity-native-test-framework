@@ -1002,7 +1002,7 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
             "phase": "response_body", "status": "ok", "action": "allow",
             "requested_action": "allow", "actual_action": "", "rule_id": "",
             "reason": "native_phase4_matches_complete", "eos_seen": True,
-            "late_intervention": False, "response_committed": False,
+            "late_intervention": False, "response_committed": True,
             "transport_result": "not_observable",
             "body_bytes_seen": len(HELPER.UPSTREAM_OK_BODY),
             "body_bytes_inspected": 0 if case == "reject_mime_excluded" else len(HELPER.UPSTREAM_OK_BODY),
@@ -1050,7 +1050,7 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
             ("reject_mime_excluded", 2, {"body_bytes_inspected": False}),
             ("reject_mime_excluded", 2, {"body_bytes_inspected": 1}),
             ("off", 2, {"eos_seen": False}),
-            ("strict", 2, {"response_committed": True}),
+            ("strict", 2, {"response_committed": False}),
             ("strict", 2, {"phase": "response_headers"}),
             ("off", 2, {"status": "error"}),
         )

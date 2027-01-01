@@ -19,7 +19,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, nginx_streams_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 ROOT = connector_root()
 SOURCE = source_path('connectors/nginx/src/ngx_http_modsecurity_body_filter.c', root=ROOT)
@@ -39,15 +39,11 @@ FUNCTIONS = (
     ("ngx_int_t", "ngx_http_modsecurity_phase4_log_event"),
     ("ngx_int_t", "ngx_http_modsecurity_phase4_log_failure"),
     ("ngx_int_t", "ngx_http_modsecurity_phase4_fail_control"),
-    ("ngx_int_t", "ngx_http_modsecurity_abort_held_connection"),
     ("ngx_int_t", "ngx_http_modsecurity_phase4_handle_intervention"),
     ("ngx_int_t", "ngx_http_modsecurity_process_final_response_body"),
     ("ngx_int_t", "ngx_http_modsecurity_finalize_terminal_response_body"),
     ("ngx_int_t", "ngx_http_modsecurity_prepare_response_body_filter"),
 )
-# Each belongs to one scheduling contract: held responses or native streaming.
-SCHEDULING_FUNCTIONS = ("ngx_http_modsecurity_phase4_abort_action",
-                        "ngx_http_modsecurity_abort_held_connection")
 PREAMBLE = r'''
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,7 +54,6 @@ PREAMBLE = r'''
 #include "msconnector/native_result.h"
 #include "msconnector/late_intervention.h"
 #include "msconnector/transaction_contract.h"
-#include <sys/socket.h>
 #define ngx_inline inline
 #define ngx_strcmp strcmp
 #define ngx_strlen strlen
@@ -91,8 +86,7 @@ typedef struct {
     void *modsec_transaction;
     int contract_initialized, intervention_triggered, phase4_processed;
     int phase4_headers_checked, phase4_strict_abort, phase4_intervention;
-    int phase4_terminal_error_started, phase4_terminal_error_emitting, phase4_precommit_active;
-    int response_headers_pending;
+    int phase4_terminal_error_started, phase4_terminal_error_emitting;
     int response_committed, response_body_seen, response_body_truncated, response_body_encoded;
     int response_replaced;
     int native_response_body_limit_rejection, native_response_body_eos;
@@ -117,10 +111,6 @@ static int native_result = 1, intervention_result, sink_result;
 static int fail_begin, fail_complete, fail_commit;
 static int fail_completion_observation, invalid_retained;
 static int completion_observations;
-static int shutdowns, shutdown_result;
-/* Only the client socket, closed in both directions, counts as an abort. */
-#define ngx_shutdown_socket(socket, how) \
-    ((socket) == 7 && (how) == SHUT_RDWR ? (++shutdowns, shutdown_result) : -1)
 static int native_calls, intervention_calls, completions, writes, forwards;
 static int core_calls, core_status, core_body_gate = 99, last_eos = -1;
 static char last_id[100], last_actual[40];
@@ -274,13 +264,9 @@ int main(int argc, char **argv) {
     }
     if (strncmp(argv[6], "encoded", 7U) == 0) { context.response_body_encoded = 1; }
     if (strcmp(argv[6], "encoded-inspected") == 0) { context.response_body_append_calls = 1U; }
-    if (strncmp(argv[6], "held", 4U) == 0 || strcmp(argv[6], "streamed") == 0) {
+    if (strcmp(argv[6], "delayed") == 0 || strcmp(argv[6], "streamed") == 0) {
         context.response_body_seen = 1;
-        context.phase4_precommit_active = argv[6][0] == 'h';
-        context.response_headers_pending = context.phase4_precommit_active;
     }
-    if (strcmp(argv[6], "held-shutdown-fails") == 0) { shutdown_result = -1; }
-    if (strcmp(argv[6], "held-no-socket") == 0) { connection.fd = -1; }
     if (strcmp(argv[6], "body-limit") == 0) {
         context.contract.error_class = MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
         result = ngx_http_modsecurity_phase4_fail_control(&request, &config,
@@ -301,14 +287,13 @@ int main(int argc, char **argv) {
         "\"writes\":%d,\"forwards\":%d,\"core\":%d,\"core_status\":%d,"
         "\"core_gate\":%d,\"emitting\":%d,\"error\":%d,\"abort\":%d,"
         "\"eos\":%d,\"id\":\"%s\",\"actual\":\"%s\","
-        "\"off\":%d,\"safe\":%d,\"strict\":%d,\"connection_error\":%d,"
-        "\"shutdowns\":%d}\n",
+        "\"off\":%d,\"safe\":%d,\"strict\":%d,\"connection_error\":%d}\n",
         result, retry, flush, native_calls, intervention_calls, completions,
         completion_observations, writes, forwards, core_calls, core_status, core_body_gate,
         context.phase4_terminal_error_emitting, context.contract.error_class,
         context.phase4_strict_abort, last_eos, last_id, last_actual,
         MSCONNECTOR_PHASE4_MODE_OFF, MSCONNECTOR_PHASE4_MODE_SAFE,
-        MSCONNECTOR_PHASE4_MODE_STRICT, connection.error, shutdowns);
+        MSCONNECTOR_PHASE4_MODE_STRICT, connection.error);
     return 0;
 }
 '''
@@ -333,7 +318,6 @@ class NginxLateErrorResultsTests(unittest.TestCase):
         definitions = [
             "static " + result_type + "\n" + function_definition(source, name)
             for result_type, name in FUNCTIONS
-            if name not in SCHEDULING_FUNCTIONS or name in source
         ]
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         fixture = root / "late-error.c"
@@ -434,41 +418,20 @@ class NginxLateErrorResultsTests(unittest.TestCase):
         self.assertEqual(result["actual"], "abort_connection")
         self.assertEqual(result["forwards"], 0)
 
-    def test_complete_held_response_follows_the_selected_scheduling_contract(self) -> None:
+    def test_response_with_delayed_headers_keeps_the_native_denial_in_every_mode(self) -> None:
         """Body bytes were seen, but nothing has reached the client yet.
         Every mode records the decision in its own Phase-4 log, so a P4 rule
         is not lost when the general log is switched off."""
-        off, safe, strict = (self.invoke(mode, intervention=403, scenario="held")
+        off, safe, strict = (self.invoke(mode, intervention=403, scenario="delayed")
                              for mode in self.modes)
         for result in (off, safe, strict):
             self.assertEqual((result["writes"], result["error"]), (2, 0))
             self.assertEqual((result["forwards"], result["core"]), (0, 0))
-        if nginx_streams_responses(ROOT):
-            for result in (off, safe, strict):
-                self.assertEqual((result["result"], result["actual"], result["abort"]),
-                                 (403, "deny", 0))
-            return
-        # Off keeps the native denial, Safe only records and lets the outer
-        # chain release the response, Strict closes the client connection.
-        self.assertEqual((off["result"], off["actual"], off["abort"]), (403, "deny", 0))
-        self.assertEqual((safe["result"], safe["actual"], safe["abort"]), (0, "log_only", 0))
-        self.assertEqual((strict["result"], strict["actual"], strict["abort"]),
-                         (-1, "abort_connection", 1))
-        self.assertEqual([item["shutdowns"] for item in (off, safe, strict)], [0, 0, 1])
-        self.assertEqual([item["connection_error"] for item in (off, safe, strict)], [0, 0, 1])
-
-    def test_strict_held_response_without_a_closed_connection_is_an_error(self) -> None:
-        if nginx_streams_responses(ROOT):
-            self.skipTest("the selected NGINX source holds no responses")
-        for scenario, shutdowns in (("held-shutdown-fails", 1), ("held-no-socket", 0)):
-            with self.subTest(scenario=scenario):
-                result = self.invoke(self.modes[2], intervention=403, scenario=scenario)
-                self.assert_terminal(result, 0)
-                self.assertEqual((result["shutdowns"], result["abort"]), (shutdowns, 0))
-                self.assertNotEqual(result["actual"], "abort_connection")
+            self.assertEqual((result["result"], result["actual"], result["abort"]),
+                             (403, "deny", 0))
 
     def test_started_response_follows_the_late_policy(self) -> None:
-        off, safe, strict = (self.invoke(mode, committed=int(nginx_streams_responses(ROOT)), intervention=403, scenario="streamed")
+        off, safe, strict = (self.invoke(mode, committed=1, intervention=403, scenario="streamed")
                              for mode in self.modes)
         self.assertEqual((safe["result"], safe["actual"], safe["forwards"]), (0, "log_only", 1))
         self.assertEqual((strict["result"], strict["actual"], strict["abort"]),

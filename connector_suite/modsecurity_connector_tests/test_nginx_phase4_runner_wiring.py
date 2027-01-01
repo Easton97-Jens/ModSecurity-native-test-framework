@@ -7,7 +7,6 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import nginx_streams_responses
 from modsecurity_connector_tests.framework_test_trust import trusted_framework_root
 
 
@@ -115,19 +114,15 @@ class NginxPhase4RunnerWiringTest(unittest.TestCase):
             harness,
         )
 
-    def test_precommit_phase4_deny_names_its_response_bound(self) -> None:
+    def test_precommit_phase4_deny_declares_no_connector_hold(self) -> None:
         import json
 
         manifest = json.loads(
             (source_path('connectors/nginx/capabilities.json', root=ROOT)).read_text(encoding="utf-8")
         )
         declaration = manifest["capabilities"]["phase4_pre_commit_deny"]
-        # Both the earlier local-response path and the response hold end at 64 KiB.
         self.assertEqual(declaration["state"], "implemented_not_asserted")
-        if nginx_streams_responses(ROOT):
-            self.assertIn("No connector-added pre-commit hold", declaration["reason"])
-        else:
-            self.assertIn("64 KiB", declaration["reason"])
+        self.assertIn("No connector-added pre-commit hold", declaration["reason"])
 
     def test_apache_declares_progressive_phase4_and_its_precommit_scope(self) -> None:
         import json

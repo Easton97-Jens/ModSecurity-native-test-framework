@@ -21,7 +21,6 @@ class NativePhysicalEvents(unittest.TestCase):
             "haproxy_modsecurity_htx_observed_error_phase",
             "haproxy_modsecurity_htx_event_reason",
             "haproxy_modsecurity_htx_event_eos",
-            "haproxy_modsecurity_htx_held_rule",
             "haproxy_modsecurity_htx_prepare_event",
             "haproxy_modsecurity_htx_phase4_mode_name",
             "haproxy_modsecurity_htx_prepare_request_body_event",
