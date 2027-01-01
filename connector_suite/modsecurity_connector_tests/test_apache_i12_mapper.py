@@ -6,7 +6,6 @@ I12_APACHE_MAPPER_EVIDENCE_DIR.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_tests.c_source_contract import holds_responses
 
 import hashlib
 import json
@@ -150,7 +149,6 @@ class ApacheI12RealMapperTests(unittest.TestCase):
                          if row[0].lower() == "content-type"]
         self.assertEqual(content_types, ["application/json; charset=us-ascii"])
 
-    @unittest.skipUnless(holds_responses(ROOT), "this Connector passes the raw request target")
     def test_rules_get_path_and_accepting_socket(self):
         for target, expected in (
                 ("/a/b?c=d", "/a/b?c=d"),

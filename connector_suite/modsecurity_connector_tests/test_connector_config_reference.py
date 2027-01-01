@@ -122,7 +122,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         )
 
     @staticmethod
-    def apache_output_fixture(*, precommit: bool, hold: bool = False) -> str:
+    def apache_output_fixture(*, precommit: bool, hold: bool = False, stream: bool = False) -> str:
         prepare = """
     rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
         &eos_bucket);
@@ -193,7 +193,9 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
     }
     return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);
 """
-        if hold:
+        if stream:
+            held = held[held.index("    if (eos_bucket == NULL)\n"):]
+        if hold or stream:
             return ("apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n"
                     + prepare + empty + held + "}\n")
         body = prepare + (empty if precommit else "") + nonterminal
@@ -269,7 +271,12 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         with patch.object(REFERENCE, "_read", return_value=held):
             self.assertEqual(
                 REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.PHASE4_HOLD_EFFECTS["apache"])
+        streamed = self.apache_output_fixture(precommit=True, stream=True)
+        with patch.object(REFERENCE, "_read", return_value=streamed):
+            self.assertEqual(
+                REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.PHASE4_STREAM_EFFECTS["apache"])
         malformed = {
+            "streamed decision result ignored": streamed.replace("            if (rc != APR_SUCCESS)\n            {\n                return rc;\n            }\n", ""),
             "held data dropped": held.replace("    apache_phase4_take_held_brigade(msr, bb_in);\n", ""),
             "hold failure forwarded": held.replace(": apache_phase4_fail_closed(msr, f, bb_in,", ": forward(msr, f, bb_in,"),
             "complete body undecided": held.replace("apache_phase4_backend_body_complete(msr, r)", "0"),
@@ -277,29 +284,31 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         }
         for label, source in malformed.items():
             with self.subTest(case=label), patch.object(REFERENCE, "_read", return_value=source):
-                self.assertNotEqual(source, held)
+                self.assertNotIn(source, (held, streamed))
                 with self.assertRaisesRegex(ValueError, "output-filter source contract"):
                     REFERENCE.apache_phase4_runtime_effect(ROOT)
 
     def test_response_hold_text_requires_the_reviewed_bound_and_its_consumer(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            self.assertEqual(REFERENCE.phase4_hold_details(root, "nginx"), {})
+            for connector in ("apache", "haproxy"):
+                details = REFERENCE.phase4_mode_details(root, connector)
+                self.assertIn("holds no response back", details["runtime_effect"])
             header = root / REFERENCE.RESPONSE_HOLD_HEADER
-            consumer = root / REFERENCE.RESPONSE_HOLD_CONSUMERS["nginx"]
+            consumer = root / REFERENCE.RESPONSE_HOLD_CONSUMERS["haproxy"]
             for path in (header, consumer):
                 path.parent.mkdir(parents=True)
             header.write_text("#define MSCONNECTOR_RESPONSE_HOLD_LIMIT 65536U\n", encoding="utf-8")
             consumer.write_text("limit = MSCONNECTOR_RESPONSE_HOLD_LIMIT;\n", encoding="utf-8")
-            details = REFERENCE.phase4_hold_details(root, "nginx")
+            details = REFERENCE.phase4_mode_details(root, "haproxy")
             self.assertIn("up to 64 KiB until P4 has decided", details["runtime_effect"])
-            self.assertIn("X-Accel-Buffering: no", details["security_relevance"])
+            self.assertIn("tune.bufsize", details["security_relevance"])
             consumer.write_text("limit = 4096;\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "does not apply the Common response hold"):
-                REFERENCE.phase4_hold_details(root, "nginx")
+                REFERENCE.phase4_mode_details(root, "haproxy")
             header.write_text("#define MSCONNECTOR_RESPONSE_HOLD_LIMIT 32768U\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "64 KiB response hold"):
-                REFERENCE.phase4_hold_details(root, "nginx")
+                REFERENCE.phase4_mode_details(root, "haproxy")
 
     def test_haproxy_native_htx_inventory_is_closed(self) -> None:
         options = {
@@ -319,7 +328,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         self.assertIn("rules-file <path>", options["filter modsecurity-htx"]["syntax"])
         self.assertEqual(options["phase4-mode"]["allowed_values"], "off | safe | strict")
         self.assertIn(
-            "Set tune.bufsize to at least 81920" if REFERENCE.holds_responses(ROOT) else "not an abort guarantee",
+            "Set tune.bufsize to at least 81920" if REFERENCE.holds_responses(ROOT) else "can no longer change",
             options["phase4-mode"]["security_relevance"],
         )
 

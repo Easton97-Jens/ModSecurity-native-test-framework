@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Tests für Phase 4 ohne Zurückhalten (01.01.2027)](CR-20270101-phase4-without-response-hold.de.md)
 - [Prüfungen passen zum Connector ohne ungenutzten Common-Code (01.01.2027)](CR-20270101-unused-common-code-checks.de.md)
 - [Pins des NGINX-Root-Broker-Callers (01.01.2027)](CR-20270101-native-nginx-root-broker-caller.de.md)
 - [NGINX-Root-Broker für das aktuelle Repository (01.01.2027)](CR-20270101-native-nginx-root-broker.de.md)

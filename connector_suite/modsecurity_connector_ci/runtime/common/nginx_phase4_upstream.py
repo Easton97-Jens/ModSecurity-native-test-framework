@@ -9,7 +9,7 @@ import socket
 import threading
 
 
-# Room for one first chunk above the connector's 64 KiB response hold.
+# Room for one large first chunk.
 MAX_BODY_BYTES = 96 * 1024
 
 

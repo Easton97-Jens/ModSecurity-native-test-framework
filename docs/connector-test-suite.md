@@ -254,7 +254,7 @@ Change Records distinguish executed checks, failures, blockers and checks not
 run. Earlier migration checkpoints, pair receipts and scanner inventories are
 available in the [historical guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/3ee3ac86a76e4b732a366bd3c72ca3e9213f0216/docs/connector-test-suite.md).
 
-## Held-response regression routes
+## Response regression routes
 
 The compiled specialist modules `test_runtime_response_observation_policy`,
 `test_nginx_native_intervention_chain`, `test_nginx_native_logging` and
@@ -271,7 +271,7 @@ owns all default executions and cases; the generated archive describes these
 specialists without activating them. Compiled seams do not replace physical
 H1/H2/H3 neighbour, backend-isolation or load tests on matching real hosts.
 
-## Native held-response and request-spool runtime routes
+## Native late-response and request-spool runtime routes
 
 The opt-in Framework runner starts a fresh task-owned loopback host from supplied
 compatible binaries; it does not install or rebuild a proxy. Select the reviewed
@@ -283,28 +283,31 @@ private logs remain inaccessible to workers except Apache's worker-owned event
 sink. Existing output is never deleted. Exit 77 is a prerequisite blocker.
 
 ```sh
-"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_held_response_run \
+"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_late_response_run \
   --connector nginx --host-binary "$NGINX_BINARY" --module "$NGINX_MODULE" \
-  --output "$VERIFIED_RUN_ROOT/held-nginx-run-1"
-"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_held_response_run \
+  --output "$VERIFIED_RUN_ROOT/late-nginx-run-1"
+"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_late_response_run \
   --connector apache --host-binary "$HTTPD_BINARY" --module "$APACHE_MODULE" \
-  --modules-dir "$HTTPD_MODULES_DIR" --output "$VERIFIED_RUN_ROOT/held-apache-run-1"
-"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_held_response_run \
+  --modules-dir "$HTTPD_MODULES_DIR" --output "$VERIFIED_RUN_ROOT/late-apache-run-1"
+"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_late_response_run \
   --connector haproxy --host-binary "$HAPROXY_BINARY" \
-  --output "$VERIFIED_RUN_ROOT/held-htx-run-1"
+  --output "$VERIFIED_RUN_ROOT/late-htx-run-1"
 "$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_request_spool_run \
   --host-binary "$HAPROXY_BINARY" --curl "$HTTP2_CURL" \
   --output "$VERIFIED_RUN_ROOT/htx-spool-run-1"
 ```
 
-The held route checks Safe/Strict/Off H1 policy, original-body preservation and
-same-socket Safe follow-up. Its raw H2 witness holds a known neighbour request
-at the backend: Safe finishes both streams and a follow-up on that connection;
-Strict must close the physical connection without releasing held headers or
-body. RST_STREAM, GOAWAY or timeout alone never suffices. Fresh isolated rule
-events must independently agree with mode, EOS, held state and visible status.
+The late-response route checks Safe/Strict/Off over H1 and H2. The backend
+sends the first part, waits until the client has received it and only then
+sends the part with the rule match, so every match finds a started response.
+Safe must deliver the whole response and log the match. Strict and Off must
+end the response before the match: H1 closes the connection, H2 resets only
+that stream. A known neighbour request and a follow-up on the same H2
+connection must finish in every mode. Fresh isolated rule events must agree
+with mode, EOS and the started response. HAProxy records an engine decision
+without an observed host action; there the client side proves the action.
 H1 is captured before H2; distinct transaction IDs bind both actions. A partial
-HTTP/2 frame ending in EOF/reset is a failed witness, never a clean held close.
+HTTP/2 frame ending in EOF/reset is a failed witness, never a clean cut-off.
 
 The HTX route fixes `tune.bufsize=65536` and verifies Content-Length/chunked
 32 KiB, 96 KiB, 512 KiB and 2 MiB replay, a held prefix before P2, zero backend
@@ -316,9 +319,9 @@ the total connection count, so a connection without headers cannot hide. The cor
 action; actual client 403 and backend absence supply the separate host proof.
 Receipts retain binary/runner hashes, selected base revisions and control results.
 
-Sixteen negative-control methods in `test_native_held_response.py` contribute
+Nineteen negative-control methods in `test_native_late_response.py` contribute
 forty explicitly enumerated functional cases to the authoritative inventory.
-The full default selection is sixty-six executions/one hundred expanded cases,
+The full default selection is sixty-nine executions/one hundred expanded cases,
 at the unchanged one-hundred-case limit. Existing Common/Quick CI routes
 select them through that same inventory; no automatic on-demand bypass is added.
 They cannot certify a host. HTTP/3, native response errors,

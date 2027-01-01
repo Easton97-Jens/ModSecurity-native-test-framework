@@ -31,9 +31,8 @@ FILTER_FUNCTIONS = (
     "apache_contract_failure_event_name", "apache_contract_failure_reason",
     "apache_emit_contract_failure_event_with_action", "apache_emit_contract_failure_event",
     "apache_log_rule_match_event", "apache_phase4_log_event", "apache_phase3_log_event",
-    "apache_phase4_response_committed", "apache_response_announced_length",
-    "apache_phase4_holds_response", "apache_phase4_abort_response_connection",
-    "apache_phase4_abort_held_connection",
+    "apache_phase4_response_committed",
+    "apache_phase4_abort_response_connection",
     "apache_phase4_fail_closed", "apache_phase4_handle_intervention",
     "msc_finalize_request_body", "apache_output_filter_process_headers",
     "apache_input_filter_process_bucket", "apache_phase4_capture_append_intervention", "apache_phase4_append_bucket",
@@ -58,26 +57,11 @@ PREAMBLE = r'''
 #include "connectors/apache/src/mod_security3.h"
 #include "msconnector/event_jsonl.h"
 #include "msconnector/late_intervention.h"
-#include "msconnector/response_hold.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/native_result.h"
 #include "connectors/profile_registry.h"
 static int fault, opens, writes, closes, diagnostics, responses, response_status;
 static int native_calls;
-/* The client socket is a controlled boundary: the productive caller must ask
- * for a full shutdown of exactly this socket. Fault 8 makes that call fail. */
-static int shutdowns, fixture_socket;
-apr_socket_t *ap_get_conn_socket(conn_rec *connection) {
-    (void)connection; return (apr_socket_t *)&fixture_socket;
-}
-static apr_status_t fixture_socket_shutdown(apr_socket_t *client,
-        apr_shutdown_how_e how) {
-    if (client != (apr_socket_t *)&fixture_socket ||
-        how != APR_SHUTDOWN_READWRITE) { exit(94); }
-    ++shutdowns;
-    return fault == 8 ? APR_EGENERAL : APR_SUCCESS;
-}
-#define apr_socket_shutdown fixture_socket_shutdown
 const char *ap_get_protocol(conn_rec *connection) {
     (void)connection; return "http/1.1";
 }
@@ -150,7 +134,6 @@ int msc_append_request_body(Transaction *transaction, const unsigned char *body,
 int msc_append_response_body(Transaction *transaction, const unsigned char *body, size_t size) {
     (void)transaction; (void)body; (void)size; return 1;
 }
-static void msc_discard_response_brigade(msc_t *msr) { (void)msr; }
 void ap_remove_output_filter(ap_filter_t *filter) { (void)filter; }
 static apr_status_t apache_send_precommit_terminal_error(msc_t *msr,
         ap_filter_t *filter, apr_bucket_brigade *brigade, int status) {
@@ -223,7 +206,7 @@ int main(int argc, char **argv) {
         "phase1_intervention", MSCONNECTOR_PHASE_REQUEST_HEADERS,
         "deny", "deny", "request_headers_before_handler", 200, 0};
     msconnector_error_code first = MSCONNECTOR_ERROR_NONE, repeated;
-    int result = 0, finish, original, mode, first_shutdowns = 0;
+    int result = 0, finish, original, mode;
     char *oversize;
     if (argc != 7 || apr_initialize() != APR_SUCCESS ||
         apr_pool_create(&pool, NULL) != APR_SUCCESS) { return 90; }
@@ -341,7 +324,6 @@ int main(int argc, char **argv) {
         result = apache_phase4_handle_intervention(&msr, &conf, &filter,
             brigade, HTTP_FORBIDDEN);
         first = msr.intervention.event_sink_error;
-        first_shutdowns = shutdowns;
         (void)apache_phase4_handle_intervention(&msr, &conf, &filter, brigade, HTTP_FORBIDDEN);
     } else if (mode == 9) {
         first = apache_emit_intervention_event(&msr, &request, &input);
@@ -362,13 +344,13 @@ int main(int argc, char **argv) {
         "\"internal\":%d,\"opens\":%d,\"writes\":%d,\"closes\":%d,"
         "\"cause\":\"%s\",\"failed\":%d,\"initial_diagnostic_failed\":%d,"
         "\"finish\":%d,\"result\":%d,\"responses\":%d,\"status\":%d,"
-        "\"aborted\":%d,\"native_calls\":%d,\"location\":%d,\"shutdowns\":%d}\n",
+        "\"aborted\":%d,\"native_calls\":%d,\"location\":%d}\n",
         first, repeated, MSCONNECTOR_ERROR_IO, MSCONNECTOR_ERROR_EVENT_TOO_LARGE,
         MSCONNECTOR_ERROR_INTERNAL, opens, writes, closes,
         msconnector_transaction_error_class_name(msr.contract.error_class),
         msr.intervention.mandatory_event_failed, mode == 3 ? result : -1,
         finish, result, responses, response_status, connection.aborted, native_calls,
-        apr_table_get(request.headers_out, "Location") != NULL, first_shutdowns);
+        apr_table_get(request.headers_out, "Location") != NULL);
     apr_pool_destroy(pool); apr_terminate(); return 0;
 }
 '''
@@ -424,9 +406,9 @@ class ApacheEventSinkFailureTests(unittest.TestCase):
         # Reintroduce the old mandatory sink plus Safe-abort caller. The
         # controlled baseline must fail the new continuation requirement.
         safe_call = ('        (void)apache_phase4_log_event(msr, r, wanted, actual,\n'
-                     '            held_rule ? "response_held_safe" : "response_committed_safe");')
+                     '            "response_committed_safe");')
         old_call = ('        if (apache_phase4_log_event(msr, r, wanted, actual,\n'
-                    '                held_rule ? "response_held_safe" : "response_committed_safe") != MSCONNECTOR_ERROR_NONE) {\n'
+                    '                "response_committed_safe") != MSCONNECTOR_ERROR_NONE) {\n'
                     '            return apache_phase4_fail_closed(msr, f, bb_in, "event sink failure");\n'
                     '        }')
         if fixture.count(safe_call) != 1:
@@ -600,56 +582,31 @@ class ApacheEventSinkFailureTests(unittest.TestCase):
         self.assertEqual(result["status"], 500)
         self.assertEqual(result["native_calls"], 1)
 
-    def test_phase4_held_healthy_rule_follows_the_configured_mode(self):
-        expected = {
-            0: ("deny", 1, 403, 0, 0),
-            1: ("log_only", 0, 0, 0, 0),
-            2: ("abort_connection", 0, 0, 1, 1),
-        }
-        for mode, (action, responses, status, aborted, shutdowns) in expected.items():
+    def test_phase4_precommit_rule_gets_its_status_in_every_mode(self):
+        for mode in (0, 1, 2):
             with self.subTest(mode=mode):
                 result = self.run_case(mode=7, phase4_mode=mode)
-                self.assertEqual(result["first"], 0)
-                self.assertEqual(result["cause"], "none")
+                self.assertEqual((result["first"], result["cause"]), (0, "none"))
+                event = json.loads(result["bytes"].splitlines()[0])
+                self.assertEqual(event["actual_action"], "deny")
+                self.assertEqual((result["responses"] > 0, result["status"]), (True, 403))
+                self.assertEqual(result["aborted"], 0)
+
+    def test_phase4_precommit_fails_closed_when_the_event_is_lost(self):
+        for mode in (0, 1, 2):
+            with self.subTest(mode=mode):
+                result = self.run_case(mode=7, fault=1, phase4_mode=mode)
+                self.assert_io_failure(result)
+                self.assertEqual((result["responses"], result["status"]), (1, 500))
+                self.assertEqual(result["aborted"], 0)
+
+    def test_phase4_postcommit_rule_ends_the_response_except_in_safe(self):
+        for mode, action, aborted in ((0, "abort_connection", 1), (1, "log_only", 0), (2, "abort_connection", 1)):
+            with self.subTest(mode=mode):
+                result = self.run_case(mode=7, committed=1, phase4_mode=mode)
                 event = json.loads(result["bytes"].splitlines()[0])
                 self.assertEqual(event["actual_action"], action)
-                self.assertEqual(result["responses"] > 0, bool(responses))
-                self.assertEqual(result["status"], status)
-                self.assertEqual(result["aborted"], aborted)
-                self.assertEqual(result["shutdowns"], shutdowns)
-
-    def test_phase4_held_off_fails_closed_when_the_event_is_lost(self):
-        result = self.run_case(mode=7, fault=1, phase4_mode=0)
-        self.assert_io_failure(result)
-        self.assertEqual(result["responses"], 1)
-        self.assertEqual(result["status"], 500)
-        self.assertEqual((result["aborted"], result["shutdowns"]), (0, 0))
-
-    def test_phase4_held_safe_continues_when_the_optional_event_is_lost(self):
-        for fault in (1, 2, 3, 4, 5, 6):
-            with self.subTest(fault=fault):
-                result = self.run_case(mode=7, fault=fault, phase4_mode=1)
-                self.assertEqual((result["first"], result["failed"]), (0, 0))
-                self.assertEqual(result["cause"], "none")
-                self.assertEqual((result["result"], result["responses"]), (0, 0))
-                self.assertEqual((result["aborted"], result["shutdowns"]), (0, 0))
-
-    def test_phase4_held_strict_stays_closed_when_the_event_is_lost(self):
-        result = self.run_case(mode=7, fault=1, phase4_mode=2)
-        self.assert_io_failure(result)
-        self.assertNotEqual(result["result"], 0)
-        self.assertEqual((result["aborted"], result["shutdowns"]), (1, 1))
-
-    def test_phase4_held_strict_shutdown_failure_never_releases_the_response(self):
-        result = self.run_case(mode=7, fault=8, phase4_mode=2)
-        self.assertNotEqual(result["result"], 0)
-        self.assertEqual(result["shutdowns"], 1)
-        self.assertNotEqual(result["cause"], "none")
-
-    def test_phase4_held_safe_keeps_an_earlier_processing_failure_terminal(self):
-        result = self.run_case(mode=7, original=1, phase4_mode=1)
-        self.assertNotEqual(result["result"], 0)
-        self.assertEqual(result["cause"], "engine_timeout")
+                self.assertEqual((result["responses"], result["aborted"]), (0, aborted))
 
     def test_phase4_postcommit_safe_sink_failures_continue_without_second_response(self):
         for fault in (1, 2, 3, 4, 5, 6):

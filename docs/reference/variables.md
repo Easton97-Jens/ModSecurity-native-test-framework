@@ -552,7 +552,7 @@ These caller-supplied example variables do not change runtime profile defaults.
 
 ## Native runtime-route example inputs
 
-The held-response/request-spool command examples in the connector test guide
+The late-response/request-spool command examples in the connector test guide
 use the following caller-chosen shell aliases for explicit CLI arguments.
 The runners do not auto-discover proxies or read these seven aliases themselves.
 Use binaries/modules from the same compatible standalone build; no default path

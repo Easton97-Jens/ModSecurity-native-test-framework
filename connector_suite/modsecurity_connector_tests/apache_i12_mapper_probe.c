@@ -23,15 +23,16 @@ static void print_headers(const char *stage, const msconnector_header *headers,
 }
 #endif
 
-#if __has_include("msconnector/response_hold.h")
 /* Prints what the rules get for one request target and one connection. */
 static void print_request_line(request_rec *request, const char *target)
 {
     apr_sockaddr_t local = {0};
 
     request->unparsed_uri = apr_pstrdup(request->pool, target);
-    /* httpd sets the scheme only for a target in absolute form. */
-    request->parsed_uri.scheme = strncmp(target, "http://", 7) == 0 ? "http" : NULL;
+    /* httpd sets the scheme only for a target in absolute form. Every other
+     * target of this test starts with a slash or is an asterisk. */
+    request->parsed_uri.scheme =
+        target[0] == '/' || target[0] == '*' ? NULL : "http";
     local.port = 18443;
     request->connection->local_ip = "192.0.2.7";
     request->connection->local_addr = &local;
@@ -43,7 +44,6 @@ static void print_request_line(request_rec *request, const char *target)
     printf("fallback=%s:%d\n", msc_apache_local_address(request),
         msc_apache_local_port(request));
 }
-#endif
 
 int main(int argc, char **argv)
 {
@@ -73,13 +73,11 @@ int main(int argc, char **argv)
     if (request.headers_in == NULL || request.headers_out == NULL ||
         request.err_headers_out == NULL) goto cleanup;
     apr_table_add(request.headers_in, "Host", "localhost");
-#if __has_include("msconnector/response_hold.h")
     if (target_mode) {
         print_request_line(&request, argv[2]);
         result = 0;
         goto cleanup;
     }
-#endif
 #ifdef APACHE_PROBE_FULL_MAPPER
     {
         msconnector_request mapped_request;

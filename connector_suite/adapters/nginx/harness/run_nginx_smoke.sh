@@ -2545,7 +2545,7 @@ start_synchronized_upstream() {
         fail "synchronized upstream control directory is unexpectedly occupied: $SYNCHRONIZED_DIR"
     mkdir -p "$SYNCHRONIZED_DIR" || \
         fail "could not create synchronized upstream control directory: $SYNCHRONIZED_DIR"
-    # The connector holds a response up to 64 KiB, so the first chunk is larger.
+    # The first chunk is large, so it reaches the client before the barrier opens.
     "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
         --first-chunk-fill-bytes 70000 \
         --control-root "$SYNCHRONIZED_CONTROL_ROOT" \

@@ -23,8 +23,9 @@ case "$mode" in
         ;;
     deny)
         case_file=$CASE_ROOT/precommit-deny.yaml
-        sync_expectation=precommit_deny
-        sync=1
+        # The whole response arrives at once, so the rule decides before output.
+        sync_expectation=first_byte
+        sync=0
         ;;
     allow)
         case_file=$CASE_ROOT/allow.yaml

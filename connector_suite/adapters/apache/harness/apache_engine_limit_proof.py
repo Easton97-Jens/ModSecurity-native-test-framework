@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-# The upstream sends more than the 64 KiB response hold before it pauses.
+# The upstream sends a large first part before it pauses.
 PARTIAL_PREFIX = b"first-byte-prefix" + b"x" * 70000
 PARTIAL_BODY = PARTIAL_PREFIX + b"no-crs-response-body-marker"
 REJECT_BODY = (b'<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">\n'

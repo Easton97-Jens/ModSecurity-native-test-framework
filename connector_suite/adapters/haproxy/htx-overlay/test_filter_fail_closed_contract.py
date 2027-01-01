@@ -1,11 +1,10 @@
 """Focused static contracts for the fail-closed paths of the HTX filter."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import source_path
 
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
-HOLDS_RESPONSES = holds_responses(connector_root())
 SOURCE = source_path("connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c")
 class HtxFilterFailClosedContractTest(unittest.TestCase):
     def test_filter_opens_no_socket_of_its_own(self) -> None:
@@ -69,7 +68,7 @@ class HtxFilterFailClosedContractTest(unittest.TestCase):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('"duplicate request headers"', source)
         self.assertIn(
-            '"haproxy-htx-%llu-%u"' if HOLDS_RESPONSES else '"haproxy-htx-%u"', source)
+            '"haproxy-htx-%llu-%u"', source)
         self.assertNotIn('strcasecmp(header->name, "x-request-id")', source)
 
     def test_legitimate_bounded_body_path_remains_forward_first(self) -> None:

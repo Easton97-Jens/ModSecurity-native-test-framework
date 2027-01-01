@@ -151,8 +151,8 @@ ID. The reader requires a unique binding for peer, target and follow-up.
 Malformed, duplicate or foreign records fail admission.
 
 The postcommit HTX campaign explicitly uses `text/event-stream` responses and
-matching native MIME rules. Ordinary small responses use the separate held
-route. Off requires the original native deny, an exact native abort witness
+matching native MIME rules. Ordinary small responses use the separate
+late-response route. Off requires the original native deny, an exact native abort witness
 and the observed truncated body/reset; Safe requires logging with forwarding.
 
 Healthy P4 snapshots require actual EOS and a complete error-free native Allow

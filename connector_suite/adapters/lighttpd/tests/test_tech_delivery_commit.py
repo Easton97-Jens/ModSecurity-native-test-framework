@@ -7,7 +7,7 @@ import unittest
 ROOT = connector_root()
 
 from modsecurity_connector_tests import test_lighttpd_i10_adapter_errors as i10
-from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 
 MAIN = r'''
@@ -88,8 +88,7 @@ class TechnicalDeliveryCommitTests(unittest.TestCase):
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
         if result.returncode:
             raise AssertionError(result.stderr)
-        started = ("mod_msconnector_response_started(r)" if holds_responses(ROOT)
-                   else "r->write_queue.bytes_out > 0")
+        started = "mod_msconnector_response_started(r)"
         prefix, reset = cls.source.rsplit("REQUEST_FUNC(mod_msconnector_handle_request_reset) {", 1)
         variants = {
             "abort-own-error": cls.source.replace("ctx->failure_response_selected ? HANDLER_GO_ON : HANDLER_ERROR;",

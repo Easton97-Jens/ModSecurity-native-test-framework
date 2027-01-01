@@ -33,19 +33,24 @@ class MatrixShapeTest(unittest.TestCase):
 
 
 class ExpectationTest(unittest.TestCase):
-    def test_held_response_gets_the_rule_result_in_every_mode(self):
+    def test_small_response_that_did_not_start_gets_the_rule_result(self):
         for mode in matrix.MODES:
             deny = matrix.Case(4, "deny", mode, "h1", "small").expected()
             self.assertEqual((deny["status"], deny["late"]), (403, False))
             redirect = matrix.Case(4, "redirect", mode, "h2", "small").expected()
             self.assertEqual(redirect["location"], "https://matrix.invalid/p4")
 
-    def test_large_response_follows_the_mode(self):
-        safe = matrix.Case(4, "deny", "safe", "h1", "large").expected()
-        self.assertEqual((safe["status"], safe["complete"], safe["late"]), (200, True, True))
-        for mode in ("off", "strict"):
-            cut = matrix.Case(4, "deny", mode, "h1", "large").expected()
-            self.assertEqual((cut["status"], cut["complete"]), (200, False))
+    def test_started_response_follows_the_mode(self):
+        for size in matrix.SIZES:
+            safe = matrix.Case(4, "deny", "safe", "h1", size).expected(200)
+            self.assertEqual((safe["status"], safe["complete"], safe["late"]), (200, True, True))
+            for mode in ("off", "strict"):
+                cut = matrix.Case(4, "deny", mode, "h1", size).expected(200)
+                self.assertEqual((cut["status"], cut["complete"]), (200, False))
+
+    def test_large_response_has_always_started(self):
+        expected = matrix.Case(4, "deny", "strict", "h1", "large").expected(403)
+        self.assertEqual((expected["status"], expected["late"]), (200, True))
 
     def test_allow_expects_the_complete_body(self):
         expected = matrix.Case(2, "allow", "strict", "h3").expected()
@@ -63,7 +68,7 @@ class BackendTest(unittest.TestCase):
         headers, body = matrix.backend_response({"p4": "deny", "size": "large"})
         self.assertEqual(len(body), matrix.LARGE_BODY)
         self.assertTrue(body.endswith(matrix.P4_MARKER["deny"].encode()))
-        self.assertNotIn(matrix.P4_MARKER["deny"].encode(), body[: matrix.HOLD_LIMIT])
+        self.assertNotIn(matrix.P4_MARKER["deny"].encode(), body[: matrix.SMALL_BODY])
         self.assertEqual(headers["Content-Type"], "text/html")
 
     def test_phase3_trigger_is_a_response_header(self):
@@ -132,10 +137,14 @@ class EvaluateTest(unittest.TestCase):
 
 
 class EdgeCaseTest(unittest.TestCase):
-    def test_sizes_sit_on_both_sides_of_the_hold_limit(self):
-        self.assertLess(matrix.SMALL_BODY, matrix.HOLD_LIMIT)
-        self.assertGreater(matrix.LARGE_BODY, matrix.HOLD_LIMIT)
-        self.assertFalse(matrix.Case(4, "deny", "strict", "h1", "small").expected()["late"])
+    def test_other_phases_never_count_as_late(self):
+        for phase in (1, 2, 3):
+            self.assertEqual(matrix.Case(phase, "deny", "strict", "h1").expected(200)["status"], 403)
+
+    def test_small_complete_response_fails_in_strict(self):
+        case = matrix.Case(4, "deny", "strict", "h1", "small")
+        observed = {"status": 200, "bytes": matrix.SMALL_BODY, "exit_code": 0, "http_version": "1.1"}
+        self.assertIn("response was not cut off", matrix.evaluate(case, observed, {910401}))
 
     def test_empty_query_gives_a_small_clean_body(self):
         headers, body = matrix.backend_response({})

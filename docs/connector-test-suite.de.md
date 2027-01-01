@@ -270,7 +270,7 @@ Change Records unterscheiden ausgeführte Prüfungen, Fehler, Blocker und nicht
 ausgeführte Prüfungen. Frühere Migrationsstände, Paarbelege und Scannerinventare
 stehen im [historischen Guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/3ee3ac86a76e4b732a366bd3c72ca3e9213f0216/docs/connector-test-suite.de.md).
 
-## Regressionsrouten für gehaltene Antworten
+## Regressionsrouten für Antworten
 
 Die kompilierten Spezialmodule `test_runtime_response_observation_policy`,
 `test_nginx_native_intervention_chain`, `test_nginx_native_logging` und
@@ -288,7 +288,7 @@ das generierte Archiv beschreibt Spezialtests, ohne sie zu aktivieren.
 Kompilierte Schnittstellentests ersetzen keine physischen H1/H2/H3-Nachbar-,
 Backend-Isolations- oder Lastprüfungen auf passenden echten Hosts.
 
-## Native Held-Response- und Request-Spool-Laufzeitrouten
+## Native Late-Response- und Request-Spool-Laufzeitrouten
 
 Der optionale Framework-Runner startet einen frischen eigenen Loopback-Host aus
 übergebenen kompatiblen Binärdateien; er installiert oder baut keinen Proxy.
@@ -301,28 +301,32 @@ für Worker gesperrt; Apaches Worker besitzt seinen eigenen Ereignissink.
 Bestehende Ausgaben werden nie gelöscht. Exit 77 bedeutet Voraussetzung blockiert.
 
 ```sh
-"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_held_response_run \
+"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_late_response_run \
   --connector nginx --host-binary "$NGINX_BINARY" --module "$NGINX_MODULE" \
-  --output "$VERIFIED_RUN_ROOT/held-nginx-run-1"
-"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_held_response_run \
+  --output "$VERIFIED_RUN_ROOT/late-nginx-run-1"
+"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_late_response_run \
   --connector apache --host-binary "$HTTPD_BINARY" --module "$APACHE_MODULE" \
-  --modules-dir "$HTTPD_MODULES_DIR" --output "$VERIFIED_RUN_ROOT/held-apache-run-1"
-"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_held_response_run \
+  --modules-dir "$HTTPD_MODULES_DIR" --output "$VERIFIED_RUN_ROOT/late-apache-run-1"
+"$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_late_response_run \
   --connector haproxy --host-binary "$HAPROXY_BINARY" \
-  --output "$VERIFIED_RUN_ROOT/held-htx-run-1"
+  --output "$VERIFIED_RUN_ROOT/late-htx-run-1"
 "$FRAMEWORK_PYTHON" -P -B -m modsecurity_test_framework.runners.native_request_spool_run \
   --host-binary "$HAPROXY_BINARY" --curl "$HTTP2_CURL" \
   --output "$VERIFIED_RUN_ROOT/htx-spool-run-1"
 ```
 
-Die Held-Route prüft Safe/Strict/Off über H1, Originalbody und Safe-Folgeanfrage
-auf demselben Socket. Der rohe H2-Beleg hält einen bekannten Nachbarrequest am
-Backend: Safe beendet beide Streams und eine Folgeanfrage auf derselben
-Verbindung; Strict muss die physische Verbindung ohne Held-Header/-Body
-schließen. RST_STREAM, GOAWAY oder Timeout allein reichen nie. Frische isolierte
-Regelereignisse müssen Modus, EOS, Held-Zustand und sichtbaren Status bestätigen.
-H1 wird vor H2 erfasst; getrennte Transaktions-IDs binden beide Aktionen. EOF
-oder Reset mitten im H2-Frame ergibt keinen erfolgreichen Held-Schließbeleg.
+Die Late-Response-Route prüft Safe/Strict/Off über H1 und H2. Das Backend
+sendet den ersten Teil, wartet, bis der Client ihn empfangen hat, und sendet
+erst dann den Teil mit dem Regeltreffer. Jeder Treffer findet also eine
+begonnene Response vor. Safe muss die ganze Response ausliefern und den Treffer
+protokollieren. Strict und Off müssen die Response vor dem Treffer beenden: H1
+schließt die Verbindung, H2 setzt nur diesen Stream zurück. Ein bekannter
+Nachbarrequest und eine Folgeanfrage auf derselben H2-Verbindung müssen in
+jedem Modus fertig werden. Frische isolierte Regelereignisse müssen Modus, EOS
+und begonnene Response bestätigen. HAProxy schreibt eine Engine-Entscheidung
+ohne beobachtete Hostaktion; dort belegt die Clientseite die Aktion. H1 wird
+vor H2 erfasst; getrennte Transaktions-IDs binden beide Aktionen. EOF oder
+Reset mitten im H2-Frame ist ein fehlgeschlagener Beleg, kein sauberer Abbruch.
 
 Die HTX-Route verwendet fest `tune.bufsize=65536`: Content-Length/Chunked-Replay
 mit 32 KiB, 96 KiB, 512 KiB und 2 MiB; gehaltener Präfix vor P2; kein Backend-
@@ -336,9 +340,9 @@ beobachtete Hostaktion. Tatsächlicher Client-403 und fehlender Backendzugang
 liefern den separaten Hostnachweis. Receipts enthalten Binär-/Runnerhashes,
 ausgewählte Basisrevisionen und Kontrollergebnisse.
 
-Sechzehn Negativmethoden in `test_native_held_response.py` ergänzen vierzig
+Neunzehn Negativmethoden in `test_native_late_response.py` ergänzen vierzig
 ausdrücklich aufgeführte Funktionsfälle im autoritativen Inventar. Die gesamte
-Standardauswahl umfasst sechsundsechzig Ausführungen/einhundert expandierte
+Standardauswahl umfasst neunundsechzig Ausführungen/einhundert expandierte
 Fälle am unveränderten Hundert-Fälle-Limit. Bestehende Common-/Quick-CI-
 Routen wählen sie aus demselben Inventar; kein automatischer On-demand-Bypass
 wird ergänzt. Diese Methoden können keinen Host zertifizieren. HTTP/3, native

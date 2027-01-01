@@ -105,22 +105,10 @@ class HAProxyI10HostCallers(unittest.TestCase):
             "earlier-error-ignored": ("ctx != NULL && !ctx->lifecycle.fail_closed &&", "ctx != NULL &&"),
         })
 
-    def test_response_hold_negative_controls(self):
+    def test_response_forwarding_negative_controls(self):
         self.assert_mutations_are_detected({
-            "headers-released-while-waiting": ("ctx->response.holding = 1;\n        channel_dont_close(msg->chn);\n        return 0;", "break;"),
-            "phase-3-repeated": ("ctx->response.holding = 1;", "ctx->response.holding = 0;"),
-            "client-side-close-while-waiting": ("channel_dont_close(msg->chn);", "(void)msg->chn;"),
-            "limit-of-present-body-ignored": ("body > MSCONNECTOR_RESPONSE_HOLD_LIMIT ||", "body > MSCONNECTOR_RESPONSE_HOLD_LIMIT + 1U ||"),
-            "limit-reached-too-early": ("body > MSCONNECTOR_RESPONSE_HOLD_LIMIT ||", "body >= MSCONNECTOR_RESPONSE_HOLD_LIMIT ||"),
-            "announced-length-ignored": ("htx->extra != HTX_UNKOWN_PAYLOAD_LENGTH &&", "htx->extra == HTX_UNKOWN_PAYLOAD_LENGTH &&"),
-            "streaming-type-held": ("return msconnector_response_hold_exempt_type(type.value.ptr,\n        type.value.len);", "return 0;"),
-            "incomplete-backend-response-accepted": ("return !(msg->flags & HTTP_MSGF_XFER_LEN) &&", "return"),
-            "backend-abort-reported-as-500": ("ctx->lifecycle.error.error_class =\n            MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT;", "(void)ctx;"),
-            "held-append-failure-ignored": ("filter, msg, body, htx->data - body) != 0) {", "filter, msg, body, htx->data - body) == 123) {"),
-            "headers-inspected-as-body": ("co_data(msg->chn) +\n        http_get_hdrs_size(htx)", "co_data(msg->chn)"),
-            "held-decision-only-reported": ("} else if (decision->disruptive &&\n            !(held_rule && action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)) {", "} else if (0) {"),
-            "healthy-held-rule-misclassified": ("decision->rule_id > 0", "decision->rule_id < 0"),
-            "held-strict-socket-shutdown-omitted": ("(shutdown(fd, SHUT_RDWR) != 0 && errno != ENOTCONN)", "0"),
+            "headers-kept-back": ("ctx->response.headers_committed = 1;\n    register_data_filter(s, msg->chn, filter);\n    return 1;", "register_data_filter(s, msg->chn, filter);\n    return 0;"),
+            "body-not-inspected": ("ctx->response.headers_committed = 1;\n    register_data_filter(s, msg->chn, filter);", "ctx->response.headers_committed = 1;\n    if (0) register_data_filter(s, msg->chn, filter);"),
         })
 
     def test_transport_abort_negative_controls(self):

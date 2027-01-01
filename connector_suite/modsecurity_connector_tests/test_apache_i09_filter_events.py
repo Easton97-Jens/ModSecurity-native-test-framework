@@ -24,8 +24,7 @@ FUNCTIONS = (
     "apache_intervention_message_id", "apache_intervention_content_type",
     "apache_intervention_body_bytes_seen", "apache_intervention_body_bytes_inspected",
     "apache_intervention_set_http", "apache_event_sink_result", "apache_intervention_write_event",
-    "apache_phase4_response_committed", "apache_response_announced_length",
-    "apache_phase4_holds_response",
+    "apache_phase4_response_committed",
     "apache_log_intervention_event", "apache_contract_failure_event_name",
     "apache_contract_failure_reason", "apache_emit_contract_failure_event_with_action",
     "apache_emit_contract_failure_event", "msc_finalize_request_body",
@@ -42,11 +41,10 @@ PREAMBLE = r'''
 #include "msconnector/event.h"
 #include "msconnector/event_jsonl.h"
 #include "msconnector/native_result.h"
-#include "msconnector/response_hold.h"
 #include "msconnector/rule_id.h"
 #include "connectors/profile_registry.h"
 
-static int native_result = 1, native_calls, host_calls, writes, closes, discard_calls;
+static int native_result = 1, native_calls, host_calls, writes, closes;
 static char captured[4096];
 static uint64_t apache_contract_now_ms(void) { return 100U; }
 static void diagnostic(const char *file, ...) { (void)file; }
@@ -98,7 +96,6 @@ static msconnector_error_code apache_phase3_log_event(msc_t *msr, request_rec *r
 }
 static void fixture_remove(ap_filter_t *f) { (void)f; }
 #define ap_remove_output_filter fixture_remove
-void msc_discard_response_brigade(msc_t *msr) { (void)msr; ++discard_calls; }
 static apr_status_t apache_send_precommit_terminal_error(msc_t *msr, ap_filter_t *f,
     apr_bucket_brigade *brigade, int status) {
     (void)msr; (void)f; (void)brigade; (void)status; ++host_calls; return APR_EGENERAL;

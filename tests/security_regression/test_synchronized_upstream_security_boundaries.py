@@ -362,8 +362,8 @@ class SynchronizedUpstreamSecurityBoundaryTests(unittest.TestCase):
         connect.assert_not_called()
 
     def test_first_chunk_filler_is_sent_before_the_barrier(self) -> None:
-        # Connectors hold a response up to 64 KiB, so an early first byte needs
-        # a first chunk above that bound.
+        # Older connectors hold a response up to 64 KiB, so an early first byte
+        # needs a first chunk above that bound.
         module = self.upstream_module
         fill_bytes = 70000
         with tempfile.TemporaryDirectory(prefix="synchronized-upstream-fill-") as temporary_directory:

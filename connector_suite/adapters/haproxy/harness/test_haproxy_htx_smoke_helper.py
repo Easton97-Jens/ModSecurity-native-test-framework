@@ -954,7 +954,7 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
         if case == "reject":
             event.update(message_id="MSCONN_EVENT_BODY_LIMIT", reason="response_body_limit_exceeded", rule_id="")
             native = "modsecurity-htx: fail-closed postcommit native response body failure; transaction_id=haproxy-htx-1\n"
-        if case == "strict" or case == "off" and not HELPER.P4_MODE_OFF_FORWARDS:
+        if case in {"strict", "off"}:
             native = ("modsecurity-htx: response-body late intervention observed; transaction_id=haproxy-htx-1 "
                       "phase=4 status=403 rule_id=1100301 requested_action=deny "
                       "resolved_policy_action=abort_connection host_action=abort_connection\n")

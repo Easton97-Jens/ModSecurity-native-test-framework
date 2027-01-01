@@ -27,7 +27,6 @@ PREAMBLE = r'''
 #include <inttypes.h>
 #include <sys/types.h>
 #include "msconnector/event_jsonl.h"
-#include "msconnector/response_hold.h"
 #include "msconnector/transaction_contract.h"
 #include "msconnector/transaction_state.h"
 #include "connectors/profile_registry.h"

@@ -87,11 +87,10 @@ class ApacheAdoptionCheckBatchingTests(unittest.TestCase):
         # predicates and the earlier source-context/style migrations. The old
         # fingerprint predated those changes. Python 3.14 and 3.15 produce this
         # same normalized AST; keep predicate/message/order mutations below.
-        # Last reviewed change (CR-20261231-optional-unused-product-code): the
-        # mapper predicates apply only when the Connector has the full mapper,
-        # and one predicate covers the target and socket helpers.
+        # Last reviewed change (CR-20270101-phase4-without-response-hold): the
+        # Phase 4 predicate also accepts a filter that keeps no response data.
         digest = hashlib.sha256(reviewed_ast_dump(tree).encode()).hexdigest()
-        self.assertEqual(digest, "c45374abfa3e0084fd15142dca0c916d8990a2f092e0b89a323131e7aa6c638c")
+        self.assertEqual(digest, "03bbadf14d064fec8cf2e9a18f8dc8158e7c5e584c56c41e24e425e01d981209")
 
     def test_reviewed_dump_retains_every_semantic_change(self) -> None:
         source = "checks.append((predicate == 1, 'first'))\nchecks.append((other, 'second'))"

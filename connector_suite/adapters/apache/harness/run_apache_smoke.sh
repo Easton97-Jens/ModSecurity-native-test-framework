@@ -118,8 +118,8 @@ prepare_runtime_directory() {
 
 prepare_runtime_directory "$LOG_DIR" "$APACHE_LOG_DIR_LABEL" 1
 prepare_runtime_directory "$APACHE_CASE_OUTPUT_ROOT" "APACHE_CASE_OUTPUT_ROOT" 0
-# The connector holds a response up to 64 KiB until its Phase-4 decision. An
-# expectation that needs a committed response gets a larger first chunk.
+# An older connector holds a response up to 64 KiB until its Phase-4 decision.
+# An expectation that needs a committed response gets a larger first chunk.
 case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
     first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|custom_mime_deny|engine_process_partial)
         PHASE4_FIRST_CHUNK_FILL_BYTES=70000 ;;
@@ -1113,7 +1113,7 @@ record_case_request_window() {
 send_synchronized_first_byte_request() {
     [ "$MSCONNECTOR_FULL_LIFECYCLE_SYNC" = "1" ] || return 1
     case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
-        first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|precommit_deny|custom_mime_deny|allow|log_only|client_abort|engine_append_failure|engine_process_partial) ;;
+        first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|custom_mime_deny|allow|log_only|client_abort|engine_process_partial) ;;
         *) fail "unsupported MSCONNECTOR_PHASE4_SYNC_EXPECTATION=$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" ;;
     esac
     if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = "first_byte" ]; then
@@ -1140,14 +1140,8 @@ send_synchronized_first_byte_request() {
                 observed_first_byte=1
             fi
             case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
-                first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|custom_mime_deny|engine_process_partial)
+                first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|custom_mime_deny|allow|log_only|client_abort|engine_process_partial)
                     [ "$observed_first_byte" -eq 1 ] && break
-                    ;;
-                precommit_deny|allow|log_only|client_abort|engine_append_failure)
-                    # Keep a bounded observation window after the upstream has
-                    # confirmed that its first chunk is sent but EOS is absent.
-                    # A P4 gate must not release original body bytes here.
-                    [ "$i" -ge 10 ] && break
                     ;;
                 *) fail "unsupported MSCONNECTOR_PHASE4_SYNC_EXPECTATION=$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" ;;
             esac
@@ -1182,8 +1176,8 @@ send_synchronized_first_byte_request() {
     if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = "client_abort" ]; then
         [ "$upstream_paused" -eq 1 ] || \
             fail "client-abort test did not reach the paused-before-EOS barrier"
-        [ "$observed_first_byte" -eq 0 ] || \
-            fail "client-abort test released an in-scope response byte before EOS"
+        [ "$observed_first_byte" -eq 1 ] || \
+            fail "client-abort test did not receive the first part before EOS"
         if ! kill -0 "$FIRST_BYTE_CLIENT_PID" >/dev/null 2>&1; then
             fail "client-abort test client exited before the upstream barrier"
         fi
@@ -1269,14 +1263,16 @@ PY_LATE_CLIENT
 import json
 import sys
 mode = sys.argv[3]
-reason = {"off_deny": "native_phase4_mode_off", "late_safe": "response_committed_safe", "late_strict": "response_committed_strict"}[mode]
 expected_mode = {"off_deny": "off", "late_safe": "safe", "late_strict": "strict"}[mode]
-expected_action = {"off_deny": "deny", "late_safe": "log_only", "late_strict": "abort_connection"}[mode]
+# An older connector reports a late denial in Off as deny.
+results = {"off_deny": {("abort_connection", "response_committed_off"), ("deny", "native_phase4_mode_off")},
+           "late_safe": {("log_only", "response_committed_safe")},
+           "late_strict": {("abort_connection", "response_committed_strict")}}[mode]
 rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
 if not any(row.get("uri") == sys.argv[2] and str(row.get("rule_id")) == "1100301"
            and row.get("transaction_id") and row.get("requested_action") == "deny"
            and row.get("response_committed") is True and row.get("eos_seen") is True
-           and row.get("reason") == reason and row.get("actual_action") == expected_action
+           and (row.get("actual_action"), row.get("reason")) in results
            and row.get("late_intervention_mode") == expected_mode for row in rows):
     raise SystemExit(1)
 PY_EVENT
@@ -1308,33 +1304,6 @@ PY_EVENT
                 fail "bypass reproduction did not record a committed response"
             require_audit_rule 2190401 \
                 "bypass reproduction audit log lacks rule 2190401"
-            ;;
-        precommit_deny)
-            [ "$observed_first_byte" -eq 0 ] || \
-                fail "pre-commit deny released original response bytes before EOS"
-            [ "$client_rc" -eq 0 ] || \
-                fail "pre-commit deny client failed after release rc=$client_rc"
-            [ "$http_status" = "403" ] || \
-                fail "pre-commit deny expected status 403, observed $http_status"
-            assert_single_h1_status 403
-            if grep -F "$PHASE4_FIRST_BYTE_PREFIX" "$RESPONSE_BODY" >/dev/null 2>&1 || \
-                grep -F "$PHASE4_RESPONSE_BODY_MARKER" "$RESPONSE_BODY" >/dev/null 2>&1; then
-                fail "pre-commit deny leaked original response bytes"
-            fi
-            [ -s "$APACHE_PHASE4_LOG_FILE" ] || \
-                fail "pre-commit deny Phase-4 intervention log is missing"
-            grep -F '"rule_id":"2190401"' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "pre-commit deny did not record Phase-4 rule 2190401"
-            grep -F '"actual_action":"deny"' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "pre-commit deny did not retain the disruptive action"
-            grep -F '"reason":"response_not_committed"' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "pre-commit deny did not record the uncommitted boundary"
-            grep -F '"response_committed":false' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "pre-commit deny recorded an already-committed response"
-            grep -F '"eos_seen":true' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "pre-commit deny did not record the EOS decision boundary"
-            require_audit_rule 2190401 \
-                "pre-commit deny audit log lacks rule 2190401"
             ;;
         custom_mime_deny)
             [ "$observed_first_byte" -eq 1 ] || \
@@ -1375,22 +1344,9 @@ PY
         engine_process_partial)
             verify_engine_limit_case partial
             ;;
-        engine_append_failure)
-            [ "$client_rc" -eq 0 ] || \
-                fail "engine ProcessPartial failure client failed rc=$client_rc"
-            [ "$http_status" = "500" ] || \
-                fail "engine ProcessPartial failure expected status 500, observed $http_status"
-            assert_single_h1_status 500
-            if grep -F "$PHASE4_FIRST_BYTE_PREFIX" "$RESPONSE_BODY" >/dev/null 2>&1 || \
-                grep -F "$PHASE4_RESPONSE_BODY_MARKER" "$RESPONSE_BODY" >/dev/null 2>&1; then
-                fail "engine ProcessPartial failure released an uninspected original response byte"
-            fi
-            grep -F 'failed to append response body to libmodsecurity' "$LOG_DIR/error.log" >/dev/null 2>&1 || \
-                fail "engine ProcessPartial failure did not take the connector fail-closed path"
-            ;;
         allow)
-            [ "$observed_first_byte" -eq 0 ] || \
-                fail "in-scope allow released bytes before its Phase-4 EOS boundary"
+            [ "$observed_first_byte" -eq 1 ] || \
+                fail "in-scope allow held its first part back until EOS"
             [ "$client_rc" -eq 0 ] || \
                 fail "in-scope allow client failed after release rc=$client_rc"
             [ "$http_status" = "200" ] || \
@@ -1404,8 +1360,8 @@ PY
                 fail "in-scope allow unexpectedly emitted a disruptive Phase-4 event"
             ;;
         log_only)
-            [ "$observed_first_byte" -eq 0 ] || \
-                fail "Phase-4 log-only control released bytes before EOS"
+            [ "$observed_first_byte" -eq 1 ] || \
+                fail "Phase-4 log-only control held its first part back until EOS"
             [ "$client_rc" -eq 0 ] || \
                 fail "Phase-4 log-only client failed after release rc=$client_rc"
             [ "$http_status" = "200" ] || \
@@ -1425,8 +1381,8 @@ PY
                 fail "client-abort test client unexpectedly completed normally"
             [ "$upstream_rc" -eq 0 ] || \
                 fail "client-abort test upstream did not complete after release rc=$upstream_rc"
-            [ ! -s "$RESPONSE_BODY" ] || \
-                fail "client-abort test retained a protected response byte after client disconnect"
+            printf '%s' "$PHASE4_FIRST_BYTE_PREFIX" | cmp -s - "$RESPONSE_BODY" || \
+                fail "client-abort test received more than the first part"
             [ -s "$SYNCHRONIZED_SERVER_EVIDENCE_FILE" ] || \
                 fail "client-abort test upstream did not publish terminal evidence"
             "$PYTHON_BIN" - "$SYNCHRONIZED_SERVER_EVIDENCE_FILE" <<'PY' || \

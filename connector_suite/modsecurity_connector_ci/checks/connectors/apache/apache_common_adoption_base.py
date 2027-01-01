@@ -393,6 +393,33 @@ def phase4_splits_at_eos(text: str) -> bool:
     )
 
 
+def phase4_decides_before_last_data(text: str) -> bool:
+    """Decide with the last body data, which never leaves before the decision."""
+    return (
+        tokens_in_order(
+            text,
+            "if (eos_bucket == NULL)",
+            "if (apache_phase4_backend_body_complete(msr, r))",
+            "rc = apache_phase4_decide(msr, conf, f, bb_in);",
+            RC_NOT_SUCCESS,
+            "return apache_phase4_release_response_brigade(msr, f, bb_in, 0);",
+            "return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);",
+        )
+        and text.count("apache_phase4_release_response_brigade(") == 1
+        and "apr_brigade_split_ex(" not in text
+    )
+
+
+def phase4_forwards_every_brigade(text: str) -> bool:
+    """Forward each inspected brigade at once and keep none for a later call."""
+    return (
+        phase4_decides_before_last_data(text)
+        and "apache_phase4_holds_response" not in filters_c
+        and "apr_bucket_brigade" not in config_h
+        and "ap_save_brigade(" not in text
+    )
+
+
 def phase4_holds_until_eos(text: str) -> bool:
     """Hold up to 64 KiB and never forward data that arrives with EOS early."""
     return (
@@ -404,14 +431,11 @@ def phase4_holds_until_eos(text: str) -> bool:
             ": apache_phase4_fail_closed(msr, f, bb_in,",
             "apache_phase4_take_held_brigade(msr, bb_in);",
             "if (eos_bucket == NULL)",
-            "if (apache_phase4_backend_body_complete(msr, r))",
-            "rc = apache_phase4_decide(msr, conf, f, bb_in);",
-            RC_NOT_SUCCESS,
-            "return apache_phase4_release_response_brigade(msr, f, bb_in, 0);",
-            "return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);",
         )
-        and text.count("apache_phase4_release_response_brigade(") == 1
-        and "apr_brigade_split_ex(" not in text
+        and phase4_decides_before_last_data(text)
+        and "apr_bucket_brigade *brigade;" in config_h
+        and DISCARD_RESPONSE_BRIGADE_CALL in filters_c
+        and DISCARD_RESPONSE_BRIGADE_CALL in utils_c
         and tokens_in_order(
             phase4_hold_condition,
             "apache_phase4_response_committed(msr, r)",
@@ -521,16 +545,14 @@ checks.extend([
     ("msconnector_late_intervention_policy_init" in filters_c and "msconnector_late_intervention_resolve" in filters_c and "msconnector_late_intervention_action_name" in filters_c, "Apache Phase4 handling uses the Common late-intervention policy"),
     ("strcmp(input->actual, \"deny\")" in filters_c and "event->http.visible_http_status = msr->last_intervention_status" in filters_c and "response_not_committed" in filters_c, "Pre-commit deny events report the deny status as visible"),
     (
-        "apr_bucket_brigade *brigade;" in config_h
-        and "response_body_scope_decided" not in config_h
+        "response_body_scope_decided" not in config_h
         and "apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in," in filters_c
         and "apache_phase4_release_response_brigade" in filters_c
         and "apache_phase4_normalize_response_brigade" in filters_c
         and "APR_BUCKET_IS_FLUSH(bucket)" in filters_c
-        and (phase4_splits_at_eos(output_filter_c) or phase4_holds_until_eos(output_filter_c))
+        and (phase4_splits_at_eos(output_filter_c) or phase4_holds_until_eos(output_filter_c)
+             or phase4_forwards_every_brigade(output_filter_c))
         and "ap_save_brigade(" not in filters_c
-        and DISCARD_RESPONSE_BRIGADE_CALL in filters_c
-        and DISCARD_RESPONSE_BRIGADE_CALL in utils_c
         and "msconnector_body_limit_plan_chunk" not in phase4_append_helper
         and phase4_append_observation_contract(filters_c)
         and "apache_phase4_in_scope" not in filters_c
@@ -556,7 +578,6 @@ checks.extend([
             RC_NOT_SUCCESS,
             "MSC_PHASE4_TERMINAL_OUTPUT_SEALED",
         )
-        and DISCARD_RESPONSE_BRIGADE_CALL in filters_c
         and "MSC_PHASE4_TERMINAL_OUTPUT_EMITTING" in filters_c
         and "MSC_PHASE4_TERMINAL_OUTPUT_SEALED" in filters_c
         and 'ap_register_output_filter("MODSECURITY_PHASE4_GUARD"' in module_c

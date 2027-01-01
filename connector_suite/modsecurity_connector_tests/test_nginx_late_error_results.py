@@ -58,7 +58,6 @@ PREAMBLE = r'''
 #include "msconnector/native_result.h"
 #include "msconnector/late_intervention.h"
 #include "msconnector/transaction_contract.h"
-#include "msconnector/response_hold.h"
 #include <sys/socket.h>
 #define ngx_inline inline
 #define ngx_strcmp strcmp

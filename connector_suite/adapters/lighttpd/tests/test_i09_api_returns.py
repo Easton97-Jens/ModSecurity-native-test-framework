@@ -8,7 +8,7 @@ import unittest
 
 ROOT = connector_root()
 
-from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses, matching_delimiter
+from modsecurity_connector_tests.c_source_contract import function_definition, matching_delimiter
 
 
 def with_called_helpers(source, functions, *names):
@@ -163,8 +163,8 @@ int main(void) {
  return 0;
 }
 '''.replace("__FUNCTIONS__", functions).replace(
-            # A backend abort while the response is held is a gateway failure.
-            "__BACKEND_ABORT_STATUS__", "502" if holds_responses(ROOT) else "500")
+            # A backend abort before the response starts is a gateway failure.
+            "__BACKEND_ABORT_STATUS__", "502")
         self.compile_and_run(harness)
 
 

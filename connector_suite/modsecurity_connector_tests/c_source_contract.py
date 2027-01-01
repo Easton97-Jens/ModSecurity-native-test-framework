@@ -32,11 +32,6 @@ def optional_functions(source: str, *names: str) -> str:
     )
 
 
-def holds_responses(root: Path) -> bool:
-    """Whether the bound Parent holds up to 64 KiB of a response for Phase 4."""
-    return (root / "common/include/msconnector/response_hold.h").is_file()
-
-
 def nginx_streams_responses(root: Path) -> bool:
     """The selected NGINX declares its native-scheduling configuration contract."""
     header = root / "connectors/nginx/src/ngx_http_modsecurity_common.h"

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 ROOT = connector_root()
 PREAMBLE = r'''
@@ -100,9 +100,6 @@ struct haproxy_modsecurity_htx_filter_context {
 };
 static haproxy_modsecurity_decision requested;
 static int native_calls, aborted, logged, finished;
-/* Only a Parent that holds responses has a decision before the commitment. */
-static int held;
-__attribute__((unused)) static void haproxy_modsecurity_htx_apply_held_decision(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const haproxy_modsecurity_decision *d) {(void)s;assert(!ctx->response.headers_committed && d->disruptive);++held;}
 __attribute__((unused)) static void haproxy_modsecurity_htx_fail_closed_request_phase(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const char *why) {(void)s;(void)why;ctx->lifecycle.fail_closed=1;++aborted;}
 __attribute__((unused)) static void haproxy_modsecurity_htx_mark_quic_response_end(const struct stream *s,const struct http_msg *m) {(void)s;(void)m;}
 static void unregister_data_filter(struct stream *s,void *c,struct filter *f) {(void)s;(void)c;(void)f;}
@@ -130,31 +127,25 @@ int main(void) {
    native_calls=aborted=logged=finished=0;
    int result=haproxy_modsecurity_htx_finish_response(&stream,&filter,&msg,&ctx);
    assert(native_calls==1 && ctx.response.finished);
-   if (cause!=1 || mode==MSCONNECTOR_PHASE4_MODE_STRICT ||
-       (OFF_ENFORCES && mode==MSCONNECTOR_PHASE4_MODE_OFF)) {
+   if (cause!=1 || mode!=MSCONNECTOR_PHASE4_MODE_SAFE) {
     assert(result==-1 && aborted==1 && ctx.lifecycle.fail_closed);
     if(cause!=1) assert(logged==0);
    } else {
     assert(result==1 && aborted==0 && !ctx.lifecycle.fail_closed);
     assert(logged==1 && finished==1);
    }
-   if (OFF_ENFORCES) {
-    /* Nothing is committed yet: every mode applies the decision itself. */
-    ctx=(struct haproxy_modsecurity_htx_filter_context){0};
-    ctx.transaction=(void *)1;ctx.response.headers_seen=1;
-    native_calls=aborted=logged=held=0;
-    assert(haproxy_modsecurity_htx_finish_response(&stream,&filter,&msg,&ctx)==1);
-    assert(native_calls==1 && held==1 && aborted==0 && logged==0);
-   }
+   /* The body never ends before the headers left: that order is an error. */
+   ctx=(struct haproxy_modsecurity_htx_filter_context){0};
+   ctx.transaction=(void *)1;ctx.response.headers_seen=1;
+   native_calls=aborted=logged=0;
+   assert(haproxy_modsecurity_htx_finish_response(&stream,&filter,&msg,&ctx)==-1);
+   assert(native_calls==0 && aborted==1 && logged==0);
   }
  }
  return 0;
 }
 '''
-        off_enforces = holds_responses(ROOT)
-        if off_enforces:
-            eos = function_definition(source, "haproxy_modsecurity_htx_enforces_late_decision") + "\n" + eos
-        program = program.replace("/* ACTUAL EOS */", f"#define OFF_ENFORCES {int(off_enforces)}\n/* ACTUAL EOS */")
+        eos = function_definition(source, "haproxy_modsecurity_htx_enforces_late_decision") + "\n" + eos
         parent = Path(os.environ.get("TMPDIR") or os.environ["RUNNER_TEMP"])
         with tempfile.TemporaryDirectory(prefix="htx-eos-native-limit-", dir=parent) as temporary:
             directory = Path(temporary)
