@@ -19,6 +19,7 @@ from typing import Any
 from modsecurity_test_framework.connector_context import (
     ConnectorContext, connector_root, test_root, source_path, load_source,
 )
+from modsecurity_test_framework.workflow_sources import CONNECTOR_CONTEXT_METADATA
 from .lib.active_test_inventory import load_inventory
 
 product = load_source(source_path("ci/tools/update-workflow-tools.py"))
@@ -26,6 +27,9 @@ product = load_source(source_path("ci/tools/update-workflow-tools.py"))
 PROPOSED_TREE_BASELINE_PATHS = frozenset(
     {"Makefile", ".python-version", ".go-version", ".github/dependabot.yml", "requirements-ci.lock", "requirements-ci-build.lock", "requirements-dev.txt", "connectors/haproxy/htx-overlay/version-contract.json", "connectors/lighttpd/SOURCE_MAP.json", "connectors/lighttpd/lighttpd-version.contract", "connectors/nginx/harness/run_exact_head_use_error_log.sh", "connectors/nginx/harness/run_github_hosted_functional_a.py", "connectors/nginx/harness/nginx_smoke.conf", "connectors/nginx/harness/run_nginx_smoke.sh", "ci/checks/evidence/check-runtime-producer-readiness.py", "ci/checks/common/check-python-version-contract.py", "ci/lib/framework_revision_pins.py", "ci/lib/workflow_action_pins.py", "ci/tooling/project-versions.lock.json", "ci/fixtures/workflow-permission-contract/safe.yml", "ci/fixtures/workflow-permission-contract/unsafe.yml", "ci/fixtures/zizmor/safe.yml", "ci/fixtures/zizmor/insecure.yml", "ci/provisioning/components/prepare-runtime-components.py", "ci/requirements/update-submodules-validation-linux-x86_64.txt", "ci/runtime/broker/nginx_root_broker.py", "ci/runtime/broker/protected_nginx_broker_caller.py", "ci/runtime/lifecycle/run-verified-report-run.py", "ci/runtime/lifecycle/run-with-crs-no-mrts.sh", "ci/runtime/lifecycle/prepare-with-crs-no-mrts-upload.py", "ci/tools/fetch_security_tool.py", "ci/tools/lint_workflows.py", "ci/tools/lint_installed_workflows.py", "ci/tools/install-ci-dependencies.py", "ci/tools/read-framework-revisions.py", "ci/tools/sync-project-versions.py", "ci/tools/prepare-readonly-submodule-validation-sandbox.py", "ci/tools/run-readonly-submodule-validation-namespace.py", "ci/tools/sync-framework-component-versions.py", "ci/tools/validate-submodule-candidate-state.py", "ci/tools/verify-framework-candidate-contract.py", "ci/tools/update-workflow-tools.py", "scripts/generate_compiler_guides.py", "scripts/version_updater_common.py", "scripts/update-python-version.py", "scripts/update-go-version.py", "tests/framework_component_fixture.py", "tests/framework_sha_fixture.py", "tests/test_framework_revision_pins.py", "tests/test_project_toolchain_pins.py", "tests/version_updater_test_support.py", "tests/ci_security/test_update_workflow_tools.py", "tests/test_compiler_guides.py", "tests/test_prepare_runtime_components.py", "tests/test_verify_framework_candidate_contract.py", "tests/test_ci_security_workflows.py", "tests/test_lint_workflows.py", "tests/test_install_ci_dependencies.py", "tests/test_python_version_contract.py", "tests/test_nginx_exact_head_gate_contract.py", "tests/test_trusted_lighttpd_namespace_dispatch_workflow.py", "tests/test_prepare_readonly_submodule_validation_sandbox.py", "tests/test_run_readonly_submodule_validation_namespace.py", "tests/test_update_framework_versions.py", "tests/test_update_submodules_local_git.py", "tests/test_validate_submodule_candidate_state.py"}
 )
+
+# The shared composite action is copied as soon as the Connector provides it.
+PROPOSED_TREE_OPTIONAL_PATHS = frozenset({CONNECTOR_CONTEXT_METADATA})
 
 PROPOSED_TREE_ACTIVE_RUNTIME_PATHS = frozenset(
     {
@@ -108,6 +112,7 @@ def copy_update_inputs(source_root: Path, destination_root: Path) -> None:
     inventory = admitted_validation_inventory(source_root)
     bound_sources = {name for execution in inventory.executions for name in execution["sources"]}
     inputs = product.ALLOWED_UPDATE_PATHS | PROPOSED_TREE_BASELINE_PATHS | PROPOSED_TREE_ACTIVE_RUNTIME_PATHS | bound_sources
+    inputs |= {name for name in PROPOSED_TREE_OPTIONAL_PATHS if os.path.lexists(source_root / name)}
     actual_checkout = source_root.resolve() == connector_root()
     if actual_checkout:
         # No checkout/filter/hook execution. Objects remain read-only and only

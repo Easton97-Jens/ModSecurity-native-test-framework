@@ -229,6 +229,43 @@ jobs:
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(read_connector_workflow(path), plain)
 
+    def test_shared_connector_action_expands_to_its_inline_steps(self):
+        action = self.root / ".github/actions/framework-context/action.yml"
+        action.parent.mkdir(parents=True)
+        source = ("name: Shared\ndescription: Shared context\ninputs:\n  python-path:\n"
+                  "    required: true\nruns:\n  using: composite\n  steps:\n"
+                  "    - name: Verify\n      shell: bash\n      env:\n"
+                  "        EXPECTED_PYTHON: ${{ inputs.python-path }}\n"
+                  "      run: test -n \"$EXPECTED_PYTHON\"\n"
+                  "    - name: Bind\n      shell: bash\n      run: echo bind\n")
+        action.write_text(source)
+        path = self.root / ".github/workflows/shared.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        binding = "${{ steps.setup-python.outputs.python-path }}"
+        caller = ("name: Shared caller\non: push\njobs:\n  check:\n    runs-on: ubuntu-26.04\n"
+                  "    steps:\n      - run: echo first\n      - name: Context\n"
+                  "        uses: $/.github/actions/framework-context\n        with:\n"
+                  "          python-path: " + binding + "\n      - run: echo last\n")
+        path.write_text(caller)
+        with patch.dict(os.environ, {}, clear=True):
+            steps = yaml.safe_load(read_connector_workflow(path))["jobs"]["check"]["steps"]
+            self.assertEqual([step.get("name", step["run"]) for step in steps],
+                             ["echo first", "Verify", "Bind", "echo last"])
+            self.assertEqual(steps[1]["env"], {"EXPECTED_PYTHON": binding})
+            for changed in (caller.replace(binding, "/usr/bin/python3"),
+                            caller.replace("        with:\n", "        if: false\n        with:\n"),
+                            caller.replace("        with:\n", "        continue-on-error: true\n        with:\n")):
+                path.write_text(changed)
+                with self.assertRaisesRegex(WorkflowSourceError, "exact unconditional call"):
+                    read_connector_workflow(path)
+            path.write_text(caller)
+            action.write_text(source.replace("      shell: bash\n      run: echo bind", "      uses: foreign/action@v1"))
+            with self.assertRaisesRegex(WorkflowSourceError, "must not call other actions"):
+                read_connector_workflow(path)
+            action.unlink()
+            with self.assertRaisesRegex(WorkflowSourceError, "regular non-symlink"):
+                read_connector_workflow(path)
+
     def test_static_lint_input_retains_actual_shared_helper_commands(self):
         inspected = composite_validation_workflow(self.action.read_text(), framework_root=self.root)
         self.assertIn("Verify immutable source", inspected)

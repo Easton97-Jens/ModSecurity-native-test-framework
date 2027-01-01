@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Gemeinsame Framework-Kontext-Action des Connectors (2027-01-01)](CR-20270101-shared-framework-context-action.de.md)
 - [Unbenutzten Testcode entfernt (01.01.2027)](CR-20270101-remove-unused-test-code.de.md)
 - [Prüfungen für das alte Zurückhalten entfernt (01.01.2027)](CR-20270101-remove-old-response-hold.de.md)
 - [Tests für Phase 4 ohne Zurückhalten (01.01.2027)](CR-20270101-phase4-without-response-hold.de.md)

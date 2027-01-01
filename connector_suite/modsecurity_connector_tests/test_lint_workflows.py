@@ -102,6 +102,7 @@ class LintWorkflowsTests(unittest.TestCase):
             with (
                 patch.object(lint_workflows, "reviewed_actionlint", return_value=Path("/checked/actionlint")),
                 patch.object(lint_workflows, "workflow_paths", return_value=paths),
+                patch.object(lint_workflows, "action_paths", return_value=[]),
                 patch.object(lint_workflows.subprocess, "run", side_effect=[
                     subprocess.CompletedProcess([], 1),
                     subprocess.CompletedProcess([], 0),
@@ -166,6 +167,28 @@ class LintWorkflowsTests(unittest.TestCase):
                 (workflows / "escape.yml").symlink_to(external)
                 with self.assertRaisesRegex(ValueError, "symlinks"):
                     lint_workflows.workflow_paths()
+
+    def test_composite_actions_reach_the_linter_as_workflow_steps(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch.object(lint_workflows, "ROOT", root):
+                self.assertEqual(lint_workflows.action_paths(), [])
+                action = root / ".github/actions/shared/action.yml"
+                action.parent.mkdir(parents=True)
+                action.write_text("name: Shared\nruns:\n  using: composite\n  steps:\n"
+                                  "    - shell: bash\n      run: echo shared-step\n")
+                with (
+                    patch.object(lint_workflows, "reviewed_actionlint", return_value=Path("/checked/actionlint")),
+                    patch.object(lint_workflows, "workflow_paths", return_value=[]),
+                    patch.object(lint_workflows.subprocess, "run",
+                                 return_value=subprocess.CompletedProcess([], 1)) as run,
+                ):
+                    self.assertEqual(lint_workflows.lint(), 1)
+                self.assertIn("echo shared-step", run.call_args.kwargs["input"])
+                self.assertIn("jobs:", run.call_args.kwargs["input"])
+                (action.parent / "action.yaml").symlink_to(action)
+                with self.assertRaisesRegex(ValueError, "symlinks"):
+                    lint_workflows.action_paths()
 
     def test_candidate_mode_and_runner_temp_cannot_escape_staging(self):
         with tempfile.TemporaryDirectory() as temporary:
