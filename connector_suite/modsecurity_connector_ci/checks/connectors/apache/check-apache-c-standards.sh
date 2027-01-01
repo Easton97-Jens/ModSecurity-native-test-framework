@@ -107,7 +107,6 @@ common/src/event_jsonl.c
 common/src/json_escape.c
 common/src/rule_id.c
 common/src/log_sanitize.c
-common/src/redaction.c
 common/src/resource_limits.c
 common/src/dos_guard.c
 common/src/error.c
@@ -118,8 +117,6 @@ common/src/block_statuses.c
 common/src/http_status.c
 common/src/transaction_state.c
 common/src/late_intervention.c
-common/src/limits.c
-common/src/crs.c
 "
 SOURCES="$APACHE_SOURCES $PROFILE_REGISTRY_SOURCE $COMMON_SOURCES"
 

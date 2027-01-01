@@ -3,7 +3,7 @@
  *
  *   cc -std=c17 -Wall -Wextra -Werror -Icommon/include \
  *     tests/test_resource_limits_hard_caps.c \
- *     common/src/resource_limits.c common/src/limits.c common/src/config.c \
+ *     common/src/resource_limits.c common/src/config.c \
  *     common/src/body_policy.c common/src/block_statuses.c common/src/http_status.c \
  *     -o /var/tmp/msconnector-resource-limits-hard-caps && \
  *   /var/tmp/msconnector-resource-limits-hard-caps

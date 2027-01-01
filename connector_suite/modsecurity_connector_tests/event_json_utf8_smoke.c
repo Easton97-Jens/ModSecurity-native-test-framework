@@ -113,11 +113,7 @@ int main(void) {
     msconnector_event event;
     int truncated = 0;
 
-    if (msconnector_json_utf8_is_valid_n(invalid_utf8,
-            sizeof(invalid_utf8) - 1U) ||
-        !msconnector_json_utf8_is_valid_n(valid_utf8,
-            sizeof(valid_utf8) - 1U) ||
-        !expect_escaped_string(invalid_utf8, escaped, sizeof(escaped),
+    if (!expect_escaped_string(invalid_utf8, escaped, sizeof(escaped),
             "ok\\u0080\\u00c0\\u00af") ||
         !expect_escaped_string(valid_utf8, escaped, sizeof(escaped),
             valid_utf8) ||

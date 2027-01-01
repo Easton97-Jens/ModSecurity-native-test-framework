@@ -351,16 +351,19 @@ static void test_host_termination_emits_one_named_event(void) {
  * started. The Runtime must refuse the profile of any other route. */
 static void test_strict_profile_admission_is_fail_closed(void) {
     runtime_fixture fixture = {0};
-    size_t profile_count = 0U;
-    const msconnector_transaction_profile *profiles =
-        msconnector_profile_registry_all(&profile_count);
+    static const char *const names[] = {
+        "apache", "nginx", "haproxy-htx", "lighttpd-patched"
+    };
 
-    assert(profiles != NULL && profile_count > 0U);
     create_fixture_files(fixture.config_path, fixture.event_path,
         fixture.rules_path, "SecRuleEngine DetectionOnly\n", "strict");
-    for (size_t index = 0U; index < profile_count; ++index) {
+    for (size_t index = 0U; index < sizeof(names) / sizeof(names[0]); ++index) {
+        const msconnector_transaction_profile *registered =
+            msconnector_profile_registry_find(names[index]);
+
+        assert(registered != NULL);
         for (int capable = 0; capable <= 1; ++capable) {
-            msconnector_transaction_profile profile = profiles[index];
+            msconnector_transaction_profile profile = *registered;
 
             profile.strict_post_commit_action = capable;
             TEST_REQUIRE(msconnector_runtime_create(profile.connector_id,

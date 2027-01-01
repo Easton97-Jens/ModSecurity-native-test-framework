@@ -38,10 +38,8 @@ COMMON_COMPONENTS = (
     "msconnector/response.h",
     "msconnector/intervention.h",
     "msconnector/status.h",
-    "msconnector/logging.h",
     "msconnector/capabilities.h",
     "msconnector/origin.h",
-    "msconnector/transaction.h",
 )
 OUTPUT_PATH_ARGUMENTS = (
     ("evidence_root", "evidence_root"),

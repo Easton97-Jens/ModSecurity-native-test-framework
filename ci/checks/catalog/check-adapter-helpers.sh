@@ -36,7 +36,6 @@ mkdir -p "$OUT_DIR"
 "$CC_BIN" -std=c99 -Wall -Wextra -Werror \
     -I "$REPO_ROOT" \
     -I "$REPO_ROOT/common/include" \
-    "$REPO_ROOT/common/src/origin.c" \
     "$REPO_ROOT/connectors/apache/metadata.c" \
     "$REPO_ROOT/connectors/nginx/metadata.c" \
     "$SMOKE_C" \

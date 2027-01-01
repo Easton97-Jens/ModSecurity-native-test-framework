@@ -32,8 +32,8 @@ static void emit(const char *group, int number, const msconnector_decision *deci
            "\"status\":\"%s\",\"requested\":\"%s\",\"actual\":\"%s\","
            "\"rule_id\":\"%s\",\"message_id\":\"%s\",\"http_status\":%d}\n",
            group, number, msconnector_decision_action_name(action),
-           msconnector_decision_is_allow(decision), msconnector_decision_is_disruptive(decision),
-           available, msconnector_event_status_name(&event),
+           action == MSCONNECTOR_DECISION_ACTION_ALLOW, msconnector_decision_is_disruptive(decision),
+           available, msconnector_status_name(event.decision.status),
            text(event.decision.requested_action), text(event.decision.actual_action),
            text(event.decision.rule_id), text(event.meta.message_id), event.http.http_status);
 }

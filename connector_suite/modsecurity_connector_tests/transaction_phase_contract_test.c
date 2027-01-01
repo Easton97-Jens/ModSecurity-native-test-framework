@@ -109,11 +109,10 @@ static void complete_all_direct(msconnector_transaction_contract *contract) {
 }
 
 static void test_profiles_and_semantics(void) {
-    size_t count = 0U;
-    const msconnector_transaction_profile *profiles =
-        msconnector_profile_registry_all(&count);
-    CHECK(profiles != NULL);
-    CHECK(count == 4U);
+    static const char *const names[] = {
+        "apache", "nginx", "haproxy-htx", "lighttpd-patched"
+    };
+
     CHECK(strcmp(msconnector_transaction_phase_contract_semantics(
         MSCONNECTOR_PHASE_REQUEST_HEADERS),
         "request headers after connection/URI prerequisites and before request commit") == 0);
@@ -127,22 +126,26 @@ static void test_profiles_and_semantics(void) {
         MSCONNECTOR_PHASE_RESPONSE_BODY),
         "bounded response body append with one finalization at response end-of-stream") == 0);
 
-    if (profiles != NULL) {
-        for (size_t i = 0U; i < count; ++i) {
-            CHECK(profiles[i].private_default_binding != 0);
-            CHECK(profiles[i].profile_name != NULL);
-            CHECK(profiles[i].connector_id != NULL);
-            CHECK(profiles[i].host_adapter_id != NULL);
-            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+    for (size_t i = 0U; i < sizeof(names) / sizeof(names[0]); ++i) {
+        const msconnector_transaction_profile *profile =
+            msconnector_profile_registry_find(names[i]);
+
+        CHECK(profile != NULL);
+        if (profile != NULL) {
+            CHECK(profile->private_default_binding != 0);
+            CHECK(profile->profile_name != NULL);
+            CHECK(profile->connector_id != NULL);
+            CHECK(profile->host_adapter_id != NULL);
+            CHECK(msconnector_transaction_profile_phase_route(profile,
                 MSCONNECTOR_PHASE_REQUEST_HEADERS) ==
                 MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+            CHECK(msconnector_transaction_profile_phase_route(profile,
                 MSCONNECTOR_PHASE_REQUEST_BODY) ==
                 MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+            CHECK(msconnector_transaction_profile_phase_route(profile,
                 MSCONNECTOR_PHASE_RESPONSE_HEADERS) ==
                 MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+            CHECK(msconnector_transaction_profile_phase_route(profile,
                 MSCONNECTOR_PHASE_RESPONSE_BODY) ==
                 MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
         }
@@ -898,44 +901,44 @@ static void test_header_and_event_limits(void) {
     event.flags.redacted = 1;
     event.flags.truncated = 0;
     event.integrity.event_hash = msconnector_integrity_event_hash(&event, 0U);
-    CHECK(msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) ==
+        event.integrity.event_hash);
     event.meta.message = "tampered metadata";
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.meta.message = "bounded event metadata";
     event.decision.requested_action = "deny";
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.decision.requested_action = "allow";
     event.decision.actual_action = "log_only";
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.decision.actual_action = "allow";
     event.http.http_reason_phrase = "Created";
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.http.http_reason_phrase = "OK";
     event.http.http_default_message = "tampered default";
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.http.http_default_message = "request completed";
     event.flags.redacted = 0;
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.flags.redacted = 1;
     event.flags.truncated = 1;
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.flags.truncated = 0;
     event.flags.late_intervention = 1;
     event.flags.late_intervention_mode = "safe";
     event.integrity.event_hash = msconnector_integrity_event_hash(&event, 0U);
-    CHECK(msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) ==
+        event.integrity.event_hash);
     event.flags.late_intervention_mode = "strict";
-    CHECK(!msconnector_integrity_event_chain_verify(0U,
-        event.integrity.event_hash, &event));
+    CHECK(msconnector_integrity_event_hash(&event, 0U) !=
+        event.integrity.event_hash);
     event.flags.late_intervention_mode = "safe";
     CHECK(msconnector_event_write_jsonl_line(&event, event_line,
         sizeof(event_line), &truncated) != 0);

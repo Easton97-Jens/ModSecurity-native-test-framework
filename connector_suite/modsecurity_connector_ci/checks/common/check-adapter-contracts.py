@@ -11,15 +11,15 @@ HEADERS = [
     "generic_mapper.h",
     "decision.h", "event.h", "event_jsonl.h", "capabilities.h",
     "body_policy.h", "resource_limits.h", "dos_guard.h", "flow_guard.h",
-    "integrity_event.h", "crs.h",
+    "integrity_event.h",
 ]
 SOURCES = [
-    "adapter_metadata.c", "config.c",
+    "config.c",
     "directive_spec.c", "directive_adapter.c", "body_policy.c",
     "resource_limits.c", "dos_guard.c", "flow_guard.c", "integrity_event.c",
     "request_mapper_contract.c", "response_mapper_contract.c",
-    "generic_mapper.c", "crs.c",
-    "decision.c", "event.c", "event_jsonl.c", "capabilities.c",
+    "generic_mapper.c",
+    "decision.c", "event.c", "event_jsonl.c",
 ]
 SERVER_TOKENS = ["ngx_", "httpd", "apr_", "haproxy", "lighttpd"]
 SERVER_INCLUDE_TOKENS = ("nginx", "ngx_", "httpd", "http_config", "apr_", "haproxy", "lighttpd")

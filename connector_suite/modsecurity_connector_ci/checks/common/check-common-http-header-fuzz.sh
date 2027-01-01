@@ -55,6 +55,7 @@ mkdir -p "$OUT_DIR"
     "$TEST_ROOT/connector_suite/fuzz/common_http_headers_fuzz.c" \
     "$REPO_ROOT/common/src/headers.c" \
     "$REPO_ROOT/common/src/log_sanitize.c" \
+    "$REPO_ROOT/common/src/resource_limits.c" \
     -o "$FUZZ_BIN"
 
 (
