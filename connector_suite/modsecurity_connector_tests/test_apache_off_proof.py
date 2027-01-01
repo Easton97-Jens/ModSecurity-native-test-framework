@@ -738,7 +738,10 @@ class ApacheOffProofTests(unittest.TestCase):
     def test_late_deny_accepts_only_known_action_and_reason_pairs(self):
         for action, reason, valid in (("abort_connection", "response_committed_off", True),
                                       ("deny", "native_phase4_mode_off", True),
+                                      ("abort_connection", "native_phase4_mode_off", True),
                                       ("deny", "response_committed_off", False),
+                                      ("log_only", "native_phase4_mode_off", False),
+                                      ("abort_connection", "unrelated_failure", False),
                                       ("log_only", "response_committed_off", False)):
             with self.subTest(action=action, reason=reason), tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
                 root = Path(temp)

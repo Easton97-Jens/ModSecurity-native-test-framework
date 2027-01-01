@@ -5,6 +5,8 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -122,6 +124,7 @@ class ApacheSyncProofTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         proof.finalize(args)
 
+
     def test_finalize_rejects_changed_paused_receipt_identity_and_external_file(self):
         for mutation in ("paused", "identity", "external", "missing-observation"):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temp:
@@ -139,3 +142,28 @@ class ApacheSyncProofTest(unittest.TestCase):
                     args.audit = "/etc/hostname"
                 with self.assertRaises(ValueError):
                     proof.finalize(args)
+
+
+class ApacheOffLateDecisionTests(unittest.TestCase):
+    """Exercise the real shell runner's event predicate, without starting a host."""
+
+    def run_decision(self, *, action="abort_connection", reason="native_phase4_mode_off"):
+        runner = HELPER.with_name("run_apache_smoke.sh").read_text(encoding="utf-8")
+        predicate = runner.split("<<'PY_EVENT'", 1)[1].split("\n", 1)[1].split("\nPY_EVENT", 1)[0]
+        event = {"uri": "/target", "rule_id": "1100301", "transaction_id": "native-target",
+                 "requested_action": "deny", "response_committed": True, "eos_seen": True,
+                 "actual_action": action, "reason": reason, "late_intervention_mode": "off"}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "events.jsonl"
+            path.write_text(json.dumps(event) + "\n", encoding="utf-8")
+            return subprocess.run([sys.executable, "-c", predicate, str(path), "/target", "off_deny"],
+                                  capture_output=True, text=True, timeout=5).returncode
+
+    def test_current_off_abort_keeps_the_native_reason(self):
+        self.assertEqual(self.run_decision(), 0)
+
+    def test_off_log_only_cannot_satisfy_the_deny(self):
+        self.assertNotEqual(self.run_decision(action="log_only"), 0)
+
+    def test_an_unrelated_abort_reason_is_rejected(self):
+        self.assertNotEqual(self.run_decision(reason="unrelated_failure"), 0)
