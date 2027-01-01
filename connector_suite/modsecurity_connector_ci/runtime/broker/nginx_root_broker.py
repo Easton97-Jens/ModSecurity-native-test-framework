@@ -87,7 +87,9 @@ V2_OWASP_CRS_EXPECTED_EVIDENCE = (*V2_NO_CRS_EXPECTED_EVIDENCE, AUDIT_LOG_FILENA
 ROOT_PARENT_NAME = "msconnector-nginx-root-broker"
 ROOT_STATE_BASE = Path("/var/lib")
 ROOT_PARENT = ROOT_STATE_BASE / ROOT_PARENT_NAME
-ROOT_PARENT_MODE = 0o710
+# The NGINX worker is in neither group of these directories. It may pass through
+# them, not list them; every child keeps its own owner, group and mode.
+ROOT_PARENT_MODE = 0o711
 CALLER_MANIFEST_LABEL = "caller manifest"
 CANDIDATE_LABEL = "broker candidate"
 CANDIDATE_STAGING_LABEL = "candidate staging root"
@@ -122,6 +124,11 @@ CRS_BUNDLE_MANIFEST_FILENAME = "manifest.json"
 CRS_RUNTIME_DIRECTORY_NAME = "crs"
 CRS_SETUP_FILENAME = "crs-setup.conf"
 CRS_SETUP_EXAMPLE_FILENAME = "crs-setup.conf.example"
+NGINX_BINARY_LABEL = "NGINX binary"
+BROKER_PID_FILE_LABEL = "broker NGINX PID file"
+CRS_RULE_SUFFIX = ".conf"
+# Pattern lists that rule files read by name from their own directory.
+CRS_RULE_DATA_SUFFIX = ".data"
 CRS_PLUGIN_SUFFIXES = ("-config.conf", "-before.conf", "-after.conf")
 BROKER_ROOT_LABEL = "broker root"
 BROKER_CRS_ROOT_LABEL = "broker CRS root"
@@ -166,7 +173,7 @@ YAML_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 GIT_BLOB_PATTERN = r"[0-9a-f]{40,64}"
 GIT_BLOB_RE = re.compile(rf"^{GIT_BLOB_PATTERN}$")
 
-EXPECTED_CALLER_REPOSITORY = "Easton97-Jens/ModSecurity-conector"
+EXPECTED_CALLER_REPOSITORY = "Easton97-Jens/ModSecurity-native-c-cpp"
 EXPECTED_CALLER_WORKFLOW_PATH = ".github/workflows/run-protected-nginx-root-broker.yml"
 EXPECTED_CALLER_WORKFLOW_REF = (
     f"{EXPECTED_CALLER_REPOSITORY}/{EXPECTED_CALLER_WORKFLOW_PATH}@refs/heads/master"
@@ -203,7 +210,7 @@ EXPECTED_CALLER_BROKER_VARIANTS = {
 EXPECTED_CALLER_MASTER_GATE = " ".join(
     (
         "github.event_name == 'workflow_dispatch' &&",
-        "github.repository == 'Easton97-Jens/ModSecurity-conector' &&",
+        "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp' &&",
         "github.event.repository.fork == false &&",
         "github.ref == 'refs/heads/master' &&",
         "github.event.repository.default_branch == 'master'",
@@ -247,16 +254,21 @@ EXPECTED_CALLER_JOB_NAMES = frozenset(
 CRS_APPROVED_REPOSITORY = "https://github.com/coreruleset/coreruleset.git"
 CRS_RELEASE_TAG = "v4.30.0"
 CRS_APPROVED_COMMIT = "e03a4f6dabc7a30ebd8c52c97d28a154f590a48f"
-NGINX_PINNED_VERSION = "1.31.4"
-NGINX_PINNED_RELEASE_TAG = "release-1.31.4"
+NGINX_PINNED_VERSION = "1.31.11"
+NGINX_PINNED_RELEASE_TAG = "release-1.31.11"
 CRS_EXPECTED_RULE_ID = "949110"
 CRS_SMOKE_REQUEST_PATH = "/?id=1%20UNION%20SELECT%20password%20FROM%20users"
 CRS_ALLOW_REQUEST_PATH = "/"
 CRS_BUNDLE_SCHEMA_VERSION = 1
 CRS_BUNDLE_SOURCE_RELATIVE = Path("verified") / "crs-fresh-source" / "coreruleset"
-CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE = Path("plugins") / "empty-after.conf"
-CRS_EMPTY_AFTER_PLACEHOLDER_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
-CRS_EMPTY_AFTER_PLACEHOLDER_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+# The pinned CRS release ships exactly these plugin leaves without content.
+CRS_EMPTY_PLACEHOLDERS = (
+    Path("plugins") / "empty-after.conf",
+    Path("plugins") / "empty-before.conf",
+    Path("plugins") / "empty-config.conf",
+)
+CRS_EMPTY_PLACEHOLDER_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+CRS_EMPTY_PLACEHOLDER_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 
 class BrokerError(RuntimeError):
@@ -1950,10 +1962,10 @@ def allowed_crs_bundle_path(relative: Path) -> bool:
     parts = relative.parts
     if parts == (CRS_SETUP_EXAMPLE_FILENAME,):
         return True
-    if len(parts) != 2 or not parts[1].endswith(".conf"):
+    if len(parts) != 2:
         return False
     if parts[0] == "rules":
-        return True
+        return parts[1].endswith((CRS_RULE_SUFFIX, CRS_RULE_DATA_SUFFIX))
     if parts[0] == "plugins":
         return parts[1].endswith(CRS_PLUGIN_SUFFIXES)
     return False
@@ -2125,11 +2137,11 @@ def private_relative_directory(root: Path, relative: Path, *, owner: int, label:
 
 
 def is_approved_empty_crs_placeholder(relative: Path, digest: str) -> bool:
-    """Return whether one fixed CRS leaf may be empty under the pinned tuple."""
+    """Return whether a fixed CRS leaf may be empty under the pinned tuple."""
 
     return (
-        relative == CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE
-        and digest == CRS_EMPTY_AFTER_PLACEHOLDER_SHA256
+        relative in CRS_EMPTY_PLACEHOLDERS
+        and digest == CRS_EMPTY_PLACEHOLDER_SHA256
     )
 
 
@@ -2202,9 +2214,12 @@ def selected_crs_source_files(source_root: Path, broker_sha: str) -> list[tuple[
     if rules_metadata.st_dev != source_metadata.st_dev or stat.S_IMODE(rules_metadata.st_mode) != 0o755:
         fail("protected CRS rules directory has an unexpected device or mode")
     for entry in sorted(rules.iterdir(), key=lambda path: path.name):
-        if entry.name.endswith(".conf"):
+        if entry.name.endswith((CRS_RULE_SUFFIX, CRS_RULE_DATA_SUFFIX)):
             append_file(entry, Path("rules") / entry.name)
-    if not any(record["path"].startswith("rules/") for _, record in selected):
+    if not any(
+        record["path"].startswith("rules/") and record["path"].endswith(CRS_RULE_SUFFIX)
+        for _, record in selected
+    ):
         fail("protected CRS source has no rule files")
     append_optional_crs_plugin_files(source_root, source_metadata, append_file)
     selected.sort(key=lambda item: item[1]["path"])
@@ -2238,6 +2253,18 @@ def protected_git_value(directory: Path, label: str, *arguments: str) -> str:
         return result.stdout.decode("utf-8").strip()
     except UnicodeDecodeError as exc:
         fail(f"{label} is not UTF-8: {exc}")
+
+
+def validate_empty_crs_placeholders(source_root: Path) -> None:
+    for placeholder in CRS_EMPTY_PLACEHOLDERS:
+        blob = protected_git_value(
+            source_root,
+            "protected CRS empty placeholder object",
+            "rev-parse",
+            f"{CRS_APPROVED_COMMIT}:{placeholder.as_posix()}",
+        )
+        if blob != CRS_EMPTY_PLACEHOLDER_BLOB:
+            fail("fresh protected CRS empty placeholder object is invalid")
 
 
 def validate_protected_crs_contract(
@@ -2294,16 +2321,7 @@ def validate_protected_crs_contract(
         != CRS_APPROVED_COMMIT
     ):
         fail("fresh protected CRS release tag is invalid")
-    if (
-        protected_git_value(
-            source_root,
-            "protected CRS empty placeholder object",
-            "rev-parse",
-            f"{CRS_APPROVED_COMMIT}:{CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE.as_posix()}",
-        )
-        != CRS_EMPTY_AFTER_PLACEHOLDER_BLOB
-    ):
-        fail("fresh protected CRS empty placeholder object is invalid")
+    validate_empty_crs_placeholders(source_root)
 
 
 def prepare_crs_bundle(arguments: argparse.Namespace) -> Path:
@@ -2659,6 +2677,10 @@ def prepare_candidate(arguments: argparse.Namespace) -> Path:
     validate_caller_bindings(arguments, caller, broker_sha)
     worker = validated_worker(arguments)
     trusted_build_root = trusted_build_root_from_arguments(arguments)
+    reject_dynamic_search_paths(
+        validated_artifact_for_dynamic_inspection(Path(arguments.binary), NGINX_BINARY_LABEL, trusted_build_root),
+        NGINX_BINARY_LABEL,
+    )
     reject_dynamic_search_paths(
         validated_artifact_for_dynamic_inspection(Path(arguments.module), "NGINX module", trusted_build_root),
         "NGINX module",
@@ -3033,7 +3055,7 @@ def copy_into_root(source: Path, destination: Path, expected_sha: str, label: st
             if sha256_fd(destination_fd) != expected_sha:
                 fail(f"{label} digest mismatch after root admission")
             os.fchown(destination_fd, 0, 0)
-            os.fchmod(destination_fd, 0o500 if label == "NGINX binary" else 0o400)
+            os.fchmod(destination_fd, 0o500 if label == NGINX_BINARY_LABEL else 0o400)
         finally:
             os.close(destination_fd)
         after = os.fstat(source_fd)
@@ -3148,7 +3170,7 @@ def remove_broker_root(
             or stat.S_ISLNK(root_metadata.st_mode)
             or root_metadata.st_uid != 0
             or root_metadata.st_gid not in allowed_groups
-            or stat.S_IMODE(root_metadata.st_mode) != 0o710
+            or stat.S_IMODE(root_metadata.st_mode) != ROOT_PARENT_MODE
         ):
             fail("broker cleanup root metadata is invalid")
         root_fd = os.open(
@@ -3430,7 +3452,7 @@ def validated_candidate_crs(
 
 
 def create_admitted_root(root: Path, runner_gid: int) -> None:
-    safe_mkdir(root, 0o710, "broker run root")
+    safe_mkdir(root, ROOT_PARENT_MODE, "broker run root")
     try:
         os.chown(root, 0, runner_gid)
     except Exception as original_error:
@@ -3480,7 +3502,7 @@ def admit_candidate_artifacts(
             Path(record["path"]),
             destination,
             record["sha256"],
-            "NGINX binary" if name == "binary" else name,
+            NGINX_BINARY_LABEL if name == "binary" else name,
         )
         admitted[name] = {"path": str(destination), "sha256": record["sha256"]}
     return admitted
@@ -3772,7 +3794,7 @@ def render_crs_rules(layout: dict[str, Path], records: list[dict[str, Any]]) -> 
         key=lambda path: path.as_posix(),
     )
     rules = sorted(
-        (path for path in ordered_paths if path.parts[0] == "rules"),
+        (path for path in ordered_paths if path.parts[0] == "rules" and path.name.endswith(CRS_RULE_SUFFIX)),
         key=lambda path: path.as_posix(),
     )
     plugin_after = sorted(
@@ -3782,7 +3804,8 @@ def render_crs_rules(layout: dict[str, Path], records: list[dict[str, Any]]) -> 
     if not rules:
         fail("root CRS bundle lacks rule files")
     includes = [setup, *plugin_config, *plugin_before, *rules, *plugin_after]
-    if set(includes) != set(ordered_paths):
+    data = {path for path in ordered_paths if path.parts[0] == "rules" and path.name.endswith(CRS_RULE_DATA_SUFFIX)}
+    if set(includes) | data != set(ordered_paths):
         fail("root CRS bundle has an unexpected configuration path")
     lines = [
         "SecRuleEngine On",
@@ -4114,7 +4137,7 @@ def validate_common_root_layout(payload: dict[str, Any], root: Path, layout: dic
         root,
         owner=0,
         group=int(payload["runner_gid"]),
-        mode=0o710,
+        mode=ROOT_PARENT_MODE,
         label=BROKER_ROOT_LABEL,
     )
     for key in ("artifacts", "control", "evidence_source"):
@@ -4368,6 +4391,17 @@ def nginx_command(payload: dict[str, Any], *arguments: str) -> list[str]:
     return [f"/proc/self/fd/{descriptor}", *arguments]
 
 
+def runtime_arguments(payload: dict[str, Any]) -> tuple[str, ...]:
+    """Bind every start to the broker root, including the log that precedes the config.
+
+    Without ``-e`` NGINX first opens the error log below its build prefix, which the
+    unprivileged build user owns.
+    """
+
+    runtime = payload["runtime"]
+    return ("-p", str(runtime["root"]), "-e", str(runtime["error_log"]), "-c", str(runtime["config"]))
+
+
 def run_nginx(payload: dict[str, Any], *arguments: str, wait: bool) -> subprocess.Popen[bytes] | subprocess.CompletedProcess[bytes]:
     validate_root_layout(payload)
     verify_admitted_artifact(payload, "module", 0o400)
@@ -4409,15 +4443,25 @@ def config_test(payload: dict[str, Any]) -> None:
     version_output = version.stdout.decode("utf-8", errors="replace")
     if version.returncode != 0 or f"nginx/{payload['nginx_version']}" not in version_output:
         fail("admitted NGINX version readback does not match the manifest")
-    result = run_nginx(payload, "-t", "-p", str(runtime["root"]), "-c", str(runtime["config"]), wait=True)
+    result = run_nginx(payload, "-t", *runtime_arguments(payload), wait=True)
     assert isinstance(result, subprocess.CompletedProcess)
     if result.returncode != 0:
         output = result.stdout.decode("utf-8", errors="replace")[-2000:]
         fail(f"NGINX configuration test failed: {output}")
+    discard_empty_pid_file(Path(str(runtime["pid"])))
+
+
+def discard_empty_pid_file(path: Path) -> None:
+    """Remove the empty PID file that ``nginx -t`` creates; keep a written one."""
+
+    if not path.exists() and not path.is_symlink():
+        return
+    if regular_metadata(path, BROKER_PID_FILE_LABEL).st_size == 0:
+        remove_bound_pid_file(path)
 
 
 def read_bound_pid_file(path: Path) -> int:
-    descriptor, metadata = open_regular_no_follow(path, "broker NGINX PID file")
+    descriptor, metadata = open_regular_no_follow(path, BROKER_PID_FILE_LABEL)
     try:
         if metadata.st_uid != 0 or metadata.st_size <= 0 or metadata.st_size > 32:
             fail("broker NGINX PID file metadata is invalid")
@@ -4465,6 +4509,16 @@ def wait_for_process_group_exit(process_group: int, *, timeout_seconds: float = 
     fail("NGINX process group did not stop")
 
 
+def reap_new_process_group(process: subprocess.Popen[bytes], *, timeout_seconds: float) -> None:
+    """Collect the direct child first: an unreaped child keeps its group alive."""
+
+    try:
+        process.wait(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        fail("NGINX process group did not stop")
+    wait_for_process_group_exit(process.pid, timeout_seconds=timeout_seconds)
+
+
 def terminate_new_process_group(process: subprocess.Popen[bytes]) -> None:
     """Terminate a group that was just created by this process, if necessary."""
 
@@ -4474,22 +4528,27 @@ def terminate_new_process_group(process: subprocess.Popen[bytes]) -> None:
         fail("new NGINX process did not retain its dedicated process group")
     os.killpg(process.pid, signal.SIGTERM)
     try:
-        wait_for_process_group_exit(process.pid, timeout_seconds=5)
+        reap_new_process_group(process, timeout_seconds=5)
     except BrokerError:
         os.killpg(process.pid, signal.SIGKILL)
-        wait_for_process_group_exit(process.pid, timeout_seconds=5)
+        reap_new_process_group(process, timeout_seconds=5)
 
 
 def start(payload: dict[str, Any]) -> None:
     config_test(payload)
     runtime = payload["runtime"]
-    process = run_nginx(payload, "-p", str(runtime["root"]), "-c", str(runtime["config"]), wait=False)
+    process = run_nginx(payload, *runtime_arguments(payload), wait=False)
     assert isinstance(process, subprocess.Popen)
     pid_path = Path(str(runtime["pid"]))
     try:
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
-            if pid_path.exists() and not pid_path.is_symlink():
+            # NGINX creates the file before it writes its PID into it.
+            if (
+                pid_path.exists()
+                and not pid_path.is_symlink()
+                and regular_metadata(pid_path, BROKER_PID_FILE_LABEL).st_size > 0
+            ):
                 break
             if process.poll() is not None:
                 fail("NGINX root master exited before creating its PID file")
@@ -4609,8 +4668,11 @@ def verify_runtime_profile(payload: dict[str, Any]) -> dict[str, Any]:
     runtime = payload["runtime"]
     if policy_profile == POLICY_PROFILE_OWASP_CRS:
         audit_path = Path(str(runtime["audit_log"]))
-        if audit_path.exists() or audit_path.is_symlink():
-            fail("broker CRS audit log must be absent before the protected request")
+        # ModSecurity opens a serial audit log while NGINX loads its configuration.
+        if (audit_path.exists() or audit_path.is_symlink()) and (
+            regular_metadata(audit_path, BROKER_CRS_AUDIT_LOG_LABEL).st_size != 0
+        ):
+            fail("broker CRS audit log must be absent or empty before the protected request")
         allow_status = fixed_loopback_request(payload, CRS_ALLOW_REQUEST_PATH)
         block_status = fixed_loopback_request(payload, CRS_SMOKE_REQUEST_PATH)
         if allow_status != 200 or block_status != 403:
@@ -4876,7 +4938,7 @@ def project_evidence(payload: dict[str, Any]) -> None:
 def remove_bound_pid_file(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         return
-    descriptor, metadata = open_regular_no_follow(path, "broker NGINX PID file")
+    descriptor, metadata = open_regular_no_follow(path, BROKER_PID_FILE_LABEL)
     try:
         if metadata.st_uid != 0:
             fail("broker NGINX PID file owner is invalid")
@@ -4916,7 +4978,11 @@ def stop(payload: dict[str, Any]) -> None:
         fail("broker refuses to signal a process group without its bound master")
     pid_path = Path(str(payload["runtime"]["pid"]))
     remove_bound_pid_file(pid_path)
-    write_state(payload, {"master_pid": master_pid, "process_group": process_group, "stopped": True})
+    # Evidence is projected after the stop and depends on the verified profile.
+    stopped = {"master_pid": master_pid, "process_group": process_group, "stopped": True}
+    if state.get("profile_verified") is True:
+        stopped["profile_verified"] = True
+    write_state(payload, stopped)
 
 
 def verify_listener_released(address: str, port: int) -> None:

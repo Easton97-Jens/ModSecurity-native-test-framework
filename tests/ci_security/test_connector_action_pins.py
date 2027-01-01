@@ -267,6 +267,10 @@ class ConnectorActionPinsTests(unittest.TestCase):
             "69075c4982577e1142ac25b418daf067c25195bb45a1bea14743afbead277c76",
             "fa7f7da81c2991bb7fa97ab3d05fa91c535c7c60b42d2056c6223babbaf4046d",
         )
+        reviewed[".github/workflows/connector-nginx-root-broker-historical.yml"] = (
+            "d6c7dece672be6feae9fae12f04d6ae71bdc26146860b5a86683c37b9dc7a936",
+            "18c49c80a73196f9440e6264c7bb0b4b730777a161fac91d8c4103c70e2e2127",
+        )
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
         self.assertEqual(set(amendments), set(reviewed))
         lock = PINS["load_lock"](ROOT)

@@ -66,10 +66,22 @@ PROTECTED_REUSABLE = re.compile(
     OWNER_PATTERN
     + r"\.github/workflows/(?P<workflow>[a-z0-9-]+\.yml)@(?P<revision>[a-f0-9]{40})\Z"
 )
-HISTORICAL_ROOT_BROKER = (
-    "Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@"
-    "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
+ROOT_BROKER_JOB = "trusted-root-smoke"
+ROOT_BROKER_GATE = (
+    "github.event_name == 'workflow_dispatch' && "
+    "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp' && "
+    "github.event.repository.fork == false && "
+    "github.ref == 'refs/heads/master' && "
+    "github.event.repository.default_branch == 'master'"
 )
+ROOT_BROKER_JOB_FIELDS = {
+    "if",
+    "permissions",
+    "runs-on",
+    "timeout-minutes",
+    "env",
+    "steps",
+}
 
 SHA = re.compile(r"[a-f0-9]{40}\Z")
 MAX_SOURCE_BYTES = 1024 * 1024
@@ -436,16 +448,16 @@ def _validate_protected_triggers(
         )
 
 
-def _validate_protected_jobs(child, permissions):
+def _validate_protected_jobs(child, permissions, *, environment_job=None):
     """Reject callee overrides and grants outside the fixed caller authority."""
     child_jobs = _field(child, "jobs")
     if not isinstance(child_jobs, MappingNode) or not child_jobs.value:
         raise WorkflowSourceError("protected callee requires actual nonempty jobs")
-    for _, child_job in child_jobs.value:
+    for child_key, child_job in child_jobs.value:
         if (
             _field(child_job, "env") is not None
-            or _field(child_job, "continue-on-error") is not None
-        ):
+            and child_key.value != environment_job
+        ) or _field(child_job, "continue-on-error") is not None:
             raise WorkflowSourceError(
                 "protected callee has unsupported environment/failure overrides"
             )
@@ -459,31 +471,42 @@ def _validate_protected_jobs(child, permissions):
             raise WorkflowSourceError(
                 "protected callee exceeds the exact caller permission grant"
             )
-        nested = _scalar(child_job, "uses")
-        if nested is not None and nested != HISTORICAL_ROOT_BROKER:
+        if _field(child_job, "uses") is not None:
             raise WorkflowSourceError(
                 "protected callee has an unreviewed nested reusable workflow"
             )
 
 
 def _validate_historical_broker_jobs(child, permissions, input_names):
-    """Retain the exact historical nested job, grant, revision and passthroughs."""
-    historical_jobs = _field(child, "jobs")
-    if [key.value for key, _ in historical_jobs.value] != [
-        "immutable-historical-broker"
-    ] or _scalar(historical_jobs.value[0][1], "uses") != HISTORICAL_ROOT_BROKER:
-        raise WorkflowSourceError(
-            "historical broker requires its single fixed immutable nested call"
-        )
-    nested_job = historical_jobs.value[0][1]
+    """Retain the single gated root job and its exact immutable input bindings."""
+    jobs = _field(child, "jobs")
+    if [key.value for key, _ in jobs.value] != [ROOT_BROKER_JOB]:
+        raise WorkflowSourceError("root broker requires its single fixed job")
+    job = jobs.value[0][1]
     if (
-        {key.value for key, _ in nested_job.value} != {"permissions", "uses", "with"}
-        or _scalars(_field(nested_job, "permissions")) != permissions
-        or _scalars(_field(nested_job, "with"))
-        != {name: "${{ inputs." + name + " }}" for name in input_names}
+        {key.value for key, _ in job.value} != ROOT_BROKER_JOB_FIELDS
+        or _scalars(_field(job, "permissions")) != permissions
+        or " ".join((_scalar(job, "if") or "").split()) != ROOT_BROKER_GATE
     ):
         raise WorkflowSourceError(
-            "historical broker nested call must preserve its exact grant and passthroughs"
+            "root broker job must preserve its exact master gate and grant"
+        )
+    environment = _scalars(_field(job, "env"))
+    expected = {
+        "BROKER_SHA": "protected_broker_sha",
+        "BROKER_RUN_ID": "run_id",
+        "BROKER_VARIANT": "matrix_variant",
+        "EXPECTED_PARENT_HEAD": "parent_head_sha",
+        "EXPECTED_FRAMEWORK_SHA": "framework_sha",
+    }
+    if set(expected.values()) | {"caller_manifest_artifact"} != set(
+        input_names
+    ) or any(
+        environment.get(name) != "${{ inputs." + source + " }}"
+        for name, source in expected.items()
+    ):
+        raise WorkflowSourceError(
+            "root broker job must bind its exact immutable inputs"
         )
 
 
@@ -535,7 +558,9 @@ def _protected_reusable_source(
     _validate_protected_triggers(
         text, document, callee, child, input_names, workflow_name
     )
-    _validate_protected_jobs(child, permissions)
+    _validate_protected_jobs(
+        child, permissions, environment_job=ROOT_BROKER_JOB if historical else None
+    )
     if historical:
         _validate_historical_broker_jobs(child, permissions, input_names)
     # This view retains real inner IDs for source checks. It does not rename

@@ -18,6 +18,13 @@ geschützten Brokeraufrufe bleiben auf
 `99a7985c1be92a2297b1b59208f64df6768f2cbf`. Diese geschützten Identitäten sind von
 der aktuellen Frameworkrevision zur Callergenerierung getrennt.
 
+Dieser Broker-Commit existiert nur im abgelösten Connector-Repository, deshalb
+kann der Caller im aktuellen nicht starten. Das Framework besitzt jetzt den
+Root-Job für das aktuelle Repository (siehe
+[Connector-Integration](../connector-integration.de.md)). Der Caller wird in einer
+späteren Änderung neu gepinnt, weil er einen Connector-Commit nennen muss, der
+diese Framework-Revision bereits auswählt.
+
 Aus Framework mit genehmigtem Interpreter, tatsächlichem Parentpfad und exakter
 Frameworkquellrevision:
 
@@ -56,9 +63,9 @@ env ON_DEMAND_TESTS=1 "$PYTHON" -m unittest -v modsecurity_connector_tests.test_
 
 Das eigenständige Framework-Modul prüft zwei Generatorfälle mit seinem eigenen exakten HEAD, auch bei flachen Checkouts. Die sieben Parent-Integrationschecks benötigen explizites CONNECTOR_ROOT, den Parent-Kandidatenprojektor und das unveränderliche Broker-Gitobjekt; fehlender Kontext scheitert vor Ausführung und wird nie übersprungen.
 
-Die Tests laden ausschließlich den exakten unveränderlichen Brokercode nach
-Prüfung seines SHA-256
-`4c85bf823f7c9109706394b422b46a77e24e80808571cb13c7bf1a0a47abf2eb`.
+Die Tests laden den Brokercode des Frameworks. Er akzeptiert nur den aktuellen
+Namen des Connector-Repositorys. Bis der Caller neu gepinnt ist, legen die Tests
+ihm den Caller deshalb mit diesem Namen vor.
 Sie belegen Annahme der echten Generierung und Ablehnung schwächerer Gates,
 Schreibberechtigungen sowie falscher/veränderlicher geschützter Pins. Zusätzlich
 vergleichen sie Frameworkgenerierung mit Parents typisierter Projektion und
