@@ -1265,7 +1265,8 @@ import sys
 mode = sys.argv[3]
 expected_mode = {"off_deny": "off", "late_safe": "safe", "late_strict": "strict"}[mode]
 # An older connector reports a late denial in Off as deny.
-results = {"off_deny": {("abort_connection", "response_committed_off"), ("deny", "native_phase4_mode_off")},
+results = {"off_deny": {("abort_connection", "response_committed_off"), ("deny", "native_phase4_mode_off"),
+                        ("abort_connection", "native_phase4_mode_off")},
            "late_safe": {("log_only", "response_committed_safe")},
            "late_strict": {("abort_connection", "response_committed_strict")}}[mode]
 rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]

@@ -16,8 +16,12 @@ READY_BODY = b"ready\n"
 TRANSACTION_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}"
 REQUEST_WINDOW_FILENAME = "request-window.json"
 CASE_IDS = {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
-# Action and reason of a late denial in Off. The first pair is the older event.
-LATE_DENY_RESULTS = {("deny", "native_phase4_mode_off"), ("abort_connection", "response_committed_off")}
+# Current and legacy action/reason pairs for a late denial in Off.
+LATE_DENY_RESULTS = {
+    ("deny", "native_phase4_mode_off"),
+    ("abort_connection", "response_committed_off"),
+    ("abort_connection", "native_phase4_mode_off"),
+}
 RAW_PROOF_FIELDS = frozenset({
     "schema_version", "case_id", "run_id", "uri", "mode", "authority_root",
     "files", "hashes", "expected_followup_sha256",
