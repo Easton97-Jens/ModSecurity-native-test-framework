@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <netinet/in.h>
 
 /* Real ABI declarations above; controlled readonly hooks below. */
 #define haproxy_modsecurity_transaction_abort                                  \
@@ -205,6 +206,7 @@ static int fixture_haproxy_modsecurity_error_event_write(
   (void)id;
   return snprintf(line, capacity, "typed technical error\n") > 0;
 }
+#define HAPROXY_MODSECURITY_HTX_MAX_METHOD_BYTES 32U
 #include "native-haproxy-product-structs.inc"
 static int native_result;
 static int native_disruptive;

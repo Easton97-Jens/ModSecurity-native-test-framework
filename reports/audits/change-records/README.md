@@ -14,6 +14,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 ## Current records
 
 - [Shared Framework context action of the Connector (2027-01-01)](CR-20270101-shared-framework-context-action.md)
+- [Checks accept request fields in the event log (2027-01-01)](CR-20270101-event-log-request-fields.md)
 - [Unused test code removed (2027-01-01)](CR-20270101-remove-unused-test-code.md)
 - [Checks for the old response hold removed (2027-01-01)](CR-20270101-remove-old-response-hold.md)
 - [Tests for Phase 4 without a response hold (2027-01-01)](CR-20270101-phase4-without-response-hold.md)

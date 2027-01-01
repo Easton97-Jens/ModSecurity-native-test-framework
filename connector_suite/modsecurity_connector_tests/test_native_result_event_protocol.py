@@ -132,6 +132,7 @@ int main(int argc, char **argv) {
         CHECK(line[0] == '\0');
         return 0;
     }
+    event.meta.timestamp = "2027-01-01T00:00:00Z"; /* compared across two lines */
     event.integrity.previous_hash = 17;
     event.integrity.event_hash = msconnector_integrity_event_hash(&event, 17);
     CHECK(msconnector_event_protocol_view(&event, &canonical));

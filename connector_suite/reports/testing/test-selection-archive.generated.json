@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "17c3c7e9606e679bd247b96779b806120b1e1d037665a2557df10fccb61f10fc",
+  "inventory_sha256": "4135faea0abfb0d4e3bec5e1b7f85f85e12c91b68b85850b17422289c3e5055f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -431,7 +431,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_i10_host_caller_test.c",
       "source": "tests/haproxy_i10_host_caller_test.c",
-      "source_sha256": "7e8e3cdb1c9519e6a2b6a02b09cb88d4b6a747e49b0ba5c5a7ff48860be087cd"
+      "source_sha256": "6b2de764ea103f1b199bcb45b29522736e1c89142fa78d6c5a010b501bd5ba51"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_request_authorization_contract_test.c",
@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6572,
+  "on_demand_definition_count": 6573,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2356,7 +2356,7 @@
         "modsecurity_connector_tests.test_event_transport_observation.EventTransportObservationTests.test_removing_the_shared_observation_guard_exposes_the_regression"
       ],
       "source": "tests/test_event_transport_observation.py",
-      "source_sha256": "83da5aebed1f048495d6b356c1a1b8afe8fc39c3bc3fc4bb81481df283614de3"
+      "source_sha256": "a6d6792265d1826347fdb56dc75e380857d756ae81f171ee0a783a116f577040"
     },
     {
       "contains_selected_definitions": [],
@@ -3249,7 +3249,7 @@
         "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_prepared_phase2_correlation_and_serialization_mutations_are_detected"
       ],
       "source": "tests/test_haproxy_native_physical_events.py",
-      "source_sha256": "1b558ef2df85027543635cbe41c266d9f34763ca717ac0115fc12eaaf992302e"
+      "source_sha256": "ccd172171c75048cbce3d1f89377e2c5541259e74cbafa7df632da06e476bce6"
     },
     {
       "contains_selected_definitions": [],
@@ -3935,7 +3935,7 @@
         "modsecurity_connector_tests.test_native_result_event_protocol.NativeResultWiringTests.test_runtime_consumer_families_share_the_native_owner"
       ],
       "source": "tests/test_native_result_event_protocol.py",
-      "source_sha256": "e7f41324199e1918ed11927159572b31e012cbd8073433823235b687657909e1"
+      "source_sha256": "0b8ec13742a85049a2db16e95310ec66ef2d92af359762e1a0ff913219ca75dd"
     },
     {
       "contains_selected_definitions": [
@@ -4025,6 +4025,7 @@
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_other_oversized_field_is_not_hidden_by_uri_projection",
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_long_query_preserves_marker_after_byte_and_escape_projection",
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_preexisting_source_flags_are_never_cleared",
+        "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_client_address_is_bounded_and_never_rejects_the_record",
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_failed_and_incomplete_physical_writes_never_report_success",
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_trusted_process_provenance_is_physical_and_does_not_mutate_source",
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_absent_trusted_configuration_keeps_provenance_optional",
@@ -4032,7 +4033,7 @@
         "modsecurity_connector_tests.test_nginx_bounded_event_uri.BoundedEventUriTests.test_maximum_valid_provenance_is_accepted_by_real_serializer"
       ],
       "source": "tests/test_nginx_bounded_event_uri.py",
-      "source_sha256": "932bb5da9aa779b993f24e8d0b2a3bcbee9ed6bc609170c83bfca51b22282ef2"
+      "source_sha256": "1250f3b4af0983003c3db3bbdf2a625f166d2c2da0038cceac3d603071303c34"
     },
     {
       "contains_selected_definitions": [],
@@ -4197,7 +4198,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "b1ed3c209bdc927f22c7f004b5c1e75da928ddf4f4372e64e9506042f9a7d0ee"
+      "source_sha256": "35116a37db27cc8902e7e9cc2320ea1305de37a65797c1ea1eb43530183f4d1a"
     },
     {
       "contains_selected_definitions": [],
@@ -4940,7 +4941,7 @@
         "modsecurity_connector_tests.test_nginx_native_cleanup_bridge.NativeCleanupBridgeTests.test_terminal_engine_error_survives_real_cleanup"
       ],
       "source": "tests/test_nginx_native_cleanup_bridge.py",
-      "source_sha256": "6abb147c5499ac8a88a1dbdcac9e3b8924fabcf1661fcd2cb269f9b9725d9331"
+      "source_sha256": "e043c8bc28d66324fbc27112713199f89f3d40b1067c3945e01683a4f8368fea"
     },
     {
       "contains_selected_definitions": [],
@@ -5096,7 +5097,7 @@
         "modsecurity_connector_tests.test_nginx_p1_completion_source.P1CompletionSourceTests.test_missing_or_failed_request_sink_does_not_change_enforcement"
       ],
       "source": "tests/test_nginx_p1_completion_source.py",
-      "source_sha256": "c5001d6e89b72452890e4d289887cf6c2d32f9283339752c8824dacb6cbced91"
+      "source_sha256": "82b252b3b84cb1d48e14be8011601c5b36087b36619d56821d990a2c2c5377a2"
     },
     {
       "contains_selected_definitions": [],
@@ -5122,7 +5123,7 @@
         "modsecurity_connector_tests.test_nginx_p3_technical_source.P3TechnicalSourceTests.test_allowed_headers_are_forwarded_for_every_body_length"
       ],
       "source": "tests/test_nginx_p3_technical_source.py",
-      "source_sha256": "c499fd1d6658ab5b167f227c35ac8b85eecaa32f992b5df01f5938eed3a65ab9"
+      "source_sha256": "63fe1c26daeb94193e37d8612cec02244922701c36ef214be77d5359be6f34b8"
     },
     {
       "contains_selected_definitions": [],
@@ -5378,7 +5379,7 @@
         "modsecurity_connector_tests.test_nginx_request_error_events.NginxMissingRequestBodyTests.test_absent_storage_does_not_hide_a_failed_native_finalization"
       ],
       "source": "tests/test_nginx_request_error_events.py",
-      "source_sha256": "3e1675be889251d73f3c5ad23b8050fd073a803fb7522be92e70b983933867b2"
+      "source_sha256": "dfd97713a9f986a3bfb40bf4b31c96f6ca27ad9e124a6376aef9780c4f5217cd"
     },
     {
       "contains_selected_definitions": [],

@@ -30,12 +30,14 @@ PREAMBLE = r'''
 typedef unsigned char u_char;
 typedef long ngx_int_t;
 typedef struct { int fd; } ngx_open_file_t;
-typedef struct { void *log; unsigned long number; unsigned long requests; } connection_t;
+typedef struct { size_t len; u_char *data; } ngx_str_t;
+typedef struct { void *log; unsigned long number; unsigned long requests; ngx_str_t addr_text; } connection_t;
 typedef struct { connection_t *connection; } ngx_http_request_t;
 typedef struct { ngx_open_file_t *phase4_log_file; } ngx_http_modsecurity_conf_t;
 enum { NGX_OK = 0, NGX_ERROR = -1, NGX_LOG_WARN = 5 };
 #define ngx_inline inline
 #define ngx_strlen strlen
+#define ngx_memcpy memcpy
 #define ngx_errno 5
 static int writes;
 static int write_failure;
@@ -56,7 +58,8 @@ static ssize_t ngx_write_fd(int fd, u_char *line, size_t length) {
 MAIN = r'''
 int main(int argc, char **argv) {
     char uri[700], method[80];
-    connection_t connection = {NULL, 42, 1};
+    char client[65];
+    connection_t connection = {NULL, 42, 1, {0, NULL}};
     ngx_http_request_t request = {&connection};
     ngx_open_file_t file = {7};
     ngx_http_modsecurity_conf_t conf = {&file};
@@ -94,6 +97,13 @@ int main(int argc, char **argv) {
         write_failure = 1;
     } else if (strcmp(argv[2], "short-write") == 0) {
         write_failure = 2;
+    } else if (strncmp(argv[2], "client-", 7) == 0) {
+        /* NGINX keeps the address without a terminator. */
+        memset(client, '9', sizeof(client));
+        memcpy(client, "192.0.2.7", 9);
+        connection.addr_text.data = (u_char *)client;
+        connection.addr_text.len = strcmp(argv[2], "client-address") == 0 ? 9U :
+            strcmp(argv[2], "client-longest") == 0 ? 63U : 64U;
     } else if (strcmp(argv[2], "control") != 0 && strcmp(argv[2], "reuse") != 0) return 2;
     if (strcmp(argv[2], "reuse") == 0) connection.requests = 2;
     original = event;
@@ -127,6 +137,10 @@ class BoundedEventUriTests(unittest.TestCase):
         helpers = "\n".join("static int\n" + function_definition(source, name)
                             for name in ("ngx_http_modsecurity_event_token_valid",
                                          "ngx_http_modsecurity_apply_event_provenance"))
+        cls.writes_client = "ngx_http_modsecurity_apply_event_client(" in source
+        if cls.writes_client:
+            helpers += "\n#define NGX_HTTP_MODSECURITY_EVENT_CLIENT_SIZE 64\nstatic int\n"
+            helpers += function_definition(source, "ngx_http_modsecurity_apply_event_client")
         fixture.write_text(PREAMBLE + helpers + phase + "\n" + writers + MAIN)
         cls.binaries = []
         for sanity in (0, 1):
@@ -207,6 +221,19 @@ class BoundedEventUriTests(unittest.TestCase):
                 self.assertEqual(writes, 1)
                 self.assertIs(event["truncated"], True)
                 self.assertIs(event["redacted"], True)
+
+    def test_client_address_is_bounded_and_never_rejects_the_record(self):
+        if not self.writes_client:
+            self.skipTest("this Connector revision does not write the client address")
+        expected = {"client-address": "192.0.2.7", "client-longest": "192.0.2.7" + "9" * 54,
+                    "client-oversized": "", "control": ""}
+        for binary in self.binaries:
+            for writer in ("request", "phase"):
+                for scenario, address in expected.items():
+                    with self.subTest(sanity=binary.name, writer=writer, scenario=scenario):
+                        _, writes, event, _ = self.observe(binary, writer, scenario)
+                        self.assertEqual(writes, 1)
+                        self.assertEqual(event["client_ip"] or "", address)
 
     def test_failed_and_incomplete_physical_writes_never_report_success(self):
         for binary in self.binaries:
