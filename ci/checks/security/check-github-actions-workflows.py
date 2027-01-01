@@ -542,7 +542,7 @@ def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
         "FRAMEWORK_ROOT": "${{ github.workspace }}",
         "TEST_ROOT": "${{ github.workspace }}",
         "PYTHONPATH": "${{ github.workspace }}:${{ github.workspace }}/connector_suite",
-        "CONNECTOR_REVISION": "e35695dd826a294123a4d02a0d98241082f6f26a",
+        "CONNECTOR_REVISION": "bbd1c410366623999c4289774473ff198aca8f69",
         "PYTHONSAFEPATH": "1",
         "PYTHONNOUSERSITE": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
@@ -609,7 +609,7 @@ def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
       'run': 'set -euo pipefail\n'
              'test ! -e "$CONNECTOR_ROOT"\n'
              'git -c credential.helper= clone --no-checkout --filter=blob:none \\\n'
-             '  https://github.com/Easton97-Jens/ModSecurity-conector.git "$CONNECTOR_ROOT"\n'
+             '  https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git "$CONNECTOR_ROOT"\n'
              'git -C "$CONNECTOR_ROOT" -c credential.helper= fetch --no-tags origin '
              '"$CONNECTOR_REVISION"\n'
              'git -C "$CONNECTOR_ROOT" checkout --detach "$CONNECTOR_REVISION"\n'

@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Aktuelle native Connector-Analysequelle (2027-01-01)](CR-20270101-native-sonar-analysis-input.de.md)
 - [Gemeinsame Framework-Kontext-Action des Connectors (2027-01-01)](CR-20270101-shared-framework-context-action.de.md)
 - [Prüfungen nehmen Anfragefelder im Ereignisprotokoll an (01.01.2027)](CR-20270101-event-log-request-fields.de.md)
 - [Unbenutzten Testcode entfernt (01.01.2027)](CR-20270101-remove-unused-test-code.de.md)

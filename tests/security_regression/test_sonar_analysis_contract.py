@@ -203,7 +203,8 @@ class SonarSecretBoundaryTests(unittest.TestCase):
         document["jobs"]["sonarqube"]["env"]["CONNECTOR_REVISION"] = "master"
         cases.append(("unpinned Product revision", document))
         for name, before, after in (
-            ("foreign Product origin", "Easton97-Jens/ModSecurity-conector.git", "unreviewed/foreign.git"),
+            ("foreign Product origin", "Easton97-Jens/ModSecurity-native-c-cpp.git", "unreviewed/foreign.git"),
+            ("retired Product origin", "Easton97-Jens/ModSecurity-native-c-cpp.git", "Easton97-Jens/ModSecurity-conector.git"),
             ("Product checkout fallback", 'checkout --detach "$CONNECTOR_REVISION"', "checkout master"),
         ):
             document = valid_document()
