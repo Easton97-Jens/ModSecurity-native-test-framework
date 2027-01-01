@@ -29,7 +29,7 @@ jobs:
       FRAMEWORK_ROOT: ${{ github.workspace }}
       TEST_ROOT: ${{ github.workspace }}
       PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
-      CONNECTOR_REVISION: e35695dd826a294123a4d02a0d98241082f6f26a
+      CONNECTOR_REVISION: bbd1c410366623999c4289774473ff198aca8f69
       PYTHONSAFEPATH: "1"
       PYTHONNOUSERSITE: "1"
       PYTHONDONTWRITEBYTECODE: "1"
@@ -99,7 +99,7 @@ jobs:
           set -euo pipefail
           test ! -e "$CONNECTOR_ROOT"
           git -c credential.helper= clone --no-checkout --filter=blob:none \
-            https://github.com/Easton97-Jens/ModSecurity-conector.git "$CONNECTOR_ROOT"
+            https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git "$CONNECTOR_ROOT"
           git -C "$CONNECTOR_ROOT" -c credential.helper= fetch --no-tags origin "$CONNECTOR_REVISION"
           git -C "$CONNECTOR_ROOT" checkout --detach "$CONNECTOR_REVISION"
           test "$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)" = "$CONNECTOR_REVISION"

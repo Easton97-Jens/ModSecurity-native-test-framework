@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Current native Connector analysis input (2027-01-01)](CR-20270101-native-sonar-analysis-input.md)
 - [Shared Framework context action of the Connector (2027-01-01)](CR-20270101-shared-framework-context-action.md)
 - [Checks accept request fields in the event log (2027-01-01)](CR-20270101-event-log-request-fields.md)
 - [Unused test code removed (2027-01-01)](CR-20270101-remove-unused-test-code.md)
