@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "26d0ddfb888fcb89efc0cbe9cfb898540fb03ed6492d13a93af63d2ed7742754",
+  "inventory_sha256": "cec3fc768cedb4f443ef6d4c5ac8c21e43438f2caa7620477f31b7a68e69fc04",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6591,
+  "on_demand_definition_count": 6599,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2004,7 +2004,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.NativeCppSonarContractTests.test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "d13c932e5af10bb8c12dfdbf84d3d81116bfa46ee50aa53658f63649a2b251f9"
+      "source_sha256": "700fff2b507edee9de63abd7ec78ab140930c1a2ac616791841d9ecbf65b6461"
     },
     {
       "contains_selected_definitions": [],
@@ -5518,6 +5518,11 @@
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_descriptor_cleanup_removes_special_entries_without_following_links",
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_worker_writable_log_layout_is_exact_and_log_files_stay_fail_closed",
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_cleanup_removes_worker_layout_after_failed_config_test",
+        "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_run_directories_let_the_worker_pass_through_without_listing",
+        "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_config_test_discards_only_the_empty_pid_file",
+        "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_start_waits_until_the_master_has_written_its_pid",
+        "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_failed_start_stops_the_master_and_keeps_the_first_error",
+        "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_stop_keeps_a_verified_profile_and_never_adds_one",
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_projection_rejects_symlink_or_special_inputs_before_copy",
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_historical_delegated_caller_is_rejected_by_the_inline_broker_contract",
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_caller_yaml_contract_accepts_the_exact_two_immutable_broker_jobs",
@@ -5542,7 +5547,7 @@
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_caller_workflow_real_git_object_rejections_are_fail_closed"
       ],
       "source": "tests/test_nginx_root_broker.py",
-      "source_sha256": "41f0b0174ec30a05e18c87acdc9f9b8768532564edf615d95ad7343f761a3f54"
+      "source_sha256": "0749397fc9b2a57efef80bdc1df2f560488757a8eff1513c8aa52dee8b93f4c3"
     },
     {
       "contains_selected_definitions": [],
@@ -5560,19 +5565,21 @@
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_bundle_manifest_rejects_unsafe_path_and_duplicate_records",
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_bundle_tree_rejects_links_special_entries_mutation_and_missing_files",
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_broker_generated_crs_rules_only_include_the_root_owned_bundle",
+        "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_rule_data_files_are_bundled_but_never_included",
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_root_bundle_admission_rejects_a_file_replaced_during_copy",
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_audit_evidence_requires_the_expected_crs_rule_run_and_transaction",
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_with_crs_profile_refuses_a_stale_audit_file_before_requests",
         "modsecurity_connector_tests.test_nginx_root_broker_crs_profile.TrustedNginxRootBrokerCrsProfileTest.test_ipv6_profile_request_uses_a_real_ipv6_address_not_a_url_literal"
       ],
       "source": "tests/test_nginx_root_broker_crs_profile.py",
-      "source_sha256": "bbe77d38558dbb592f79cae0c6dcf9658917e199b9e32b86a710e3c362f384d6"
+      "source_sha256": "e5917c079d907d34de852a0cf92c2e44f5e69122ffd4041c163446a56bc3e0fe"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_root_broker_workflow.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_connector_reaches_the_immutable_broker_through_read_only_hops",
+        "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_connector_reaches_the_immutable_broker_through_one_read_only_hop",
+        "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_running_job_body_and_broker_program_share_one_framework_pin",
         "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_workflow_is_reusable_read_only_and_refuses_pr_trigger_modes",
         "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_broker_source_is_immutable_and_bound_to_the_protected_caller_commit",
         "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_binding_closes_before_artifacts_build_candidate_or_root",
@@ -5591,7 +5598,7 @@
         "modsecurity_connector_tests.test_nginx_root_broker_workflow.TrustedNginxRootBrokerWorkflowTest.test_actions_are_full_sha_pinned"
       ],
       "source": "tests/test_nginx_root_broker_workflow.py",
-      "source_sha256": "121a4a0f86ab62fa2e10bdce0ef995a6f6aaf815e7d74e18dbf4adc5343c5047"
+      "source_sha256": "8f2486d513daa5faddf04f15e14e23eece3dc7b6fded2733fa5cd98bbbf92f36"
     },
     {
       "contains_selected_definitions": [],
@@ -6355,7 +6362,7 @@
         "modsecurity_connector_tests.test_protected_nginx_caller_projection.ProtectedCallerProjectionTests.test_parent_reads_fixed_caller_source_from_exact_framework_git_object"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_protected_nginx_caller_projection.py",
-      "source_sha256": "6223c1c1ec5579b74459ff5e11ee07f8df1d0f904c263cf02a923ec824f2f511"
+      "source_sha256": "9215772f042e20ee8d038e323d24ac2df6b1e277fd26036f1ffbb28f2611be5f"
     },
     {
       "contains_selected_definitions": [],
@@ -6532,7 +6539,7 @@
         "modsecurity_connector_tests.test_python_version_contract.WorkflowActionPinsTest.test_missing_action_is_rejected"
       ],
       "source": "tests/test_python_version_contract.py",
-      "source_sha256": "f7762c454b824136a2fda93a3381fa77d0ad5c9032fea596ee01807ecfcba4c8"
+      "source_sha256": "3b9ed852aa3e985961f113c1df9b75bb21159c38961d42caec5695da0cf5a775"
     },
     {
       "contains_selected_definitions": [],
@@ -7071,6 +7078,7 @@
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_modsecurity_identity_binds_the_bundled_pcre2_pin",
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_modsecurity_build_links_the_bundled_pcre2_with_origin_runpath",
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_bundled_pcre2_verification_rejects_a_system_or_staging_runpath",
+        "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_protected_broker_build_links_only_the_distribution_pcre2",
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_elf_dynamic_entries_parses_readelf_output",
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_bundled_pcre2_archive_extraction_rejects_unexpected_layouts",
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_bundled_pcre2_build_reports_an_unreadable_archive_without_running_commands",
@@ -7103,7 +7111,7 @@
         "modsecurity_connector_tests.test_runtime_component_cache_contract.RuntimeComponentCacheContractTest.test_moving_git_ref_uses_resolved_commit_and_never_fetches_final_checkout"
       ],
       "source": "tests/test_runtime_component_cache_contract.py",
-      "source_sha256": "b547be4a7642d9066cebd298cea27b8020179e7666dc634aaf9d4efad3555f67"
+      "source_sha256": "02bef07190c4aa641e708a012f465c39f6dd6ee4f144c5831051ccc1069e91db"
     },
     {
       "contains_selected_definitions": [],
@@ -7987,7 +7995,7 @@
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_missing_selected_action_blob_is_rejected"
       ],
       "source": "tests/test_verify_framework_candidate_contract.py",
-      "source_sha256": "ce3cd7abab8b9859822ea6a044b48f5261db92771e85d37949c195f0ab701084"
+      "source_sha256": "71415487b5022e59e321c9eeae34005cf867c6d211894a8b32c4ab75cee09233"
     },
     {
       "contains_selected_definitions": [],
@@ -8384,7 +8392,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "3734803ae8e97638f232bf2ee106c99e050bf0434779401b4b8a806e572ac657"
+      "source_sha256": "e0a205d45b9f3082afd314e5b91f907997e102fe83ebb430dbb1f6a4723deb01"
     },
     {
       "contains_selected_definitions": [],
@@ -8961,7 +8969,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeShellcheckAdmissionTests.test_shellcheck_rechecked_before_actionlint_process"
       ],
       "source": "framework/tests/connector_adapter/test_workflow_sources.py",
-      "source_sha256": "33b628851087496166a685f7dbd40822fe984783bcaaf84e5eaec5c2666cf23d"
+      "source_sha256": "f9a19c3b571d8a59b658474cc6cb8007bba5079b36d08ad88fc287f78efde77e"
     },
     {
       "contains_selected_definitions": [],

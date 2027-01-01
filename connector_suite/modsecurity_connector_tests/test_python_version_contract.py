@@ -404,10 +404,13 @@ class PythonVersionContractTest(unittest.TestCase):
         self.assertNotIn(
             CHECKER.CANDIDATE_VALIDATION_JOB, CHECKER.EXPECTED_NORMAL_PYTHON_JOBS
         )
+        self.assertIn(
+            CHECKER.JobIdentity("nginx-root-broker.yml", "trusted-root-smoke"),
+            CHECKER.EXPECTED_NORMAL_PYTHON_JOBS,
+        )
         self.assertEqual(
             set(CHECKER.EXPECTED_IMMUTABLE_REUSABLE_PYTHON_JOBS),
             {
-                CHECKER.JobIdentity("nginx-root-broker.yml", "immutable-historical-broker"),
                 CHECKER.JobIdentity(
                     "run-protected-nginx-root-broker.yml", "run-no-crs-broker"
                 ),

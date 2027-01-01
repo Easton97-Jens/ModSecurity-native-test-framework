@@ -3,7 +3,6 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, test_root
 
-import hashlib
 import os
 from pathlib import Path
 import re
@@ -18,12 +17,25 @@ import yaml
 
 ROOT = connector_root()
 FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-native-test-framework"
-BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
+CONNECTOR_REPOSITORY = "Easton97-Jens/ModSecurity-native-c-cpp"
 PARENT_WORKFLOW = ROOT / ".github/workflows/nginx-root-broker.yml"
 DELEGATE = ".github/workflows/connector-nginx-root-broker-historical.yml"
-# The delegation ends at one immutable commit. These are its exact, inert bytes.
-WORKFLOW = Path(__file__).parent / "fixtures/nginx_root_broker/broker-8ae707d7.yml.fixture"
-WORKFLOW_SHA256 = "da26d8bcabbde714dd4d19f52a0847fcdb1f19973fb33b099fc2163bed3d52f4"
+WORKFLOW = test_root() / DELEGATE
+FRAMEWORK_PATH = "modules/ModSecurity-test-Framework"
+BROKER_PROGRAM = "connector_suite/modsecurity_connector_ci/runtime/broker/nginx_root_broker.py"
+CRS_LIFECYCLE = (
+    f"{FRAMEWORK_PATH}/connector_suite/modsecurity_connector_ci"
+    "/runtime/lifecycle/prepare-fresh-crs-source.sh"
+)
+# The Connector bridge authenticates the broker blob for the protected revision.
+BROKER_COMMAND = (
+    "ci/run-trusted-framework.py --tool root-broker "
+    '--connector-root "$PWD" --connector-revision "$BROKER_SHA"'
+)
+ROOT_BROKER_COMMAND = (
+    f"sudo -- /usr/bin/python3 -I {BROKER_COMMAND} "
+    '--source-reader-uid "$(id -u)" --source-reader-gid "$(id -g)" -- action'
+)
 NGINX_CONFIG = source_path('connectors/nginx/config', root=ROOT)
 
 
@@ -56,7 +68,7 @@ def binding_failure_errors(workflow: str) -> list[str]:
     ):
         errors.append("caller binding command can suppress a failure")
     expected_command_start = (
-        "          python3 -I ci/runtime/broker/nginx_root_broker.py validate-caller-workflow \\\n"
+        f"          python3 -I {BROKER_COMMAND} -- validate-caller-workflow \\\n"
     )
     if expected_command_start not in binding_step:
         errors.append("caller binding command has an unexpected invocation")
@@ -142,7 +154,11 @@ def python_version_materialization_errors(workflow: str) -> list[str]:
         or "||" in materialization_step
     ):
         errors.append("protected Python-version materialization can suppress a failure")
-    if "verify_broker_source .python-version" not in source_step:
+    source_check = (
+        'test "$(git hash-object --no-filters .python-version)" = '
+        '"$(git rev-parse "$BROKER_SHA:.python-version")"'
+    )
+    if source_check not in source_step:
         errors.append("broker Python version blob is not verified before materialization")
     for required in (
         "source_path=.python-version",
@@ -157,12 +173,12 @@ def python_version_materialization_errors(workflow: str) -> list[str]:
         if required not in materialization_step:
             errors.append(f"missing protected Python-version materialization control: {required}")
 
-    source_verification = workflow.index("verify_broker_source .python-version")
+    source_verification = workflow.find(source_check)
     materialization = workflow.index("Materialize verified broker Python version contract")
     setup = workflow.index("Set up protected broker Python")
     verifier = workflow.index("Verify Python interpreter contract")
     caller_binding = workflow.index("Validate immutable protected caller workflow object")
-    if not source_verification < materialization < setup < verifier < caller_binding:
+    if not 0 <= source_verification < materialization < setup < verifier < caller_binding:
         errors.append("protected Python-version materialization has an unsafe order")
     return errors
 
@@ -229,11 +245,10 @@ def crs_fetch_umask_contract_errors(workflow: str) -> list[str]:
             "            077|0077) ;;",
             "            *) exit 77 ;;",
             "          esac",
-            "          verify_broker_source .github/workflows/nginx-root-broker.yml",
-            "          verify_broker_source ci/runtime/broker/nginx_root_broker.py",
-            '          export CONNECTOR_ROOT="$PWD" REPO_ROOT="$PWD"',
+            "          verify_broker_source",
+            '          export CONNECTOR_ROOT="$PWD" REPO_ROOT="$PWD" TEST_ROOT="$PWD/modules/ModSecurity-test-Framework"',
             "          . modules/ModSecurity-test-Framework/ci/lib/common.sh",
-            "          . ci/runtime/lifecycle/prepare-fresh-crs-source.sh",
+            f"          . {CRS_LIFECYCLE}",
             "          if (",
             "            umask 022",
             '            case "$(umask)" in',
@@ -338,32 +353,36 @@ def delegation_errors(workflow: str, target: str) -> list[str]:
 
 class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
     def setUp(self) -> None:
-        raw = WORKFLOW.read_bytes()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), WORKFLOW_SHA256)
-        self.workflow = raw.decode("utf-8")
+        self.workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_connector_reaches_the_immutable_broker_through_read_only_hops(self) -> None:
-        hops = (
-            (PARENT_WORKFLOW.read_text(encoding="utf-8"),
-             re.escape(f"{FRAMEWORK_REPOSITORY}/{DELEGATE}@") + "[0-9a-f]{40}"),
-            ((test_root() / DELEGATE).read_text(encoding="utf-8"),
-             re.escape(f"Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{BROKER_SHA}")),
-        )
+    def test_connector_reaches_the_immutable_broker_through_one_read_only_hop(self) -> None:
+        text = PARENT_WORKFLOW.read_text(encoding="utf-8")
+        target = re.escape(f"{FRAMEWORK_REPOSITORY}/{DELEGATE}@") + "[0-9a-f]{40}"
         inputs = yaml.safe_load(self.workflow)[True]["workflow_call"]["inputs"]
-        for text, target in hops:
-            with self.subTest(target=target):
-                self.assertEqual(delegation_errors(text, target), [])
-                self.assertEqual(yaml.safe_load(text)[True]["workflow_call"]["inputs"].keys(), inputs.keys())
-                for mutated in (
-                    re.sub(r"@[0-9a-f]{40}", "@master", text),
-                    text.replace("contents: read", "contents: write"),
-                    text.replace("permissions: {}", "permissions: write-all"),
-                    text.replace("  workflow_call:", "  pull_request_target:\n  workflow_call:"),
-                    text.replace("${{ inputs.framework_sha }}", "${{ github.sha }}"),
-                    text.replace("    with:", "    secrets: inherit\n    with:"),
-                ):
-                    self.assertNotEqual(mutated, text)
-                    self.assertNotEqual(delegation_errors(mutated, target), [])
+        self.assertEqual(delegation_errors(text, target), [])
+        self.assertEqual(yaml.safe_load(text)[True]["workflow_call"]["inputs"], inputs)
+        for mutated in (
+            re.sub(r"@[0-9a-f]{40}", "@master", text),
+            text.replace("contents: read", "contents: write"),
+            text.replace("permissions: {}", "permissions: write-all"),
+            text.replace("  workflow_call:", "  pull_request_target:\n  workflow_call:"),
+            text.replace("${{ inputs.framework_sha }}", "${{ github.sha }}"),
+            text.replace("    with:", "    secrets: inherit\n    with:"),
+        ):
+            self.assertNotEqual(mutated, text)
+            self.assertNotEqual(delegation_errors(mutated, target), [])
+
+    def test_running_job_body_and_broker_program_share_one_framework_pin(self) -> None:
+        source_step = step_block(
+            self.workflow, "Verify protected source, caller commit, and dependency identity"
+        )
+        self.assertIn(f"      BROKER_IMPLEMENTATION: {FRAMEWORK_REPOSITORY}/{DELEGATE}\n", self.workflow)
+        for expected in (
+            """test "$(grep -c 'uses:' "$entrypoint")" = 1""",
+            'grep -Fqx "    uses: $BROKER_IMPLEMENTATION@$EXPECTED_FRAMEWORK_SHA" "$entrypoint"',
+        ):
+            self.assertIn(expected, source_step)
+        self.assertNotRegex(self.workflow, r"uses:\s+Easton97-Jens/")
 
     def test_workflow_is_reusable_read_only_and_refuses_pr_trigger_modes(self) -> None:
         self.assertIn("  workflow_call:\n", self.workflow)
@@ -373,7 +392,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertIn("    permissions:\n      contents: read\n", self.workflow)
         self.assertIn("github.event_name == 'workflow_dispatch'", self.workflow)
         self.assertNotIn("github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'", self.workflow)
-        self.assertIn("github.repository == 'Easton97-Jens/ModSecurity-conector'", self.workflow)
+        self.assertIn("github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'", self.workflow)
         self.assertIn("github.event.repository.fork == false", self.workflow)
         self.assertIn("github.ref == 'refs/heads/master'", self.workflow)
         self.assertIn("github.event.repository.default_branch == 'master'", self.workflow)
@@ -383,7 +402,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
     def test_broker_source_is_immutable_and_bound_to_the_protected_caller_commit(self) -> None:
         self.assertIn("ACTUAL_CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}", self.workflow)
         self.assertIn(
-            "EXPECTED_CALLER_WORKFLOW_REF: Easton97-Jens/ModSecurity-conector/.github/workflows/run-protected-nginx-root-broker.yml@refs/heads/master",
+            "EXPECTED_CALLER_WORKFLOW_REF: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/run-protected-nginx-root-broker.yml@refs/heads/master",
             self.workflow,
         )
         self.assertIn('test "$ACTUAL_CALLER_WORKFLOW_REF" = "$EXPECTED_CALLER_WORKFLOW_REF"', self.workflow)
@@ -391,7 +410,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertIn("CALLER_SHA: ${{ github.sha }}", self.workflow)
         self.assertIn("CALLER_WORKFLOW_SHA: ${{ github.workflow_sha }}", self.workflow)
         for expected in (
-            'test "$CALLER_REPOSITORY" = Easton97-Jens/ModSecurity-conector',
+            'test "$CALLER_REPOSITORY" = Easton97-Jens/ModSecurity-native-c-cpp',
             'test "$CALLER_REF" = refs/heads/master',
             'test "$CALLER_EVENT_NAME" = workflow_dispatch',
             'test "$CALLER_FORK" = false',
@@ -402,7 +421,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
             'git merge-base --is-ancestor "$BROKER_SHA" "$CALLER_SHA"',
         ):
             self.assertIn(expected, self.workflow)
-        self.assertIn("repository: Easton97-Jens/ModSecurity-conector", self.workflow)
+        self.assertIn("repository: Easton97-Jens/ModSecurity-native-c-cpp", self.workflow)
         self.assertIn("ref: ${{ inputs.protected_broker_sha }}", self.workflow)
         self.assertIn("path: broker-src", self.workflow)
         self.assertIn("fetch-depth: 0", self.workflow)
@@ -416,11 +435,22 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertIn('test "$framework_gitlink" = "$EXPECTED_FRAMEWORK_SHA"', self.workflow)
         self.assertIn('git submodule status --recursive', self.workflow)
         self.assertIn('tools/MRTS status --porcelain', self.workflow)
-        self.assertIn("verify_broker_source .github/workflows/nginx-root-broker.yml", self.workflow)
+        definitions = re.findall(
+            r"(?ms)^          verify_broker_source\(\) \{\n.*?^          \}\n", self.workflow
+        )
+        self.assertEqual(len(definitions), 8)
+        self.assertEqual(len(set(definitions)), 1)
+        self.assertIn("              .github/workflows/nginx-root-broker.yml \\\n", definitions[0])
+        self.assertIn("              ci/run-trusted-framework.py\n", definitions[0])
+        self.assertIn(
+            'git -C "$BROKER_FRAMEWORK" rev-parse "$EXPECTED_FRAMEWORK_SHA:$BROKER_PROGRAM"',
+            definitions[0],
+        )
+        self.assertIn(f"      BROKER_PROGRAM: {BROKER_PROGRAM}\n", self.workflow)
+        self.assertIn(f"      BROKER_FRAMEWORK: {FRAMEWORK_PATH}\n", self.workflow)
         self.assertIn('git rev-parse "$BROKER_SHA:$source_path"', self.workflow)
-        self.assertIn("git hash-object \"$source_path\"", self.workflow)
-        self.assertIn("verify_broker_source ci/runtime/broker/nginx_root_broker.py", self.workflow)
-        self.assertIn("verify_broker_source .python-version", self.workflow)
+        self.assertIn('git hash-object --no-filters "$source_path"', self.workflow)
+        self.assertIn('git rev-parse "$BROKER_SHA:.python-version"', self.workflow)
         self.assertIn("Materialize verified broker Python version contract", self.workflow)
         self.assertIn('destination="$GITHUB_WORKSPACE/.python-version"', self.workflow)
         self.assertIn('test ! -e "$destination"', self.workflow)
@@ -431,7 +461,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertIn("Validate immutable protected caller workflow object", self.workflow)
         self.assertIn("validate-caller-workflow", self.workflow)
         self.assertIn('"$CALLER_SHA"', self.workflow)
-        self.assertIn("/usr/bin/python3 -I ci/runtime/broker/nginx_root_broker.py", self.workflow)
+        self.assertNotIn("-I ci/runtime/broker/", self.workflow)
         self.assertNotIn("@master", self.workflow)
         self.assertNotIn("@fix/f-gs-003-pin-nginx-full-smoke", self.workflow)
         self.assertNotIn("uses: ./", self.workflow)
@@ -444,7 +474,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
             "make fetch-deps",
             "Produce a non-executable trusted candidate manifest",
             "Admit only verified artifacts into the root-owned broker root",
-            "sudo -- /usr/bin/python3 -I ci/runtime/broker/nginx_root_broker.py action",
+            ROOT_BROKER_COMMAND,
         ):
             self.assertLess(binding, self.workflow.index(later), later)
         for action in (
@@ -459,8 +489,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
                 "\n".join(
                     (
                         "          verify_broker_source",
-                        "          sudo -- /usr/bin/python3 -I ci/runtime/broker/nginx_root_broker.py "
-                        f"action --action {action}",
+                        f"          {ROOT_BROKER_COMMAND} --action {action}",
                     )
                 ),
                 self.workflow,
@@ -572,8 +601,8 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
                 "          set +o errexit\n",
             ),
             "binding command negates an error": (
-                "          python3 -I ci/runtime/broker/nginx_root_broker.py validate-caller-workflow \\\n",
-                "          ! python3 -I ci/runtime/broker/nginx_root_broker.py validate-caller-workflow \\\n",
+                "          python3 -I " + BROKER_COMMAND + " -- validate-caller-workflow \\\n",
+                "          ! python3 -I " + BROKER_COMMAND + " -- validate-caller-workflow \\\n",
             ),
             "binding command is not terminal": (
                 '            --framework-sha "$EXPECTED_FRAMEWORK_SHA"',
@@ -627,9 +656,14 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertIn("make fetch-deps", self.workflow)
         self.assertIn("prepare-fresh-crs-source.sh", self.workflow)
         self.assertIn("ci/provisioning/fetch-crs.sh", self.workflow)
+        # The provisioner refuses to start without an explicit Framework root.
+        self.assertIn('TEST_ROOT="$PWD/modules/ModSecurity-test-Framework"\n', self.workflow)
         self.assertIn("prepare-crs-bundle", self.workflow)
         self.assertIn("prepare-from-snapshot", self.workflow)
-        self.assertIn("sudo -- /usr/bin/python3 -I ci/runtime/broker/nginx_root_broker.py action", self.workflow)
+        self.assertIn(ROOT_BROKER_COMMAND, self.workflow)
+        self.assertEqual(
+            self.workflow.count("sudo "), self.workflow.count(ROOT_BROKER_COMMAND)
+        )
         for action in (
             "validate-manifest",
             "config-test",
@@ -732,8 +766,8 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
             "outer restoration omitted": (restore, "          fi"),
             "fetch failure accepted": ('            exit "$fetch_status"', "            true"),
             "recursive mode normalization": (
-                "          . ci/runtime/lifecycle/prepare-fresh-crs-source.sh",
-                "          . ci/runtime/lifecycle/prepare-fresh-crs-source.sh\n          chmod -R u=rwX,go=rX \"$CRS_SOURCE_DIR\"",
+                f"          . {CRS_LIFECYCLE}",
+                f"          . {CRS_LIFECYCLE}\n          chmod -R u=rwX,go=rX \"$CRS_SOURCE_DIR\"",
             ),
         }
         for name, (original, replacement) in mutations.items():
@@ -788,7 +822,8 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
             git(source, "tag", release_tag, different_commit)
 
         protected = temporary / "protected"
-        broker_path = protected / "ci/runtime/broker/nginx_root_broker.py"
+        framework = protected / FRAMEWORK_PATH
+        broker_path = framework / BROKER_PROGRAM
         broker_path.parent.mkdir(parents=True)
         broker_path.write_text(
             f"CRS_APPROVED_REPOSITORY = {repository_url!r}\n"
@@ -799,11 +834,20 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         workflow_path = protected / ".github/workflows/nginx-root-broker.yml"
         workflow_path.parent.mkdir(parents=True)
         workflow_path.write_text(self.workflow, encoding="utf-8")
+        git(framework, "init")
+        git(framework, "config", "user.name", "Protected framework fixture")
+        git(framework, "config", "user.email", "framework@example.invalid")
+        git(framework, "add", ".")
+        git(framework, "commit", "-m", "protected broker constants")
+        framework_sha = git(framework, "rev-parse", "HEAD")
+        bridge = protected / "ci/run-trusted-framework.py"
+        bridge.parent.mkdir()
+        bridge.write_text("raise SystemExit('unused')\n", encoding="utf-8")
         git(protected, "init")
         git(protected, "config", "user.name", "Protected broker fixture")
         git(protected, "config", "user.email", "broker@example.invalid")
-        git(protected, "add", ".")
-        git(protected, "commit", "-m", "protected broker constants and workflow")
+        git(protected, "add", ".github", "ci")
+        git(protected, "commit", "-m", "protected broker entrypoint and workflow")
         broker_sha = git(protected, "rev-parse", "HEAD")
         (protected / ".venv/bin").mkdir(parents=True)
         (protected / ".venv/bin/python").symlink_to(sys.executable)
@@ -829,14 +873,16 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertIsNotNone(verification)
         assert verification is not None
         start = step.index("          # The broker independently acquires")
-        end = step.index("          .venv/bin/python ci/runtime/broker/nginx_root_broker.py prepare-crs-bundle", start)
+        end = step.index(f"          .venv/bin/python -I {BROKER_COMMAND} -- prepare-crs-bundle", start)
         admission = temporary / "bundle-admitted"
         result = subprocess.run(
             ["bash", "-c", "set -euo pipefail\n" + textwrap.dedent(verification.group(0)) + "\n" + textwrap.dedent(step[start:end]) + '\ntouch "$ADMISSION_MARKER"'],
             cwd=protected, capture_output=True, text=True, check=False,
             env={
                 "LC_ALL": "C", "PATH": f"{mock_bin}:{os.defpath}", "BASH_ENV": "/dev/null",
-                "BROKER_SHA": broker_sha, "CRS_SOURCE_DIR": str(source),
+                "BROKER_SHA": broker_sha, "EXPECTED_FRAMEWORK_SHA": framework_sha,
+                "BROKER_FRAMEWORK": FRAMEWORK_PATH, "BROKER_PROGRAM": BROKER_PROGRAM,
+                "CRS_SOURCE_DIR": str(source),
                 "LOCAL_UPSTREAM": str(upstream), "PROTECTED_REPOSITORY_URL": repository_url,
                 "ADMISSION_MARKER": str(admission),
             },
@@ -869,7 +915,8 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         step = step_block(self.workflow, "Build a protected immutable OWASP CRS bundle without root")
         before_contract = step[:step.index('          broker_crs_contract=')]
         self.assertTrue(before_contract.rstrip().endswith("# Select provenance from the blob-verified broker, never caller data."))
-        self.assertIn("verify_broker_source ci/runtime/broker/nginx_root_broker.py", before_contract)
+        self.assertIn("\n          verify_broker_source\n", before_contract)
+        self.assertIn('"$BROKER_FRAMEWORK/$BROKER_PROGRAM")"', step)
         self.assertIn('.venv/bin/python -I -c', step)
         for constant in ("CRS_APPROVED_REPOSITORY", "CRS_RELEASE_TAG", "CRS_APPROVED_COMMIT"):
             self.assertIn(f'broker["{constant}"]', step)
@@ -947,7 +994,7 @@ class TrustedNginxRootBrokerWorkflowTest(unittest.TestCase):
         self.assertNotIn("GITHUB_TOKEN", self.workflow)
 
     def test_actions_are_full_sha_pinned(self) -> None:
-        for action in re.findall(r"uses:\s+([^\s]+)", self.workflow):
+        for action in re.findall(r"(?m)^\s*(?:- )?uses:\s+([^\s]+)", self.workflow):
             self.assertRegex(action, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
 
 

@@ -49,18 +49,25 @@ binder cannot bypass this order. The Parent owns the equivalent ordering in its
 native workflow jobs and must consume a Framework revision containing this
 contract before claiming combined CI compatibility.
 
-The static inventory identifies 47 normal Parent jobs, the separate Python
+The static inventory identifies 48 normal Parent jobs, the separate Python
 candidate job, and the explicitly bounded immutable/local/system entries. The
 protected broker's `prepare-manifests` and `verify-evidence` jobs retain the exact
 authenticated `ci/run-trusted-framework.py --tool python-interpreter` verifier;
-a direct invocation does not replace that authentication boundary.
+a direct invocation does not replace that authentication boundary. The root
+broker job `trusted-root-smoke` uses the same verifier for its own protected
+source checkout.
 
-Historical `nginx-root-broker.yml` composition accepts only its six required
-string inputs with exact same-name passthroughs, deny-default permissions,
-`contents: read`, and one immutable nested call at
-`8ae707d72f1a8acb25d239e55e28a73cbc7522b1`. It has no concurrency override.
-Mutation tests reject altered pins, inputs, permissions, nested jobs, and
-bootstrap ordering. These are static workflow/source-contract checks; they do
+`nginx-root-broker.yml` composition accepts only its six required string inputs
+with exact same-name passthroughs, deny-default permissions, `contents: read`,
+and one job with the exact master gate. That job, `trusted-root-smoke`, is
+Framework-owned in
+`.github/workflows/connector-nginx-root-broker-historical.yml`; the file keeps its
+name because the Connector entrypoint and its update tools refer to it. The job
+checks that the protected Connector commit selects the same Framework revision
+for the job body, the gitlink and the broker program. It runs the broker only
+through the authenticating `ci/run-trusted-framework.py`. It has no concurrency
+override and no nested workflow call. Mutation tests reject altered gates,
+inputs, permissions, nested calls, and bootstrap ordering. These are static workflow/source-contract checks; they do
 not prove a hosted workflow or connector-host runtime.
 
 ## Maintained provenance

@@ -37,9 +37,18 @@ HISTORICAL_CALLER_PATH = Path(__file__).parent / "fixtures/nginx_root_broker/cal
 HISTORICAL_CALLER_SHA256 = "d34b01b67d9f88552353186a3c78605b6d99d827541479207efe174bc994b341"
 HISTORICAL_BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
 HISTORICAL_FRAMEWORK_SHA = "99a7985c1be92a2297b1b59208f64df6768f2cbf"
-# Exact inert protected workflow bytes at HISTORICAL_BROKER_SHA.
-HISTORICAL_BROKER_PATH = Path(__file__).parent / "fixtures/nginx_root_broker/broker-8ae707d7.yml.fixture"
-HISTORICAL_BROKER_SHA256 = "da26d8bcabbde714dd4d19f52a0847fcdb1f19973fb33b099fc2163bed3d52f4"
+ROOT_BROKER_WORKFLOW = ".github/workflows/connector-nginx-root-broker-historical.yml"
+
+
+def caller_bytes() -> bytes:
+    """Return the reviewed inline caller bound to the current Connector name."""
+
+    raw = HISTORICAL_CALLER_PATH.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != HISTORICAL_CALLER_SHA256:
+        raise AssertionError("historical caller fixture identity mismatch")
+    return raw.replace(
+        b"Easton97-Jens/ModSecurity-conector", BROKER.EXPECTED_CALLER_REPOSITORY.encode("ascii")
+    )
 
 
 def digest(path: Path) -> str:
@@ -80,7 +89,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
         build = self.private_dir(root / "trusted-build")
         self.private_dir(build / "nginx" / "sbin")
         self.private_dir(build / "nginx" / "modules")
-        binary = self.write(build / "nginx" / "sbin" / "nginx", "trusted binary\n", 0o700)
+        binary = self.write_binary(build / "nginx" / "sbin" / "nginx", Path("/usr/bin/true"), 0o700)
         module = self.write_binary(build / "nginx" / "modules" / "ngx_http_modsecurity_module.so", Path("/usr/bin/true"))
         library = self.write_binary(build / BROKER.ARTIFACT_LIBRARY_NAME, Path("/usr/bin/true"))
         caller = self.caller_manifest(root)
@@ -94,7 +103,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
             "module_sha256": digest(module),
             "modsecurity_library": str(library),
             "library_sha256": digest(library),
-            "nginx_version": "1.31.4",
+            "nginx_version": "1.31.11",
             "worker_user": "www-data",
             "loopback": "127.0.0.1",
             "port": 18443,
@@ -134,9 +143,9 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                 "identity": "",
             },
             "nginx": {
-                "version": "1.31.4",
-                "release_tag": "release-1.31.4",
-                "source_repository": "https://nginx.org/download/nginx-1.31.4.tar.gz",
+                "version": "1.31.11",
+                "release_tag": "release-1.31.11",
+                "source_repository": "https://nginx.org/download/nginx-1.31.11.tar.gz",
                 "source_sha256": "d" * 64,
                 "cache_schema_version": 1,
                 "cache_key": "test-cache-key",
@@ -266,7 +275,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                 "module": {"path": str(root / "artifacts/module.so"), "sha256": "2" * 64},
                 "modsecurity_library": {"path": str(root / "artifacts" / BROKER.ARTIFACT_LIBRARY_NAME), "sha256": "3" * 64},
             },
-            "nginx_version": "1.31.4",
+            "nginx_version": "1.31.11",
             "runtime": {
                 "root": str(root / "runtime"),
                 "config": str(root / "runtime/nginx.conf"),
@@ -704,19 +713,20 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                 "must not contain DT_AUXILIARY",
             ),
         }
-        cases = [("ordinary", ordinary, ordinary, False, "")]
-        for artifact in ("module", "library"):
+        cases = [("ordinary", ordinary, ordinary, ordinary, False, "")]
+        for artifact in ("binary", "module", "library"):
             for tag, (entry, message) in rejected_entries.items():
                 cases.append(
                     (
                         f"{artifact}-{tag}",
+                        entry if artifact == "binary" else ordinary,
                         entry if artifact == "module" else ordinary,
                         entry if artifact == "library" else ordinary,
                         True,
                         message,
                     )
                 )
-        for name, module_output, library_output, rejected, message in cases:
+        for name, binary_output, module_output, library_output, rejected, message in cases:
             with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
                 arguments = fixture(Path(temporary))
 
@@ -731,7 +741,11 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                     return value
 
                 def readelf_process(command: list[str], **_kwargs: object) -> mock.Mock:
-                    return process(module_output if command[2] == str(Path(arguments.module)) else library_output)
+                    outputs = {
+                        str(Path(arguments.binary)): binary_output,
+                        str(Path(arguments.module)): module_output,
+                    }
+                    return process(outputs.get(command[2], library_output))
 
                 with mock.patch.object(BROKER.subprocess, "Popen", side_effect=readelf_process) as readelf:
                     if rejected:
@@ -742,7 +756,9 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                         candidate = BROKER.prepare_candidate_from_snapshot(arguments)
                         self.assertTrue(candidate.is_file())
                 inspected = [call.args[0][2] for call in readelf.call_args_list]
-                expected = [str(Path(arguments.module))]
+                expected = [str(Path(arguments.binary))]
+                if not name.startswith("binary-"):
+                    expected.append(str(Path(arguments.module)))
                 if name == "ordinary" or name.startswith("library-"):
                     expected.append(str(Path(arguments.modsecurity_library)))
                 self.assertEqual(inspected, expected)
@@ -1257,12 +1273,12 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
             temporary_root = Path(temporary)
             parent = temporary_root / "broker-parent"
-            parent.mkdir(mode=0o710)
-            parent.chmod(0o710)
+            parent.mkdir(mode=BROKER.ROOT_PARENT_MODE)
+            parent.chmod(BROKER.ROOT_PARENT_MODE)
             run_id = "broker-run-1"
             root = parent / run_id
-            root.mkdir(mode=0o710)
-            root.chmod(0o710)
+            root.mkdir(mode=BROKER.ROOT_PARENT_MODE)
+            root.chmod(BROKER.ROOT_PARENT_MODE)
             runner_gid = os.getegid()
             with mock.patch.object(BROKER.os, "chown"):
                 layout = BROKER.create_admitted_layout(root, runner_gid, BROKER.POLICY_PROFILE_NO_CRS)
@@ -1316,6 +1332,144 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                 BROKER.cleanup_status(payload)
             self.assertFalse(root.exists())
 
+    def root_owned_pid_open(self) -> contextlib.AbstractContextManager[object]:
+        """Present this user's PID file as the root-owned file it is in the broker."""
+
+        original = BROKER.open_regular_no_follow
+
+        def opened(path: Path, label: str) -> tuple[int, os.stat_result]:
+            descriptor, metadata = original(path, label)
+            values = list(metadata)
+            values[4] = 0
+            return descriptor, os.stat_result(values)
+
+        return mock.patch.object(BROKER, "open_regular_no_follow", side_effect=opened)
+
+    def lifecycle_payload(self, root: Path) -> dict[str, object]:
+        return {
+            "runtime": {
+                "root": str(root),
+                "config": str(root / "nginx.conf"),
+                "error_log": str(root / BROKER.ERROR_LOG_FILENAME),
+                "pid": str(root / BROKER.PID_FILENAME),
+                "state": str(root / BROKER.STATE_FILENAME),
+            },
+            "artifacts": {"binary": {"path": str(Path("/bin/sh").resolve())}},
+            "nginx_version": "1.31.11",
+        }
+
+    def shell_master(self, root: Path, script: str) -> subprocess.Popen[bytes]:
+        process = subprocess.Popen(["/bin/sh", "-c", script], cwd=root, start_new_session=True)
+
+        def collect() -> None:
+            if process.poll() is None:
+                os.killpg(process.pid, 9)
+                process.wait(timeout=10)
+
+        self.addCleanup(collect)
+        return process
+
+    def test_run_directories_let_the_worker_pass_through_without_listing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
+            run_root = Path(temporary) / "broker-run-1"
+            with (
+                mock.patch.object(BROKER.os, "chown"),
+                mock.patch.object(BROKER, "directory_metadata", side_effect=lambda path, *_args, **_kwargs: os.lstat(path)),
+            ):
+                BROKER.create_admitted_root(run_root, os.getegid())
+            self.assertEqual(BROKER.ROOT_PARENT_MODE, 0o711)
+            self.assertEqual(stat.S_IMODE(run_root.stat().st_mode), 0o711)
+
+            with mock.patch.object(BROKER.os, "chown"):
+                layout = BROKER.create_admitted_layout(run_root, os.getegid(), BROKER.POLICY_PROFILE_NO_CRS)
+            children = {path for path in layout.values() if path.parent == run_root and path.is_dir()}
+            self.assertGreaterEqual(len(children), 4)
+            for child in children:
+                with self.subTest(child=child.name):
+                    self.assertEqual(stat.S_IMODE(child.stat().st_mode) & 0o007, 0)
+
+    def test_config_test_discards_only_the_empty_pid_file(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
+            root = Path(temporary)
+            payload = self.lifecycle_payload(root)
+            pid = root / BROKER.PID_FILENAME
+            version = subprocess.CompletedProcess([], 0, b"nginx version: nginx/1.31.11\n")
+            passed = subprocess.CompletedProcess([], 0, b"")
+            for content, remains in (("", False), ("4711\n", True)):
+                with self.subTest(content=content):
+                    self.write(pid, content, 0o644)
+                    with (
+                        self.root_owned_pid_open(),
+                        mock.patch.object(BROKER, "validate_runtime_config"),
+                        mock.patch.object(BROKER, "run_nginx", side_effect=(version, passed)) as run_nginx,
+                    ):
+                        BROKER.config_test(payload)
+                    self.assertEqual(
+                        run_nginx.call_args.args[1:], ("-t", *BROKER.runtime_arguments(payload))
+                    )
+                    self.assertEqual(pid.exists(), remains)
+
+    def test_start_waits_until_the_master_has_written_its_pid(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
+            root = Path(temporary)
+            payload = self.lifecycle_payload(root)
+            process = self.shell_master(
+                root, f"umask 022; : > {BROKER.PID_FILENAME}; sleep 0.5; echo $$ > {BROKER.PID_FILENAME}; sleep 30; :"
+            )
+            with (
+                self.root_owned_pid_open(),
+                mock.patch.object(BROKER, "config_test"),
+                mock.patch.object(BROKER, "run_nginx", return_value=process) as run_nginx,
+                mock.patch.object(BROKER, "write_state") as write_state,
+            ):
+                BROKER.start(payload)
+            # NGINX must not open the early error log below the unprivileged build prefix.
+            self.assertEqual(
+                run_nginx.call_args.args[1:],
+                ("-p", str(root), "-e", str(root / BROKER.ERROR_LOG_FILENAME), "-c", str(root / "nginx.conf")),
+            )
+            write_state.assert_called_once_with(
+                payload, {"master_pid": process.pid, "process_group": process.pid, "started": True}
+            )
+
+    def test_failed_start_stops_the_master_and_keeps_the_first_error(self) -> None:
+        for name, script in (("term", "sleep 30; :"), ("kill", "trap '' TERM; while :; do sleep 1; done")):
+            with self.subTest(signal=name), tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
+                root = Path(temporary)
+                self.write(root / BROKER.PID_FILENAME, "1234567\n", 0o644)
+                process = self.shell_master(root, script)
+                with (
+                    self.root_owned_pid_open(),
+                    mock.patch.object(BROKER, "config_test"),
+                    mock.patch.object(BROKER, "run_nginx", return_value=process),
+                    mock.patch.object(BROKER, "write_state") as write_state,
+                    self.assertRaisesRegex(BROKER.BrokerError, "does not bind the current root master"),
+                ):
+                    BROKER.start(self.lifecycle_payload(root))
+                write_state.assert_not_called()
+                self.assertIsNotNone(process.returncode)
+
+    def test_stop_keeps_a_verified_profile_and_never_adds_one(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
+            root = Path(temporary)
+            payload = self.lifecycle_payload(root)
+            self.write(root / BROKER.STATE_FILENAME, "{}")
+            process = self.shell_master(root, ":")
+            process.wait(timeout=10)
+            live = {"master_pid": process.pid, "process_group": process.pid}
+            for extra, expected in (
+                ({"profile_verified": True}, {"profile_verified": True}),
+                ({}, {}),
+                ({"profile_verified": "yes"}, {}),
+            ):
+                with (
+                    self.subTest(extra=extra),
+                    mock.patch.object(BROKER, "read_state", return_value={**live, "started": True, **extra}),
+                    mock.patch.object(BROKER, "write_state") as write_state,
+                ):
+                    BROKER.stop(payload)
+                    write_state.assert_called_once_with(payload, {**live, "stopped": True, **expected})
+
     def test_projection_rejects_symlink_or_special_inputs_before_copy(self) -> None:
         with tempfile.TemporaryDirectory(prefix="nginx-root-broker-") as temporary:
             root = Path(temporary)
@@ -1344,8 +1498,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
             )
 
     def test_caller_yaml_contract_accepts_the_exact_two_immutable_broker_jobs(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), HISTORICAL_CALLER_SHA256)
+        raw = caller_bytes()
 
         document = BROKER.parse_restricted_caller_workflow_yaml(raw)
 
@@ -1356,7 +1509,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
         )
 
     def test_caller_yaml_contract_accepts_uniform_ubuntu26_runners(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         document = BROKER.parse_restricted_caller_workflow_yaml(raw)
         for name in ("prepare-manifests", "verify-evidence", "result"):
             document["jobs"][name]["runs-on"] = "ubuntu-26.04"
@@ -1367,7 +1520,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
         )
 
     def test_caller_yaml_contract_rejects_mixed_runner_modes(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         names = ("prepare-manifests", "verify-evidence", "result")
         for uniform, differing in (("ubuntu-latest", "ubuntu-26.04"), ("ubuntu-26.04", "ubuntu-latest")):
             for changed_job in names:
@@ -1384,7 +1537,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                         )
 
     def test_caller_yaml_contract_rejects_unknown_and_structured_runners(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         for name in ("prepare-manifests", "verify-evidence", "result"):
             for runner in ("ubuntu-24.04", "self-hosted", ["self-hosted", "linux"], ["ubuntu-26.04"]):
                 with self.subTest(job=name, runner=runner):
@@ -1414,27 +1567,19 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
             framework_revision=lock["framework_sha"],
             workflow_name="nginx-root-broker.yml",
         )
-        self.assertIn(
-            "    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@"
-            + HISTORICAL_BROKER_SHA + "\n",
-            delegated,
-        )
-        workflow_bytes = HISTORICAL_BROKER_PATH.read_bytes()
-        self.assertEqual(hashlib.sha256(workflow_bytes).hexdigest(), HISTORICAL_BROKER_SHA256)
-        workflow = workflow_bytes.decode("utf-8")
+        workflow = (test_root() / ROOT_BROKER_WORKFLOW).read_text(encoding="utf-8")
+        self.assertIn(workflow[workflow.index("jobs:\n"):], delegated)
         self.assertEqual(workflow.count("    runs-on: ubuntu-26.04\n"), 1)
         self.assertNotIn("runs-on: ubuntu-latest", workflow)
 
     def test_caller_yaml_contract_rejects_pin_job_variant_permission_and_secret_mutations(self) -> None:
-        text = HISTORICAL_CALLER_PATH.read_text(
-            encoding="utf-8"
-        )
+        text = caller_bytes().decode("utf-8")
         broker_sha = HISTORICAL_BROKER_SHA
         framework_sha = HISTORICAL_FRAMEWORK_SHA
         extra_broker_job = "\n".join(
             (
                 "  run-extra-broker:",
-                "    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@"
+                "    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@"
                 + broker_sha,
                 "",
             )
@@ -1448,27 +1593,27 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
             "write permission": (
                 "      needs.prepare-manifests.result == 'success'\n"
                 "    permissions:\n      contents: read\n"
-                "    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@",
+                "    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@",
                 "      needs.prepare-manifests.result == 'success'\n"
                 "    permissions:\n      contents: write\n"
-                "    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@",
+                "    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@",
             ),
             "secret inheritance": (
-                f"    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{broker_sha}\n",
+                f"    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@{broker_sha}\n",
                 "\n".join(
                     (
-                        f"    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{broker_sha}",
+                        f"    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@{broker_sha}",
                         "    secrets: inherit",
                         "",
                     )
                 ),
             ),
             "duplicate uses": (
-                f"    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{broker_sha}\n",
+                f"    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@{broker_sha}\n",
                 "\n".join(
                     (
-                        f"    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{broker_sha}",
-                        f"    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@{broker_sha}",
+                        f"    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@{broker_sha}",
+                        f"    uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@{broker_sha}",
                         "",
                     )
                 ),
@@ -1492,7 +1637,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                     )
 
     def test_caller_yaml_contract_rejects_top_level_and_unprivileged_job_mutations(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         broker_sha = HISTORICAL_BROKER_SHA
         framework_sha = HISTORICAL_FRAMEWORK_SHA
 
@@ -1541,12 +1686,12 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                     )
 
     def test_caller_yaml_contract_rejects_any_weakened_reusable_job_gate(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         broker_sha = HISTORICAL_BROKER_SHA
         framework_sha = HISTORICAL_FRAMEWORK_SHA
         required_terms = (
             "github.event_name == 'workflow_dispatch'",
-            "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+            "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'",
             "github.event.repository.fork == false",
             "github.ref == 'refs/heads/master'",
             "github.event.repository.default_branch == 'master'",
@@ -1568,7 +1713,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                         )
 
     def test_caller_yaml_contract_rejects_a_constant_true_reusable_job_gate(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         broker_sha = HISTORICAL_BROKER_SHA
         framework_sha = HISTORICAL_FRAMEWORK_SHA
         document = BROKER.parse_restricted_caller_workflow_yaml(raw)
@@ -1582,7 +1727,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
             )
 
     def test_caller_yaml_contract_preserves_block_scalar_hash_data(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         broker_sha = HISTORICAL_BROKER_SHA
         framework_sha = HISTORICAL_FRAMEWORK_SHA
         documented = BROKER.parse_restricted_caller_workflow_yaml(b"# ordinary YAML comment\n" + raw)
@@ -1621,7 +1766,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
         self.assertEqual(document, {"permissions": {}})
 
     def test_caller_top_level_permissions_remain_exactly_deny_default(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         self.assertIn(b"permissions: {}\n", raw)
         for permissions in (
             b"permissions:\n  contents: read\n",
@@ -1860,7 +2005,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
         return self.git_fixture(repository, "rev-parse", "HEAD").decode("ascii").strip()
 
     def test_caller_workflow_uses_the_committed_blob_not_a_mutable_worktree_copy(self) -> None:
-        raw = HISTORICAL_CALLER_PATH.read_bytes()
+        raw = caller_bytes()
         broker_sha = HISTORICAL_BROKER_SHA
         framework_sha = HISTORICAL_FRAMEWORK_SHA
         with tempfile.TemporaryDirectory(prefix="nginx-root-broker-git-") as temporary:
@@ -1880,7 +2025,7 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                 )
 
     def test_caller_workflow_real_git_object_rejections_are_fail_closed(self) -> None:
-        valid = HISTORICAL_CALLER_PATH.read_bytes()
+        valid = caller_bytes()
         mutable_pin = valid.replace(
             ("@" + HISTORICAL_BROKER_SHA).encode("ascii"),
             b"@master",

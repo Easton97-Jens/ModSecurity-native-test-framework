@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [NGINX-Root-Broker für das aktuelle Repository (01.01.2027)](CR-20270101-native-nginx-root-broker.de.md)
 - [HAProxy-Selbsttests benutzen die HTX-Transaktionsschnittstelle (01.01.2027)](CR-20270101-haproxy-transaction-self-test.de.md)
 - [Versions-Updater nutzen den aktuellen Framework-Namen (01.01.2027)](CR-20270101-version-updater-repository-name.de.md)
 - [Prüfungen für unbenutzten Common-Code entfernt (31.12.2026)](CR-20261231-drop-unused-common-checks.de.md)

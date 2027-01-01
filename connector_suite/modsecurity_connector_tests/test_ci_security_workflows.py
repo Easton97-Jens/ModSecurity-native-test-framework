@@ -2758,34 +2758,21 @@ jobs:
         self.assertNotIn("wget ", job)
 
     def test_trusted_nginx_root_broker_has_no_pr_code_at_root_boundary(self) -> None:
-        wrapper = yaml.load(self.workflow("nginx-root-broker.yml"), Loader=yaml.BaseLoader)
-        self.assertEqual(wrapper["permissions"], {})
-        self.assertEqual(set(wrapper["jobs"]), {"immutable-historical-broker"})
-        historical = wrapper["jobs"]["immutable-historical-broker"]
-        self.assertEqual(set(historical), {"permissions", "uses", "with"})
-        self.assertEqual(historical["permissions"], {"contents": "read"})
-        self.assertEqual(historical["uses"], PROTECTED_NGINX_BROKER_REUSABLE_REFERENCE)
-        inputs = ("caller_manifest_artifact", "parent_head_sha", "framework_sha",
-                  "protected_broker_sha", "matrix_variant", "run_id")
-        self.assertEqual(historical["with"], {name: "${{ inputs." + name + " }}" for name in inputs})
-        # Inspect the actual immutable nested workflow, rather than confusing
-        # its current no-code forwarding shim with the protected runtime body.
-        # This specialist check requires that already-pinned Git object locally;
-        # it never fetches or silently skips a missing historical dependency.
-        text = subprocess.run(
-            ["/usr/bin/git", "--no-replace-objects", "-C", str(ROOT), "show",
-             f"{PROTECTED_NGINX_BROKER_SHA}:.github/workflows/nginx-root-broker.yml"],
-            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
-                 "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_GRAFT_FILE": "/dev/null",
-                 "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1"},
-            capture_output=True, text=True, check=True, timeout=15,
-        ).stdout
+        # The composed source holds the protected job body that the Connector
+        # entrypoint runs at its immutable Framework revision.
+        text = self.workflow("nginx-root-broker.yml")
+        document = yaml.load(text, Loader=yaml.BaseLoader)
+        self.assertEqual(document["permissions"], {})
+        self.assertEqual(set(document["jobs"]), {"trusted-root-smoke"})
+        self.assertEqual(
+            document["jobs"]["trusted-root-smoke"]["permissions"], {"contents": "read"}
+        )
         self.assertIn("workflow_call:", text)
         self.assertNotIn("pull_request:", text)
         self.assertNotIn("pull_request_target:", text)
         self.assertIn("ACTUAL_CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}", text)
         self.assertIn(
-            "EXPECTED_CALLER_WORKFLOW_REF: Easton97-Jens/ModSecurity-conector/.github/workflows/run-protected-nginx-root-broker.yml@refs/heads/master",
+            "EXPECTED_CALLER_WORKFLOW_REF: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/run-protected-nginx-root-broker.yml@refs/heads/master",
             text,
         )
         self.assertNotIn("EXPECTED_WORKFLOW_REF:", text)
@@ -2796,10 +2783,10 @@ jobs:
         self.assertIn("validate-caller-workflow", text)
         self.assertIn('git merge-base --is-ancestor "$BROKER_SHA" FETCH_HEAD', text)
         self.assertIn('git ls-tree "$BROKER_SHA" -- modules/ModSecurity-test-Framework', text)
-        self.assertIn("verify_broker_source .github/workflows/nginx-root-broker.yml", text)
+        self.assertIn(".github/workflows/nginx-root-broker.yml \\\n", text)
         self.assertIn('git rev-parse "$BROKER_SHA:$source_path"', text)
-        self.assertIn('git hash-object "$source_path"', text)
-        self.assertIn("verify_broker_source ci/runtime/broker/nginx_root_broker.py", text)
+        self.assertIn('git hash-object --no-filters "$source_path"', text)
+        self.assertIn('rev-parse "$EXPECTED_FRAMEWORK_SHA:$BROKER_PROGRAM"', text)
         self.assertIn("prepare-fresh-crs-source.sh", text)
         self.assertIn("prepare-crs-bundle", text)
         self.assertEqual(
@@ -2821,7 +2808,7 @@ jobs:
         )
         self.assertIn("verify-runtime-profile", text)
         self.assertIn("cleanup.json", text)
-        self.assertIn("sudo -- /usr/bin/python3 -I ci/runtime/broker/nginx_root_broker.py action", text)
+        self.assertIn("sudo -- /usr/bin/python3 -I ci/run-trusted-framework.py --tool root-broker ", text)
         self.assertNotIn("uses: ./", text)
         for forbidden in (
             "sudo -E",

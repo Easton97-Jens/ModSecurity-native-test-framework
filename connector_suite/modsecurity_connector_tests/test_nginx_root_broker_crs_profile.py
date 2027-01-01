@@ -64,7 +64,7 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
 
     def prepare_arguments(self, root: Path) -> argparse.Namespace:
         build = self.private_dir(root / "trusted-build")
-        binary = self.write(build / "nginx", "trusted binary\n", 0o700)
+        binary = self.write_binary(build / "nginx", Path("/usr/bin/true"), 0o700)
         module = self.write_binary(build / "ngx_http_modsecurity_module.so", Path("/usr/bin/true"))
         library = self.write_binary(build / BROKER.ARTIFACT_LIBRARY_NAME, Path("/usr/bin/true"))
         caller = self.write(root / "caller-manifest.json", "{}\n")
@@ -78,7 +78,7 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
             module_sha256=digest(module),
             modsecurity_library=str(library),
             library_sha256=digest(library),
-            nginx_version="1.31.4",
+            nginx_version="1.31.11",
             worker_user="www-data",
             loopback="127.0.0.1",
             port=18443,
@@ -277,12 +277,13 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="nginx-root-broker-v2-") as temporary:
             arguments, _, _, plugins = fixture(Path(temporary))
-            placeholder = self.write(
-                plugins / BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE.name,
-                "",
-                0o644,
+            self.assertEqual(
+                [path.as_posix() for path in BROKER.CRS_EMPTY_PLACEHOLDERS],
+                ["plugins/empty-after.conf", "plugins/empty-before.conf", "plugins/empty-config.conf"],
             )
-            self.assertEqual(digest(placeholder), BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_SHA256)
+            for relative in BROKER.CRS_EMPTY_PLACEHOLDERS:
+                placeholder = self.write(plugins / relative.name, "", 0o644)
+                self.assertEqual(digest(placeholder), BROKER.CRS_EMPTY_PLACEHOLDER_SHA256)
             with mock.patch.object(BROKER, "validate_protected_crs_contract"):
                 output = BROKER.prepare_crs_bundle(arguments)
             manifest = json.loads((output / BROKER.CRS_BUNDLE_MANIFEST_FILENAME).read_text(encoding="utf-8"))
@@ -291,16 +292,15 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
                 expected_framework_sha=FRAMEWORK_SHA,
                 expected_broker_sha=BROKER_SHA,
             )
-            empty_record = next(
-                record
-                for record in records
-                if record["path"] == BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE.as_posix()
-            )
-            self.assertEqual(empty_record["size"], 0)
-            self.assertEqual(empty_record["sha256"], BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_SHA256)
-            copied_placeholder = output / BROKER.CRS_BUNDLE_FILES_DIRECTORY_NAME / BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE
-            self.assertEqual(copied_placeholder.stat().st_size, 0)
-            self.assertEqual(stat.S_IMODE(copied_placeholder.stat().st_mode), 0o400)
+            by_path = {record["path"]: record for record in records}
+            for relative in BROKER.CRS_EMPTY_PLACEHOLDERS:
+                with self.subTest(placeholder=relative.name):
+                    empty_record = by_path[relative.as_posix()]
+                    self.assertEqual(empty_record["size"], 0)
+                    self.assertEqual(empty_record["sha256"], BROKER.CRS_EMPTY_PLACEHOLDER_SHA256)
+                    copied_placeholder = output / BROKER.CRS_BUNDLE_FILES_DIRECTORY_NAME / relative
+                    self.assertEqual(copied_placeholder.stat().st_size, 0)
+                    self.assertEqual(stat.S_IMODE(copied_placeholder.stat().st_mode), 0o400)
 
             for field, value in (("release_tag", "v0.0.0"), ("commit", "d" * 40)):
                 changed = json.loads(json.dumps(manifest))
@@ -314,7 +314,7 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
 
             wrong_digest = json.loads(json.dumps(manifest))
             for record in wrong_digest["files"]:
-                if record["path"] == BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE.as_posix():
+                if record["path"] == BROKER.CRS_EMPTY_PLACEHOLDERS[0].as_posix():
                     record["sha256"] = "0" * 64
             with self.assertRaisesRegex(BROKER.BrokerError, "file size"):
                 BROKER.validate_crs_bundle_manifest(
@@ -341,10 +341,11 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
 
         for name, relative, mode, kind in (
             ("other empty plugin", Path("plugins/other-after.conf"), 0o644, "empty"),
+            ("other empty config", Path("plugins/other-config.conf"), 0o644, "empty"),
             ("empty rule", Path("rules/EMPTY.conf"), 0o644, "empty"),
-            ("wrong placeholder mode", BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE, 0o600, "empty"),
-            ("placeholder symlink", BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE, 0o644, "symlink"),
-            ("placeholder FIFO", BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE, 0o644, "fifo"),
+            ("wrong placeholder mode", BROKER.CRS_EMPTY_PLACEHOLDERS[0], 0o600, "empty"),
+            ("placeholder symlink", BROKER.CRS_EMPTY_PLACEHOLDERS[1], 0o644, "symlink"),
+            ("placeholder FIFO", BROKER.CRS_EMPTY_PLACEHOLDERS[1], 0o644, "fifo"),
         ):
             with self.subTest(source_case=name), tempfile.TemporaryDirectory(prefix="nginx-root-broker-v2-") as temporary:
                 arguments, source, _, plugins = fixture(Path(temporary))
@@ -392,7 +393,12 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
             self.assertTrue(common.is_file())
             source = self.crs_source_dir(root / "source")
 
-            def protected_values(*, tag: str = BROKER.CRS_APPROVED_COMMIT, blob: str = BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_BLOB):
+            placeholder_objects = {
+                ("rev-parse", f"{BROKER.CRS_APPROVED_COMMIT}:{path.as_posix()}"): path
+                for path in BROKER.CRS_EMPTY_PLACEHOLDERS
+            }
+
+            def protected_values(*, tag: str = BROKER.CRS_APPROVED_COMMIT, changed: Path | None = None):
                 def value(directory: Path, label: str, *arguments: str) -> str:
                     if directory == framework and arguments == ("rev-parse", "HEAD"):
                         return FRAMEWORK_SHA
@@ -402,11 +408,10 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
                         return BROKER.CRS_APPROVED_COMMIT
                     if directory == source and arguments == ("rev-parse", f"refs/tags/{BROKER.CRS_RELEASE_TAG}^{{}}"):
                         return tag
-                    if directory == source and arguments == (
-                        "rev-parse",
-                        f"{BROKER.CRS_APPROVED_COMMIT}:{BROKER.CRS_EMPTY_AFTER_PLACEHOLDER_RELATIVE.as_posix()}",
-                    ):
-                        return blob
+                    if directory == source and arguments in placeholder_objects:
+                        if placeholder_objects[arguments] == changed:
+                            return "0" * 40
+                        return BROKER.CRS_EMPTY_PLACEHOLDER_BLOB
                     self.fail(f"unexpected protected Git lookup: {directory} {label} {arguments}")
                 return value
 
@@ -415,8 +420,14 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
             with mock.patch.object(BROKER, "protected_git_value", side_effect=protected_values(tag="d" * 40)):
                 with self.assertRaisesRegex(BROKER.BrokerError, "release tag"):
                     BROKER.validate_protected_crs_contract(source, framework, FRAMEWORK_SHA)
-            with mock.patch.object(BROKER, "protected_git_value", side_effect=protected_values(blob="0" * 40)):
-                with self.assertRaisesRegex(BROKER.BrokerError, "empty placeholder object"):
+            for placeholder in BROKER.CRS_EMPTY_PLACEHOLDERS:
+                with (
+                    self.subTest(placeholder=placeholder.name),
+                    mock.patch.object(
+                        BROKER, "protected_git_value", side_effect=protected_values(changed=placeholder)
+                    ),
+                    self.assertRaisesRegex(BROKER.BrokerError, "empty placeholder object"),
+                ):
                     BROKER.validate_protected_crs_contract(source, framework, FRAMEWORK_SHA)
 
     def test_protected_bundle_builder_rejects_unsafe_fresh_source_modes(self) -> None:
@@ -615,6 +626,43 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
             self.assertNotIn("/caller/", rendered)
             self.assertNotIn("*", rendered)
 
+    def test_rule_data_files_are_bundled_but_never_included(self) -> None:
+        for name, allowed in (
+            ("rules/scanners-user-agents.data", True),
+            ("rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf.example", False),
+            ("rules/script.lua", False),
+            ("rules/nested/list.data", False),
+            ("plugins/list.data", False),
+        ):
+            with self.subTest(path=name):
+                self.assertIs(BROKER.allowed_crs_bundle_path(Path(name)), allowed)
+
+        with tempfile.TemporaryDirectory(prefix="nginx-root-broker-v2-") as temporary:
+            source = self.crs_source_dir(Path(temporary) / "source")
+            rules = self.crs_source_dir(source / "rules")
+            self.write(source / "crs-setup.conf.example", "SecAction \"id:900000,phase:1,pass,nolog\"\n", 0o644)
+            self.write(rules / "scanners-user-agents.data", "scanner\n", 0o644)
+            with self.assertRaisesRegex(BROKER.BrokerError, "no rule files"):
+                BROKER.selected_crs_source_files(source, BROKER_SHA)
+            self.write(rules / "REQUEST-913.conf", "SecRuleEngine On\n", 0o644)
+            self.write(rules / "README.md", "not selected\n", 0o644)
+            records = [record for _, record in BROKER.selected_crs_source_files(source, BROKER_SHA)]
+            self.assertEqual(
+                [record["path"] for record in records],
+                ["crs-setup.conf.example", "rules/REQUEST-913.conf", "rules/scanners-user-agents.data"],
+            )
+            root = Path("/var/lib/msconnector-nginx-root-broker/broker-v2-run-1")
+            rendered = BROKER.render_crs_rules(
+                {
+                    "crs_files": root / "runtime/crs/files",
+                    "audit_log": root / "runtime/logs/nginx-audit.log",
+                    "audit_dir": root / "runtime/logs/nginx-audit",
+                },
+                records,
+            )
+            self.assertIn("rules/REQUEST-913.conf", rendered)
+            self.assertNotIn(".data", rendered)
+
     def test_root_bundle_admission_rejects_a_file_replaced_during_copy(self) -> None:
         with tempfile.TemporaryDirectory(prefix="nginx-root-broker-v2-") as temporary:
             root = Path(temporary)
@@ -735,6 +783,14 @@ class TrustedNginxRootBrokerCrsProfileTest(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(BROKER.BrokerError, "must be absent"):
                     BROKER.verify_runtime_profile(payload)
+                # ModSecurity creates the empty serial log while NGINX loads its rules.
+                self.write(audit, "")
+                with (
+                    mock.patch.object(BROKER, "fixed_loopback_request", return_value=200) as request,
+                    self.assertRaisesRegex(BROKER.BrokerError, "allow/block statuses"),
+                ):
+                    BROKER.verify_runtime_profile(payload)
+                self.assertEqual(request.call_count, 2)
 
     def test_ipv6_profile_request_uses_a_real_ipv6_address_not_a_url_literal(self) -> None:
         class Response:
