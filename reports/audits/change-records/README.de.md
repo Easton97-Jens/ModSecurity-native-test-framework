@@ -17,6 +17,7 @@ beschrieben.
 ## Aktuelle Records
 
 - [Prüfungen passen zum Connector ohne ungenutzten Common-Code (01.01.2027)](CR-20270101-unused-common-code-checks.de.md)
+- [Pins des NGINX-Root-Broker-Callers (01.01.2027)](CR-20270101-native-nginx-root-broker-caller.de.md)
 - [NGINX-Root-Broker für das aktuelle Repository (01.01.2027)](CR-20270101-native-nginx-root-broker.de.md)
 - [HAProxy-Selbsttests benutzen die HTX-Transaktionsschnittstelle (01.01.2027)](CR-20270101-haproxy-transaction-self-test.de.md)
 - [Versions-Updater nutzen den aktuellen Framework-Namen (01.01.2027)](CR-20270101-version-updater-repository-name.de.md)
