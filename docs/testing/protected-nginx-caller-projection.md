@@ -16,6 +16,12 @@ revision/hash comments. It retains both protected broker calls at
 `99a7985c1be92a2297b1b59208f64df6768f2cbf`. These protected identities are distinct
 from the current Framework source revision generating the caller.
 
+That broker commit exists only in the retired Connector repository, so the caller
+cannot start in the current one. The Framework now owns the root job for the
+current repository (see [connector integration](../connector-integration.md)). The
+caller is repinned in a later change, because it must name a Connector commit that
+already selects this Framework revision.
+
 From the Framework checkout, with the approved Framework interpreter, actual
 Parent path and exact Framework source revision:
 
@@ -53,8 +59,9 @@ env ON_DEMAND_TESTS=1 "$PYTHON" -m unittest -v modsecurity_connector_tests.test_
 
 The standalone Framework module runs two generator checks with its own exact HEAD, including shallow checkouts. The seven Parent integration checks require explicit CONNECTOR_ROOT, the candidate Parent projector and the immutable broker Git object; missing context fails before execution and is never skipped.
 
-These tests load only the exact immutable broker source after verifying its
-SHA-256 `4c85bf823f7c9109706394b422b46a77e24e80808571cb13c7bf1a0a47abf2eb`.
+These tests load the Framework-owned broker source. It accepts only the current
+Connector repository name, so until the caller is repinned the tests present the
+caller with that name.
 They prove the generated caller is accepted and weakened gates, writable
 permissions and changed/mutable protected pins are rejected. They also compare
 Framework generation with Parent's typed projection and exercise exact Git reads.

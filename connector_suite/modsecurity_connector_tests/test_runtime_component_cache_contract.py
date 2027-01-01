@@ -1012,6 +1012,42 @@ class RuntimeComponentCacheContractTest(unittest.TestCase):
                     "bundled_pcre2_library_missing",
                 )
 
+    def test_protected_broker_build_links_only_the_distribution_pcre2(self) -> None:
+        # Root must not follow a run path into the runner-owned build tree.
+        protected = {"RUNTIME_COMPONENT_SNAPSHOT_CONTRACT": "protected-nginx-broker"}
+        prefix = Path("/cache/prefix/.staging")
+        self.assertTrue(components.modsecurity_bundles_pcre2({}))
+        self.assertFalse(components.modsecurity_bundles_pcre2(protected))
+        self.assertEqual(
+            dict(components.modsecurity_build_commands(protected, prefix))["modsecurity-configure"],
+            ["./configure", f"--prefix={prefix}"],
+        )
+        environment = components.modsecurity_build_environment(
+            {**protected, "LD_RUN_PATH": "/foreign"}, {"build_flags_text": "{}"}, {}
+        )
+        self.assertNotIn("LD_RUN_PATH", environment)
+        self.assertNotEqual(
+            components.modsecurity_bundled_pcre2_identity(protected),
+            components.modsecurity_bundled_pcre2_identity({}),
+        )
+        with tempfile.TemporaryDirectory(prefix="runtime-cache-contract-") as temporary:
+            built = Path(temporary)
+            (built / "lib").mkdir()
+            for entries, expected in (
+                ({"NEEDED": ["libpcre2-8.so.0"]}, ""),
+                ({"NEEDED": ["libpcre2-8.so.0"], "RUNPATH": ["$ORIGIN"]}, "libmodsecurity_has_run_path"),
+                ({"NEEDED": ["libpcre2-8.so.0"], "RPATH": ["/foreign"]}, "libmodsecurity_has_run_path"),
+                ({"NEEDED": ["libc.so.6"]}, "libmodsecurity_does_not_need_pcre2"),
+            ):
+                with self.subTest(entries=entries), mock.patch.object(
+                    components, "elf_dynamic_entries", return_value=entries
+                ):
+                    self.assertEqual(components.modsecurity_pcre2_blocker(protected, built), expected)
+            (built / "lib/libpcre2-8.so.0").write_text("library\n", encoding="utf-8")
+            self.assertEqual(
+                components.modsecurity_pcre2_blocker(protected, built), "unexpected_bundled_pcre2"
+            )
+
     def test_elf_dynamic_entries_parses_readelf_output(self) -> None:
         output = (
             "\nDynamic section at offset 0x5a8d40 contains 31 entries:\n"

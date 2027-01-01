@@ -51,6 +51,13 @@ PROTECTED_BROKER_VERIFIER_COMMAND = (
     '--connector-root "$GITHUB_WORKSPACE" --connector-revision "$GITHUB_SHA" '
     '-- --version-file .python-version --expected-python "$EXPECTED_PYTHON"'
 )
+# The root broker checks out its immutable source beside the caller workspace, so
+# its verifier runs there and authenticates the protected broker revision.
+ROOT_BROKER_VERIFIER_COMMAND = (
+    'python3 -I ci/run-trusted-framework.py --tool python-interpreter '
+    '--connector-root "$PWD" --connector-revision "$BROKER_SHA" '
+    '-- --version-file .python-version --expected-python "$EXPECTED_PYTHON"'
+)
 # Only the trusted-base Go resolver spans pre/post-migration repository layouts.
 # Exact lines, fixed paths, both interpreter checks and the failure branch are
 # part of this exception; normalization removes only indentation/comments.
@@ -113,6 +120,7 @@ class JobIdentity:
 
 
 TRUSTED_BASE_MIGRATION_JOB = JobIdentity("ci-security-codeql.yml", "trusted-go-version")
+ROOT_BROKER_JOB = JobIdentity("nginx-root-broker.yml", "trusted-root-smoke")
 
 # These are the explicit Parent-native Python jobs. The Python candidate job
 # below is separate because it validates a prospective patch before the
@@ -140,6 +148,7 @@ EXPECTED_NORMAL_PYTHON_JOBS = frozenset(
         JobIdentity("sonar-native-security.yml", "sdk"),
         JobIdentity("sonar-native-security.yml", "native"),
         JobIdentity(UPDATE_SUBMODULES_WORKFLOW, "resolve-submodule-update"),
+        ROOT_BROKER_JOB,
         JobIdentity(PROTECTED_NGINX_BROKER_CALLER_WORKFLOW, "prepare-manifests"),
         JobIdentity(PROTECTED_NGINX_BROKER_CALLER_WORKFLOW, "verify-evidence"),
         JobIdentity("test-apache.yml", "apache-autotools-bootstrap"),
@@ -174,8 +183,6 @@ RETIRING_PYTHON_JOBS = frozenset(
 # inventory of the only approved immutable protected broker calls instead of a
 # broad exception for reusable workflows.
 EXPECTED_IMMUTABLE_REUSABLE_PYTHON_JOBS: Mapping[JobIdentity, str] = {
-    JobIdentity("nginx-root-broker.yml", "immutable-historical-broker"):
-        PROTECTED_NGINX_BROKER_REUSABLE_WORKFLOW,
     JobIdentity(PROTECTED_NGINX_BROKER_CALLER_WORKFLOW, "run-no-crs-broker"):
         PROTECTED_NGINX_BROKER_REUSABLE_WORKFLOW,
     JobIdentity(PROTECTED_NGINX_BROKER_CALLER_WORKFLOW, "run-with-crs-broker"):
@@ -710,17 +717,29 @@ def parse_jobs(path: Path) -> tuple[dict[JobIdentity, Job], list[str]]:
     return result, violations
 
 
+def protected_broker_verifier_command(identity: JobIdentity | None) -> str | None:
+    """Return the exact authenticated verifier of a protected broker job."""
+
+    if identity == ROOT_BROKER_JOB:
+        return ROOT_BROKER_VERIFIER_COMMAND
+    if (
+        identity is not None
+        and identity.workflow == PROTECTED_NGINX_BROKER_CALLER_WORKFLOW
+        and identity.job in PROTECTED_BROKER_VERIFIER_JOBS
+    ):
+        return PROTECTED_BROKER_VERIFIER_COMMAND
+    return None
+
+
 def run_without_verifier_command(
     run: str, identity: JobIdentity | None = None, *, verifier_name: str | None = None
 ) -> str:
     if (identity == TRUSTED_BASE_MIGRATION_JOB and verifier_name == VERIFIER_NAME and
             exact_script(run, TRUSTED_BASE_VERIFIER_COMMAND)):
         return ""
-    if (identity is not None and
-            identity.workflow == PROTECTED_NGINX_BROKER_CALLER_WORKFLOW and
-            identity.job in PROTECTED_BROKER_VERIFIER_JOBS and
-            verifier_name == VERIFIER_NAME and
-            exact_command(run, PROTECTED_BROKER_VERIFIER_COMMAND)):
+    protected_command = protected_broker_verifier_command(identity)
+    if (protected_command is not None and verifier_name == VERIFIER_NAME and
+            exact_command(run, protected_command)):
         return ""
     return VERIFIER_COMMAND_LINE.sub("", run)
 
@@ -1698,13 +1717,8 @@ def normal_verifier_violations(verifier: Step, identity: JobIdentity | None = No
             "verifier EXPECTED_PYTHON must be exactly "
             "${{ steps.setup-python.outputs.python-path }}"
         )
-    protected_broker = (
-        identity is not None
-        and identity.workflow == PROTECTED_NGINX_BROKER_CALLER_WORKFLOW
-        and identity.job in PROTECTED_BROKER_VERIFIER_JOBS
-    )
     expected_command = (
-        PROTECTED_BROKER_VERIFIER_COMMAND if protected_broker else NORMAL_VERIFIER_COMMAND
+        protected_broker_verifier_command(identity) or NORMAL_VERIFIER_COMMAND
     )
     if not (exact_command(verifier.run(), expected_command) or
             (identity == TRUSTED_BASE_MIGRATION_JOB and

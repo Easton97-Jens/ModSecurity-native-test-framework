@@ -51,19 +51,27 @@ die entsprechende Reihenfolge seiner nativen Workflow-Jobs und muss eine
 Framework-Revision mit diesem Vertrag beziehen, bevor kombinierte
 CI-Kompatibilität behauptet wird.
 
-Das statische Inventar unterscheidet 47 normale Parent-Jobs, den separaten
+Das statische Inventar unterscheidet 48 normale Parent-Jobs, den separaten
 Python-Kandidatenjob und die ausdrücklich begrenzten unveränderlichen, lokalen
 und Systemeinträge. Die geschützten Broker-Jobs `prepare-manifests` und
 `verify-evidence` behalten den exakten authentifizierten Verifier
 `ci/run-trusted-framework.py --tool python-interpreter`; ein direkter Aufruf
-ersetzt diese Authentifizierungsgrenze nicht.
+ersetzt diese Authentifizierungsgrenze nicht. Der Root-Broker-Job
+`trusted-root-smoke` nutzt denselben Verifier für seinen eigenen geschützten
+Quell-Checkout.
 
-Die historische Komposition von `nginx-root-broker.yml` akzeptiert nur ihre sechs
+Die Komposition von `nginx-root-broker.yml` akzeptiert nur ihre sechs
 verpflichtenden String-Inputs mit exakter gleichnamiger Weitergabe,
-Deny-Default-Berechtigungen, `contents: read` und einem unveränderlichen
-verschachtelten Aufruf auf `8ae707d72f1a8acb25d239e55e28a73cbc7522b1`. Es gibt kein
-Concurrency-Override. Mutationstests lehnen geänderte Pins, Inputs,
-Berechtigungen, verschachtelte Jobs und Bootstrap-Reihenfolgen ab. Diese
+Deny-Default-Berechtigungen, `contents: read` und einen Job mit der exakten
+master-Bedingung. Dieser Job `trusted-root-smoke` gehört dem Framework und steht in
+`.github/workflows/connector-nginx-root-broker-historical.yml`; die Datei behält
+ihren Namen, weil der Connector-Einstieg und dessen Update-Werkzeuge auf sie
+verweisen. Der Job prüft, dass der geschützte Connector-Commit für Job-Inhalt,
+Gitlink und Broker-Programm dieselbe Framework-Revision wählt. Er startet den
+Broker nur über das authentifizierende `ci/run-trusted-framework.py`. Es gibt kein
+Concurrency-Override und keinen verschachtelten Workflow-Aufruf. Mutationstests
+lehnen geänderte Bedingungen, Inputs, Berechtigungen, verschachtelte Aufrufe und
+Bootstrap-Reihenfolgen ab. Diese
 statischen Workflow-/Source-Vertragsprüfungen belegen weder einen gehosteten
 Workflow noch eine Connector-Host-Runtime.
 

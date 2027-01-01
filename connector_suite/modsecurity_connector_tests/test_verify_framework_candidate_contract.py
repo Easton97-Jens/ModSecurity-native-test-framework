@@ -137,7 +137,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
             self.root / "ci/runtime/broker/nginx_root_broker.py"
         ).read_text(encoding="utf-8")
         self.assertIn("NGINX_RELEASE_TAG: release-1.31.4", protected_workflow)
-        self.assertIn('NGINX_PINNED_RELEASE_TAG = "release-1.31.4"', protected_broker)
+        self.assertIn('NGINX_PINNED_RELEASE_TAG = "release-1.31.11"', protected_broker)
 
     def test_checked_out_framework_common_passes_the_data_contract(self) -> None:
         framework_common = source_path('modules/ModSecurity-test-Framework/ci/lib/common.sh', root=ROOT)

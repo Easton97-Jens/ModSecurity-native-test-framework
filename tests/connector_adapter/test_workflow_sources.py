@@ -268,23 +268,26 @@ jobs:
     def test_historical_broker_preserves_actual_immutable_inner_identity(self):
         caller, _, _ = self.historical_sources()
         composed = self.expand_historical(caller)
-        self.assertIn("  immutable-historical-broker:", composed)
-        self.assertIn("8ae707d72f1a8acb25d239e55e28a73cbc7522b1", composed)
+        self.assertIn("  trusted-root-smoke:", composed)
+        self.assertIn("BROKER_SHA: ${{ inputs.protected_broker_sha }}", composed)
         self.assertIn("  workflow_call:", composed)
         self.assertNotIn("concurrency:", composed)
-        self.assertNotIn("trusted-root-smoke:", composed)
+        self.assertNotIn("ModSecurity-conector", composed)
 
     def test_historical_broker_rejects_changed_source_contracts(self):
         caller, original, path = self.historical_sources()
         mutations = (
-            ("8ae707d72f1a8acb25d239e55e28a73cbc7522b1", "b" * 40),
-            ("immutable-historical-broker:", "invented-local-job:"),
+            ("github.ref == 'refs/heads/master'", "github.ref != 'refs/heads/master'"),
+            ("github.event_name == 'workflow_dispatch' &&", "always() &&"),
+            ("trusted-root-smoke:", "invented-local-job:"),
+            ("    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    continue-on-error: true\n"),
+            ("    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    container: foreign\n"),
             ("contents: read", "contents: write"),
             ("type: string", "type: boolean"),
             ("required: true", "required: false"),
             ("${{ inputs.run_id }}", "${{ inputs.parent_head_sha }}"),
             ("jobs:\n", "concurrency: changed\njobs:\n"),
-            ("    permissions:\n", "    if: false\n    permissions:\n"),
+            ("    permissions:\n", "    uses: foreign/foreign/.github/workflows/a.yml@main\n    permissions:\n"),
         )
         for old, new in mutations:
             with self.subTest(old=old):

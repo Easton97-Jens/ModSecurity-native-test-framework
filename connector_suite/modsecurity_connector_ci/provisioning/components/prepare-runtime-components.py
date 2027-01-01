@@ -289,6 +289,7 @@ USES_MODSECURITY_BUILD_ID_LABEL = "Uses ModSecurity build ID"
 RUNTIME_ENV_SNAPSHOT_SCHEMA_VERSION = 1
 PROTECTED_NGINX_BROKER_SNAPSHOT_CONTRACT = "protected-nginx-broker"
 GENERIC_RUNTIME_ENV_SNAPSHOT_CONTRACT = "generic"
+RUNTIME_ENV_SNAPSHOT_CONTRACT_ENV = "RUNTIME_COMPONENT_SNAPSHOT_CONTRACT"
 TRUSTED_NGINX_BROKER_PROVENANCE_FILENAME = "trusted-nginx-broker-provenance.json"
 TRUSTED_NGINX_BROKER_PROVENANCE_SCHEMA_VERSION = 1
 _TRUSTED_FRAMEWORK_GUARD_SHELL = Path("/bin/sh")
@@ -4527,8 +4528,20 @@ def modsecurity_cache_identity(
     )
 
 
+def modsecurity_bundles_pcre2(env: dict[str, str]) -> bool:
+    """Return whether the shared prefix carries its own PCRE2.
+
+    The protected NGINX broker admits only three artifacts into its root-owned
+    directory and rejects every run path. Its build therefore links the PCRE2 of
+    the distribution, which root loads from the system library directories.
+    """
+    return env.get(RUNTIME_ENV_SNAPSHOT_CONTRACT_ENV, "") != PROTECTED_NGINX_BROKER_SNAPSHOT_CONTRACT
+
+
 def modsecurity_bundled_pcre2_identity(env: dict[str, str]) -> dict[str, str]:
-    """Return the pinned PCRE2 tuple that the shared ModSecurity prefix bundles."""
+    """Return the PCRE2 that the shared ModSecurity prefix is bound to."""
+    if not modsecurity_bundles_pcre2(env):
+        return {"linkage": "system"}
     return {
         "version": env.get("PCRE2_VERSION", ""),
         "source_url": env.get("PCRE2_SOURCE_URL", ""),
@@ -5445,6 +5458,7 @@ def prepare_modsecurity_build_root(
 
 
 def modsecurity_cache_is_ready(
+    env: dict[str, str],
     record: dict[str, Any],
     paths: dict[str, Path],
     cache_root: Path,
@@ -5454,7 +5468,7 @@ def modsecurity_cache_is_ready(
     cache_identity = inputs["cache_identity"]
     if not (
         modsecurity_ready(prefix)
-        and not modsecurity_bundled_pcre2_blocker(prefix)
+        and not modsecurity_pcre2_blocker(env, prefix)
         and cache_manifest_complete(paths["manifest"], cache_identity)
         and cache_entry_complete(
             paths["build_root"],
@@ -5581,6 +5595,9 @@ def modsecurity_build_environment(
         build_env_vars["LD_LIBRARY_PATH"] = (
             f"{expat_lib_dir}{os.pathsep}{env.get('LD_LIBRARY_PATH', '')}".rstrip(os.pathsep)
         )
+    if not modsecurity_bundles_pcre2(env):
+        build_env_vars.pop("LD_RUN_PATH", None)
+        return build_env_vars
     # The linker reads LD_RUN_PATH only when no explicit -rpath is given.  It
     # passes through make, the shell and libtool unexpanded, unlike $ORIGIN in
     # LDFLAGS.  The published library is verified against this exact value.
@@ -5601,8 +5618,10 @@ def modsecurity_compiler_commands(env: dict[str, str]) -> tuple[str, str]:
 
 
 def modsecurity_build_commands(env: dict[str, str], staging_prefix: Path) -> list[tuple[str, list[str]]]:
-    # The bundled PCRE2 is installed into the staging prefix before configure.
-    configure_command = ["./configure", f"--prefix={staging_prefix}", f"--with-pcre2={staging_prefix}"]
+    configure_command = ["./configure", f"--prefix={staging_prefix}"]
+    if modsecurity_bundles_pcre2(env):
+        # The bundled PCRE2 is installed into the staging prefix before configure.
+        configure_command.append(f"--with-pcre2={staging_prefix}")
     configure_command.extend(env.get("MODSECURITY_CONFIGURE_ARGS", "").split())
     return [
         ("modsecurity-build-sh", ["sh", "./build.sh"]),
@@ -5736,6 +5755,29 @@ def modsecurity_bundled_pcre2_blocker(prefix: Path) -> str:
     return ""
 
 
+def modsecurity_system_pcre2_blocker(prefix: Path) -> str:
+    """Return why the prefix would not load only the distribution PCRE2."""
+    lib_dir = prefix / "lib"
+    if (lib_dir / MODSECURITY_BUNDLED_PCRE2_LIBRARY).exists():
+        return "unexpected_bundled_pcre2"
+    try:
+        entries = elf_dynamic_entries(lib_dir / MODSECURITY_RUNTIME_LIBRARY_FILENAME)
+    except RuntimeError:
+        return "libmodsecurity_elf_inspection_failed"
+    if MODSECURITY_BUNDLED_PCRE2_LIBRARY not in entries.get("NEEDED", []):
+        return "libmodsecurity_does_not_need_pcre2"
+    if entries.get("RPATH") or entries.get("RUNPATH"):
+        return "libmodsecurity_has_run_path"
+    return ""
+
+
+def modsecurity_pcre2_blocker(env: dict[str, str], prefix: Path) -> str:
+    """Return why the prefix breaks the PCRE2 linkage of the selected contract."""
+    if modsecurity_bundles_pcre2(env):
+        return modsecurity_bundled_pcre2_blocker(prefix)
+    return modsecurity_system_pcre2_blocker(prefix)
+
+
 def build_modsecurity_staging_entry(
     env: dict[str, str],
     inputs: dict[str, Any],
@@ -5745,7 +5787,7 @@ def build_modsecurity_staging_entry(
     staging_prefix: Path,
     log_path: Path,
     record: dict[str, Any],
-    pcre2_archive: Path,
+    pcre2_archive: Path | None,
 ) -> bool:
     build_source = staging_build / "source"
     shutil.copytree(
@@ -5756,12 +5798,16 @@ def build_modsecurity_staging_entry(
         ),
     )
     log_parts: list[str] = []
-    pcre2_exit = build_modsecurity_bundled_pcre2(env, pcre2_archive, staging_build, staging_prefix, log_parts)
-    if pcre2_exit != 0:
-        write_component_log(log_path, log_parts)
-        record_modsecurity_build_failure(record, staging_build, log_path, pcre2_exit)
-        return False
-    build_env_vars = modsecurity_build_environment(env, inputs, expat, staging_prefix)
+    bundled_prefix = staging_prefix if pcre2_archive is not None else None
+    if pcre2_archive is not None:
+        pcre2_exit = build_modsecurity_bundled_pcre2(
+            env, pcre2_archive, staging_build, staging_prefix, log_parts
+        )
+        if pcre2_exit != 0:
+            write_component_log(log_path, log_parts)
+            record_modsecurity_build_failure(record, staging_build, log_path, pcre2_exit)
+            return False
+    build_env_vars = modsecurity_build_environment(env, inputs, expat, bundled_prefix)
     for label, command in modsecurity_build_commands(env, staging_prefix):
         try:
             proc = run_env(command, cwd=build_source, env=build_env_vars)
@@ -5776,7 +5822,7 @@ def build_modsecurity_staging_entry(
             record_modsecurity_build_failure(record, staging_build, log_path, proc.returncode)
             return False
     copy_modsecurity_outputs(build_source, staging_prefix)
-    bundled_blocker = modsecurity_bundled_pcre2_blocker(staging_prefix)
+    bundled_blocker = modsecurity_pcre2_blocker(env, staging_prefix)
     if bundled_blocker:
         log_parts.append(f"bundled-pcre2-verification: {bundled_blocker}")
     write_component_log(log_path, log_parts)
@@ -5854,7 +5900,7 @@ def build_shared_modsecurity_cache(
     staging_prefix: Path | None = None
     try:
         with BuildLock(paths["lock"]):
-            if modsecurity_cache_is_ready(record, paths, cache_root, inputs):
+            if modsecurity_cache_is_ready(env, record, paths, cache_root, inputs):
                 return record
             missing = missing_modsecurity_build_dependency(env)
             if missing:
@@ -5869,13 +5915,16 @@ def build_shared_modsecurity_cache(
             if cache_error:
                 record.update(status="blocked", blocker_reason=cache_error)
                 return record
-            pcre2_archive = prepare_modsecurity_bundled_pcre2_archive(env, cache_root)
-            record["bundled_pcre2_archive"] = pcre2_archive
-            pcre2_blocker = modsecurity_bundled_pcre2_archive_blocker(pcre2_archive)
-            if pcre2_blocker:
-                record.update(status="blocked", blocker_reason=f"bundled_pcre2_{pcre2_blocker}")
-                write_cache_manifest(paths["manifest"], record)
-                return record
+            pcre2_path: Path | None = None
+            if modsecurity_bundles_pcre2(env):
+                pcre2_archive = prepare_modsecurity_bundled_pcre2_archive(env, cache_root)
+                record["bundled_pcre2_archive"] = pcre2_archive
+                pcre2_blocker = modsecurity_bundled_pcre2_archive_blocker(pcre2_archive)
+                if pcre2_blocker:
+                    record.update(status="blocked", blocker_reason=f"bundled_pcre2_{pcre2_blocker}")
+                    write_cache_manifest(paths["manifest"], record)
+                    return record
+                pcre2_path = Path(str(pcre2_archive["path"]))
             staging_build, staging_prefix = modsecurity_staging_paths(paths, cache_root, str(inputs["cache_key"]))
             if not build_modsecurity_staging_entry(
                 env,
@@ -5886,7 +5935,7 @@ def build_shared_modsecurity_cache(
                 staging_prefix,
                 log_path,
                 record,
-                Path(str(pcre2_archive["path"])),
+                pcre2_path,
             ):
                 return record
             publish_modsecurity_staging_entries(
@@ -10750,7 +10799,7 @@ def runtime_component_argument_parser() -> argparse.ArgumentParser:
         "--runtime-env-snapshot-contract",
         choices=(GENERIC_RUNTIME_ENV_SNAPSHOT_CONTRACT, PROTECTED_NGINX_BROKER_SNAPSHOT_CONTRACT),
         default=os.environ.get(
-            "RUNTIME_COMPONENT_SNAPSHOT_CONTRACT",
+            RUNTIME_ENV_SNAPSHOT_CONTRACT_ENV,
             GENERIC_RUNTIME_ENV_SNAPSHOT_CONTRACT,
         ),
         help="Select the generic compatibility snapshot or the fixed protected NGINX broker tuple.",
@@ -10859,6 +10908,7 @@ def runtime_component_context(args: argparse.Namespace) -> tuple[dict[str, Any] 
             "CONNECTOR_COMPONENT_CACHE": str(cache_root),
             "BUILD_ROOT": str(build_root),
             "MRTS_NATIVE_ROOT": str(native_root),
+            RUNTIME_ENV_SNAPSHOT_CONTRACT_ENV: args.runtime_env_snapshot_contract,
         }
     )
     PATH_POLICY_ENV = dict(env)
