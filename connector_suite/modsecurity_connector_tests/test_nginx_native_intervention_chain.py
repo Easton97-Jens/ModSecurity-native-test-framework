@@ -106,7 +106,9 @@ typedef struct {
     int response_committed, response_body_seen, response_headers_pending;
     int request_intervention_pending;
     ModSecurityIntervention pending_request_intervention;
+    ngx_int_t ended_status;
 } ngx_http_modsecurity_ctx_t;
+#define ngx_http_modsecurity_response_sent(r) ((r)->header_sent)
 typedef struct { int fd; } ngx_open_file_t;
 typedef struct { ngx_uint_t phase4_mode; msconnector_config common_config;
     ngx_open_file_t *phase4_log_file; } ngx_http_modsecurity_conf_t;

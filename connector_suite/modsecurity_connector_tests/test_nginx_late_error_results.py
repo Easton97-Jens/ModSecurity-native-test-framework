@@ -102,6 +102,7 @@ typedef struct {
     ngx_str_t event_transaction_id;
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
     ngx_int_t last_intervention_status;
+    ngx_int_t ended_status;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { const char *method, *uri, *content_type; }
     ngx_http_modsecurity_event_request_metadata_t;

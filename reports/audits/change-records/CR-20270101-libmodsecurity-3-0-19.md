@@ -14,7 +14,8 @@
 ## Motivation and problem statement
 
 libModSecurity v3.0.19 of 2026-12-21 is a security release. The Framework still
-built and tested with v3.0.18.
+built and tested with v3.0.18. The NGINX Connector also takes over the security fixes of
+ModSecurity-nginx v1.0.6, and nine C fixtures do not compile with that source.
 
 ## Affected components and security boundaries
 
@@ -26,6 +27,7 @@ accept only this tag and commit. The official repository stays the same.
 - Tag `v3.0.19` and commit `3e7c72a5da28805b9b39b1f08da86eebe4b48aa1` belong together
   in the official repository.
 - The compiler guide test expects the same identity.
+- The nine NGINX fixture modules pass with the Connector before and after that change.
 
 ## Alternatives considered
 
@@ -34,11 +36,12 @@ Staying on v3.0.18 was rejected because its published advisories remain open.
 ## Implementation decision
 
 Only tag and commit change. The guides in the Connector repository follow through its
-submodule update workflow.
+submodule update workflow. The fixtures get the new fields and host stubs. One new test
+covers an error page that a header filter replaces.
 
 ## Changed files and tests
 
-`ci/lib/common.sh`, `test_compiler_guides.py`, and the regenerated inventory bindings
+`ci/lib/common.sh`, `test_compiler_guides.py`, nine `test_nginx_*.py` modules, and the regenerated inventory bindings
 and test archive.
 
 ## Commands and results
@@ -47,6 +50,7 @@ and test archive.
 | --- | --- | --- | --- |
 | `git ls-remote` for the tag in the official repository | 0 | tag points to the commit | None |
 | Build of libModSecurity v3.0.19 and of NGINX 1.31.11 with the connector | 0 | passed | None |
+| The nine NGINX fixture modules against both Connector states | 0 | passed | None |
 | Inventory binding and test archive tools with `--check` | 0 | passed | None |
 
 ## Security impact

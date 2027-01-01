@@ -59,6 +59,7 @@ typedef struct {
     int last_intervention_status;
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
     Transaction *modsec_transaction; ngx_http_request_t *r;
+    ngx_int_t ended_status;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { int last_buf, last_in_chain; u_char *data; size_t bytes; } ngx_buf_t;
 typedef struct ngx_chain_s { ngx_buf_t *buf; struct ngx_chain_s *next; } ngx_chain_t;

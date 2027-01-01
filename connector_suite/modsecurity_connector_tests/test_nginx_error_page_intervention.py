@@ -59,7 +59,7 @@ typedef struct request_s {
     ngx_http_modsecurity_conf_t *conf;
     ngx_http_core_loc_conf_t *core;
     void *ctx;
-    int internal, err_status, error_page;
+    int internal, err_status, error_page, filter_finalize;
     ngx_str_t uri;
 } ngx_http_request_t;
 typedef struct {
@@ -118,6 +118,9 @@ static int ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx) {
 }
 """
 RECOVERY_ACCESS_STUBS = r"""
+/* Only a request that NGINX runs the phases for again is ended there. */
+static inline ngx_int_t ngx_http_modsecurity_served_again(ngx_http_request_t *r,
+    const ngx_http_modsecurity_conf_t *mcf) { (void)r; (void)mcf; return NGX_DECLINED; }
 static ngx_int_t ngx_http_modsecurity_request_terminal_status(ngx_http_request_t *r, ngx_int_t status) {
     (void)r; return status;
 }
@@ -210,6 +213,7 @@ int main(int argc, char **argv) {
         strcmp(argv[1], "wrongtarget") == 0 ||
         strcmp(argv[1], "error-page-200") == 0 || strcmp(argv[1], "error-page-auto") == 0 ||
         strcmp(argv[1], "flag-only") == 0 || strcmp(argv[1], "wrongstatus") == 0 ||
+        strncmp(argv[1], "replaced", 8) == 0 ||
         strcmp(argv[1], "named") == 0) {
         target.rules_identity = &identity2;
         request.internal = request.error_page = ctx.intervention_triggered = 1;
@@ -218,6 +222,12 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "wrongtarget") == 0) request.uri = text("/unrelated");
     if (strcmp(argv[1], "wrongstatus") == 0) request.err_status = 404;
+    if (strncmp(argv[1], "replaced", 8) == 0) {
+        /* A header filter answers with a page of its own, such as a 412. */
+        request.filter_finalize = 1;
+        request.err_status = 412;
+        if (strcmp(argv[1], "replaced-elsewhere") == 0) request.uri = text("/unrelated");
+    }
     if (strcmp(argv[1], "flag-only") == 0)
         ctx.contract.engine_decision = MSCONNECTOR_TRANSACTION_DECISION_ALLOW;
     if (strcmp(argv[1], "named") == 0) {
@@ -320,6 +330,13 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
                 with self.subTest(phase=phase, scenario=scenario):
                     self.assertEqual(self.observe_context(scenario, phase)[:2], (0, 0))
 
+    def test_error_page_replaced_by_a_header_filter_keeps_its_owner(self) -> None:
+        module = (SOURCE / "ngx_http_modsecurity_module.c").read_text(encoding="utf-8")
+        if "filter_finalize" not in function_definition(module, "ngx_http_modsecurity_is_block_error_page"):
+            self.skipTest("the Connector does not track replaced error pages")
+        self.assertEqual(self.observe_context("replaced")[:2], (1, 1))
+        self.assertEqual(self.observe_context("replaced-elsewhere")[:2], (0, 0))
+
     def test_arbitrary_error_flag_status_or_destination_does_not_authorize_bypass(self) -> None:
         for scenario in ("flag-only", "wrongstatus", "wrongtarget"):
             with self.subTest(scenario=scenario):
@@ -369,7 +386,7 @@ typedef struct {
     ngx_int_t enable, use_error_log;
     void *transaction_id, *phase4_log_file, *rules_set;
     ngx_uint_t phase4_mode, engine_call_budget_ms, early_hints;
-    ngx_int_t phase4_streaming_only;
+    ngx_int_t phase4_streaming_only, enable_in_location;
     ngx_str_t phase4_log_path;
     const void *rules_identity;
     int rules_configured;
