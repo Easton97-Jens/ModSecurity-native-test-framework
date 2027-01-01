@@ -341,7 +341,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/apache_i12_mapper_probe.c",
       "source": "tests/apache_i12_mapper_probe.c",
-      "source_sha256": "d118b55a59673dbeeca14349c1f818b33edf47e828479b05716816673715c977"
+      "source_sha256": "e3e062e6f37ab9cd750d2b19890a753427fb485bc3812192de9e97bbe8c923f4"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
@@ -584,7 +584,7 @@
         "connector_suite.adapters.haproxy.htx-overlay.test_filter_fail_closed_contract.HtxFilterFailClosedContractTest.test_postcommit_body_failure_never_reports_borrowed_slice_as_forwarded"
       ],
       "source": "framework/connector_suite/adapters/haproxy/htx-overlay/test_filter_fail_closed_contract.py",
-      "source_sha256": "bb5caca3c4333dc50fc0f62eea8c6fa4593ea2964333c5a61e4c506e43cb4b9b"
+      "source_sha256": "c84c27689f8fa0c18956d22217dc69baaf323482edce5d51418a8f6c63b8b789"
     },
     {
       "contains_selected_definitions": [],

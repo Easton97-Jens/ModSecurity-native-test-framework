@@ -1,5 +1,5 @@
 """Focused static contracts for the fail-closed paths of the HTX filter."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import source_path
 
 import unittest
 
