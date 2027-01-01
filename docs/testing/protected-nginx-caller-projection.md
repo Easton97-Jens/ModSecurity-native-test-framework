@@ -12,15 +12,15 @@ Framework owns the canonical caller and execution/test logic in
 Parent `.github/workflows/run-protected-nginx-root-broker.yml` projects those exact
 bytes, replacing only `workflow_call` with `workflow_dispatch` and adding source
 revision/hash comments. It retains both protected broker calls at
-`8ae707d72f1a8acb25d239e55e28a73cbc7522b1` with protected Framework
-`99a7985c1be92a2297b1b59208f64df6768f2cbf`. These protected identities are distinct
+`1651a59a82f08d76aafc8e818828b052dab2485c` with protected Framework
+`dcc62efb5015d3d38032e925068a5f6e6445b3a2`. These protected identities are distinct
 from the current Framework source revision generating the caller.
 
-That broker commit exists only in the retired Connector repository, so the caller
-cannot start in the current one. The Framework now owns the root job for the
-current repository (see [connector integration](../connector-integration.md)). The
-caller is repinned in a later change, because it must name a Connector commit that
-already selects this Framework revision.
+The broker commit is a Connector commit whose gitlink and broker entrypoint both
+select that protected Framework revision. The root job checks this pair before any
+build (see [connector integration](../connector-integration.md)). A new broker version
+therefore needs two steps: first a Connector commit that selects the Framework revision
+with the new broker, then a caller that names this commit.
 
 From the Framework checkout, with the approved Framework interpreter, actual
 Parent path and exact Framework source revision:
@@ -34,7 +34,7 @@ Use `--sync` in place of `--check` only for an authorized projection update.
 The generator reads the fixed regular blob from that exact Git object, never a
 mutable source copy. Unknown source bytes, symbolic revisions or symlink targets
 are rejected. The reviewed source SHA-256 is
-`11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c`.
+`1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0`.
 Source-body changes require semantic review and ordinary source/generator
 contract maintenance; changing a checksum alone is insufficient.
 
@@ -59,9 +59,8 @@ env ON_DEMAND_TESTS=1 "$PYTHON" -m unittest -v modsecurity_connector_tests.test_
 
 The standalone Framework module runs two generator checks with its own exact HEAD, including shallow checkouts. The seven Parent integration checks require explicit CONNECTOR_ROOT, the candidate Parent projector and the immutable broker Git object; missing context fails before execution and is never skipped.
 
-These tests load the Framework-owned broker source. It accepts only the current
-Connector repository name, so until the caller is repinned the tests present the
-caller with that name.
+These tests load the Framework-owned broker source, which accepts only the current
+Connector repository name.
 They prove the generated caller is accepted and weakened gates, writable
 permissions and changed/mutable protected pins are rejected. They also compare
 Framework generation with Parent's typed projection and exercise exact Git reads.

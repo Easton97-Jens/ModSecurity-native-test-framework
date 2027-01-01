@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import os
 from pathlib import Path
+import subprocess
 import sys
 import types
 import unittest
@@ -19,12 +20,9 @@ from modsecurity_test_framework import protected_nginx_caller as PROJECTION
 
 
 FRAMEWORK = Path(__file__).resolve().parents[2]
-BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
-BROKER_FRAMEWORK_SHA = "99a7985c1be92a2297b1b59208f64df6768f2cbf"
+BROKER_SHA = "1651a59a82f08d76aafc8e818828b052dab2485c"
+BROKER_FRAMEWORK_SHA = "dcc62efb5015d3d38032e925068a5f6e6445b3a2"
 BROKER_SOURCE = "connector_suite/modsecurity_connector_ci/runtime/broker/nginx_root_broker.py"
-# The caller source still names its retired broker. It can move only after a
-# Connector commit with the current root broker exists and can be pinned.
-RETIRED_REPOSITORY = b"Easton97-Jens/ModSecurity-conector"
 
 
 class ProtectedCallerProjectionTests(unittest.TestCase):
@@ -53,7 +51,6 @@ class ProtectedCallerProjectionTests(unittest.TestCase):
         spec.loader.exec_module(cls.sync)
 
     def validate(self, raw):
-        raw = raw.replace(RETIRED_REPOSITORY, self.broker.EXPECTED_CALLER_REPOSITORY.encode())
         document = self.broker.parse_restricted_caller_workflow_yaml(raw)
         self.broker.validate_caller_workflow_document(
             document, broker_sha=BROKER_SHA, framework_sha=BROKER_FRAMEWORK_SHA)
@@ -72,7 +69,7 @@ class ProtectedCallerProjectionTests(unittest.TestCase):
         self.assertEqual(document["concurrency"]["cancel-in-progress"], "false")
         self.assertEqual(raw, PROJECTION.render(self.source, "b" * 40))
         self.assertEqual(raw.split(b"# framework-caller-source-sha256: ", 1)[1].splitlines()[0],
-                         b"11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c")
+                         b"1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0")
 
     def test_weakened_gate_and_mutable_or_changed_protected_pins_fail(self):
         raw = PROJECTION.render(self.source, "b" * 40)
@@ -116,8 +113,15 @@ class ProtectedCallerProjectionTests(unittest.TestCase):
             self.sync._render_inline_caller(spec, raw + "# changed\n", sha, "b" * 40, self.source)
 
     def test_parent_reads_fixed_caller_source_from_exact_framework_git_object(self):
-        revision = "bb6c7580208a05c17d6d6674571731b6a71028cb"
+        revision = subprocess.run(
+            ["git", "-C", str(FRAMEWORK), "rev-parse", "HEAD"],
+            check=True, stdout=subprocess.PIPE, text=True,
+        ).stdout.strip()
         self.assertEqual(self.sync._inline_caller_source(self.parent, revision, FRAMEWORK), self.source)
+        # A revision with the caller of the retired repository is no longer admitted.
+        with self.assertRaises(self.sync.SyncError):
+            self.sync._inline_caller_source(
+                self.parent, "bb6c7580208a05c17d6d6674571731b6a71028cb", FRAMEWORK)
         with mock.patch.object(self.sync.subprocess, "run") as called:
             with self.assertRaises(self.sync.SyncError):
                 self.sync._inline_caller_source(self.parent, "master", FRAMEWORK)

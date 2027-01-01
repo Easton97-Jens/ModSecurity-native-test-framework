@@ -15,6 +15,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 - [Tests for Phase 4 without a response hold (2027-01-01)](CR-20270101-phase4-without-response-hold.md)
 - [Checks accept the Connector without unused Common code (2027-01-01)](CR-20270101-unused-common-code-checks.md)
+- [NGINX root broker caller pins (2027-01-01)](CR-20270101-native-nginx-root-broker-caller.md)
 - [NGINX root broker for the current repository (2027-01-01)](CR-20270101-native-nginx-root-broker.md)
 - [HAProxy self-tests use the HTX transaction interface (2027-01-01)](CR-20270101-haproxy-transaction-self-test.md)
 - [Version updaters use the current Framework name (2027-01-01)](CR-20270101-version-updater-repository-name.md)

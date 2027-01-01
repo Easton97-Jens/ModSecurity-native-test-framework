@@ -21,12 +21,12 @@ from typing import Any
 from urllib.request import Request, urlopen
 
 
-PROTECTED_BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
-PROTECTED_FRAMEWORK_SHA = "99a7985c1be92a2297b1b59208f64df6768f2cbf"
+PROTECTED_BROKER_SHA = "1651a59a82f08d76aafc8e818828b052dab2485c"
+PROTECTED_FRAMEWORK_SHA = "dcc62efb5015d3d38032e925068a5f6e6445b3a2"
 PROJECT_GIT_COMMIT_API = (
-    "https://api.github.com/repos/Easton97-Jens/ModSecurity-conector/git/commits/"
+    "https://api.github.com/repos/Easton97-Jens/ModSecurity-native-c-cpp/git/commits/"
 )
-API_USER_AGENT = "ModSecurity-conector-protected-nginx-broker-caller"
+API_USER_AGENT = "ModSecurity-native-c-cpp-protected-nginx-broker-caller"
 TARGET_PARENT_SHA_LABEL = "target Parent SHA"
 RUNNER_TEMP_ENVIRONMENT = "RUNNER_TEMP"
 FIXED_RUN_PAIR_ERROR = "broker run IDs do not form the fixed caller pair"
@@ -86,7 +86,7 @@ MAX_LOG_BYTES = 8 * 1024 * 1024
 CRS_REPOSITORY = "https://github.com/coreruleset/coreruleset.git"
 CRS_RELEASE_TAG = "v4.30.0"
 CRS_COMMIT = "e03a4f6dabc7a30ebd8c52c97d28a154f590a48f"
-NGINX_PINNED_VERSION = "1.31.4"
+NGINX_PINNED_VERSION = "1.31.11"
 CRS_RULE_ID = "949110"
 CRS_ALLOW_PATH = "/"
 CRS_BLOCK_PATH = "/?id=1%20UNION%20SELECT%20password%20FROM%20users"

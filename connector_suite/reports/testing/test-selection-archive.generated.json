@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "501cdbddb463ea707773c5692306fb1605b5dc563797574c9cac02891aa4e578",
+  "inventory_sha256": "9bfd8f9588a1fc554f1e057d578f7fb5f8567323d67cae93fa6e48f4d74b776b",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -2002,7 +2002,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.NativeCppSonarContractTests.test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "700fff2b507edee9de63abd7ec78ab140930c1a2ac616791841d9ecbf65b6461"
+      "source_sha256": "dec3e62320badf605e03e63dab110fe8da041a5cb99716360d510676cac1535e"
     },
     {
       "contains_selected_definitions": [],
@@ -6345,7 +6345,7 @@
         "modsecurity_connector_tests.test_protected_nginx_broker_caller.ProtectedNginxBrokerCallerTest.test_evidence_readback_rejects_unknown_cross_run_and_missing_audit_content"
       ],
       "source": "tests/test_protected_nginx_broker_caller.py",
-      "source_sha256": "37c6dfcd25ecb1d363f8e528f7ff430bd11dcc27bdf9135817ce41d066c070b2"
+      "source_sha256": "257b365720527b73ab73f2ab778f79cec65eb9b37f5adf304d7542c8b196221b"
     },
     {
       "contains_selected_definitions": [],
@@ -6360,7 +6360,7 @@
         "modsecurity_connector_tests.test_protected_nginx_caller_projection.ProtectedCallerProjectionTests.test_parent_reads_fixed_caller_source_from_exact_framework_git_object"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_protected_nginx_caller_projection.py",
-      "source_sha256": "9215772f042e20ee8d038e323d24ac2df6b1e277fd26036f1ffbb28f2611be5f"
+      "source_sha256": "c893a675a546f441b432b749d1f5fccbb80f3aac26c7cadb30b4765644349137"
     },
     {
       "contains_selected_definitions": [],
@@ -8389,7 +8389,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "d18da8768aa404c53f1a6381254f272c478bbd5bdd096fe693f3558583f7fca6"
+      "source_sha256": "0fcac9bad9d99ffe4cca77d041bdd9638a84794cb6daa6cc995cbf6810f9f9d2"
     },
     {
       "contains_selected_definitions": [],

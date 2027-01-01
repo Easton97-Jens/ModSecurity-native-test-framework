@@ -41,6 +41,12 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
         "reason": "Run the reviewed root broker for the current Connector repository instead of forwarding to a commit of the retired one, and authenticate its program through the pinned Framework.",
         "change_record": "CR-20270101-native-nginx-root-broker",
     },
+    ".github/workflows/connector-protected-nginx-root-broker-caller.yml": {
+        "baseline_sha256": "11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c",
+        "current_sha256": "1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0",
+        "reason": "Call the root broker of the current Connector repository at a reviewed commit instead of the one of the retired repository.",
+        "change_record": "CR-20270101-native-nginx-root-broker-caller",
+    },
     ".github/workflows/connector-protected-nginx-exact-head.yml": {
         "baseline_sha256": "69075c4982577e1142ac25b418daf067c25195bb45a1bea14743afbead277c76",
         "current_sha256": "fa7f7da81c2991bb7fa97ab3d05fa91c535c7c60b42d2056c6223babbaf4046d",
@@ -125,7 +131,7 @@ REVIEWED_RETIRED_SOURCES = {
 WORKFLOWS = frozenset({"connector-nginx-root-broker-historical.yml",
     "connector-protected-nginx-exact-head.yml", "connector-protected-nginx-root-broker-caller.yml",
     "connector-trusted-lighttpd-namespace.yml"})
-HISTORICAL_WORKFLOW = "Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
+HISTORICAL_WORKFLOW = "Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@1651a59a82f08d76aafc8e818828b052dab2485c"
 
 def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

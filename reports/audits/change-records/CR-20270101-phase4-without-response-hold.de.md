@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20270101-phase4-without-response-hold |
 | UTC-Datum | 2027-01-01 |
-| Framework-Basisrevision | `dcc62efb5015d3d38032e925068a5f6e6445b3a2` |
+| Framework-Basisrevision | `b87b82590c211a27fc6f63ca81d3256a8d1db0ef` |
 | Issue oder Pull Request | Im Pull Request festgehalten |
 
 ## Motivation und Problemstellung

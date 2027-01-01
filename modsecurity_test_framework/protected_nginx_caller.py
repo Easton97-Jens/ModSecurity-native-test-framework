@@ -10,7 +10,7 @@ import subprocess
 
 SOURCE = ".github/workflows/connector-protected-nginx-root-broker-caller.yml"
 TARGET = ".github/workflows/run-protected-nginx-root-broker.yml"
-APPROVED_SOURCE_SHA256 = "11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c"
+APPROVED_SOURCE_SHA256 = "1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0"
 MAX_BYTES = 256 * 1024
 
 

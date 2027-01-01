@@ -41,10 +41,10 @@ GO_MODULE_REQUIREMENT = re.compile(
 )
 PCRE2_SHA256 = "47fe8c99461250d42f89e6e8fdaeba9da057855d06eb7fc08d9ca03fd08d7bc7"
 PROTECTED_NGINX_BROKER_CALLER_WORKFLOW = "run-protected-nginx-root-broker.yml"
-PROTECTED_NGINX_BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
-PROTECTED_NGINX_BROKER_FRAMEWORK_SHA = "99a7985c1be92a2297b1b59208f64df6768f2cbf"
+PROTECTED_NGINX_BROKER_SHA = "1651a59a82f08d76aafc8e818828b052dab2485c"
+PROTECTED_NGINX_BROKER_FRAMEWORK_SHA = "dcc62efb5015d3d38032e925068a5f6e6445b3a2"
 PROTECTED_NGINX_BROKER_REUSABLE_REFERENCE = (
-    "Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@"
+    "Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@"
     + PROTECTED_NGINX_BROKER_SHA
 )
 PROJECT_VERSION_PINS = load_project_version_pins(ROOT)
@@ -53,7 +53,7 @@ WITH_CRS_NO_MRTS_MRTS_SHA = PROJECT_VERSION_PINS["mrts_sha"]
 PROTECTED_NGINX_BROKER_CALLER_MASTER_GATE_TERMS = frozenset(
     {
         "github.event_name == 'workflow_dispatch'",
-        "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+        "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'",
         "github.event.repository.fork == false",
         "github.ref == 'refs/heads/master'",
         "github.event.repository.default_branch == 'master'",
@@ -1419,7 +1419,7 @@ def protected_nginx_broker_caller_errors(text: str) -> list[str]:
     protected_calls = [
         line.strip()
         for line in text.splitlines()
-        if line.strip().startswith("uses: Easton97-Jens/ModSecurity-conector/.github/workflows/")
+        if line.strip().startswith("uses: Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/")
     ]
     if protected_calls != [
         f"uses: {PROTECTED_NGINX_BROKER_REUSABLE_REFERENCE}",
@@ -1809,7 +1809,7 @@ class CiSecurityWorkflowTest(unittest.TestCase):
                         )
                     continue
                 if reference.startswith(
-                    "Easton97-Jens/ModSecurity-conector/.github/workflows/"
+                    "Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/"
                 ):
                     self.assertEqual(path.name, PROTECTED_NGINX_BROKER_CALLER_WORKFLOW)
                     self.assertEqual(reference, PROTECTED_NGINX_BROKER_REUSABLE_REFERENCE)
@@ -2877,7 +2877,7 @@ jobs:
                 "",
             ),
             "wrong repository guard": (
-                "github.repository == 'Easton97-Jens/ModSecurity-conector'",
+                "github.repository == 'Easton97-Jens/ModSecurity-native-c-cpp'",
                 "github.repository == 'attacker/example'",
             ),
             "missing fork guard": (

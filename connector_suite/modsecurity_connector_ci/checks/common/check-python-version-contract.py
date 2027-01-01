@@ -101,8 +101,8 @@ CI_SECURITY_WORKFLOW_LINT_WORKFLOW = "ci-security-workflow-lint.yml"
 CI_SECURITY_CODEQL_WORKFLOW = "ci-security-codeql.yml"
 PROTECTED_NGINX_BROKER_CALLER_WORKFLOW = "run-protected-nginx-root-broker.yml"
 PROTECTED_NGINX_BROKER_REUSABLE_WORKFLOW = (
-    "Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@"
-    "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
+    "Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@"
+    "1651a59a82f08d76aafc8e818828b052dab2485c"
 )
 REUSABLE_FIVE_CONNECTORS_PROFILE_WORKFLOW = "reusable-five-connectors-profile.yml"
 JOB_LEVEL_REUSABLE_WORKFLOW_INVOCATION = "job-level reusable workflow invocation"
