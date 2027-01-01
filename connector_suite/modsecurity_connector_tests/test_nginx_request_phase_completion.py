@@ -28,6 +28,7 @@ PREAMBLE = r'''
 #include "msconnector/native_result.h"
 typedef unsigned char u_char;
 typedef long ngx_int_t;
+typedef unsigned long ngx_uint_t;
 typedef struct { int unused; } ngx_pool_t;
 typedef ngx_pool_t *ngx_http_modsecurity_pcre_pool_snapshot_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
@@ -35,7 +36,7 @@ typedef struct { void *log, *sockaddr, *local_sockaddr; ngx_str_t addr_text; } n
 typedef struct {
     ngx_connection_t *connection; ngx_pool_t *pool;
     ngx_str_t unparsed_uri, method_name, http_protocol; int http_version;
-    ngx_str_t request_line; const u_char *request_start; unsigned internal:1;
+    ngx_str_t request_line; const u_char *request_start; unsigned internal:1, post_action:1;
 } ngx_http_request_t;
 typedef struct { int error_class; } contract_t;
 typedef struct {

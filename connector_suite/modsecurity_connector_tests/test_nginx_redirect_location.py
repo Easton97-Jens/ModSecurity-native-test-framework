@@ -68,6 +68,7 @@ typedef struct {
     unsigned logged:1;
     void *modsec_transaction;
 } ngx_http_modsecurity_ctx_t;
+#define ngx_http_modsecurity_response_sent(r) ((r)->header_sent)
 typedef struct { char *url; int status; } ModSecurityIntervention;
 
 enum { NGX_HTTP_INTERNAL_SERVER_ERROR = 500 };

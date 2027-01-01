@@ -107,8 +107,11 @@ class NginxInterventionUrlOwnershipTests(unittest.TestCase):
 
     def test_redirect_helper_reports_failures_to_the_cleanup_wrapper(self) -> None:
         failed = "return ngx_http_modsecurity_redirect_failed(r, ctx);"
+        sent = "if (ngx_http_modsecurity_response_sent(r))"
+        if sent not in self.redirect:
+            sent = "if (r->header_sent)"
         expected_returns = {
-            "if (r->header_sent)": "return -1;",
+            sent: "return -1;",
             "if (location_value.len > NGX_MAX_SIZE_T_VALUE - 1U)": failed,
             "if (redirect_url[i] == '\\r' || redirect_url[i] == '\\n')": failed,
             "if (location_value.data == NULL)": failed,

@@ -56,7 +56,9 @@ typedef struct {
     ngx_str_t event_transaction_id;
     void *modsec_transaction;
     struct { uint64_t append_calls; size_t bytes_retained; unsigned zero_append:1; } request_body_evidence;
+    ngx_int_t ended_status;
 } ngx_http_modsecurity_ctx_t;
+#define ngx_http_modsecurity_response_sent(r) ((r)->header_sent)
 typedef struct { const char *method, *uri, *content_type; } ngx_http_modsecurity_event_request_metadata_t;
 typedef enum { MSCONNECTOR_NGINX_INTERVENTION_FAILURE, MSCONNECTOR_NGINX_INTERVENTION_BYPASS, MSCONNECTOR_NGINX_INTERVENTION_ACTIVE, MSCONNECTOR_NGINX_INTERVENTION_ALLOW } msconnector_nginx_intervention_disposition;
 enum { NGX_OK=0, NGX_ERROR=-1, NGX_AGAIN=-2, NGX_DONE=-4, NGX_DECLINED=-5, NGX_LOG_ERR=4, NGX_LOG_WARN=5, NGX_LOG_INFO=7, NGX_HTTP_REQUEST_URI_TOO_LARGE=414, NGX_INVALID_FILE=-1, NGX_HTTP_GATEWAY_TIME_OUT=504, NGX_HTTP_INTERNAL_SERVER_ERROR=500, NGX_HTTP_FORBIDDEN=403, NGX_HTTP_BAD_REQUEST=400, NGX_HTTP_REQUEST_ENTITY_TOO_LARGE=413 };

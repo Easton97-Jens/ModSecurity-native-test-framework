@@ -74,7 +74,9 @@ typedef struct {
     size_t request_body_bytes_seen;
     struct { size_t bytes_retained; } request_body_evidence;
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
+    ngx_int_t ended_status;
 } ngx_http_modsecurity_ctx_t;
+#define ngx_http_modsecurity_response_sent(r) ((r)->header_sent)
 typedef struct { const char *method, *uri, *content_type; }
     ngx_http_modsecurity_event_request_metadata_t;
 enum { NGX_OK = 0, NGX_ERROR = -1, NGX_AGAIN = -2, NGX_DONE = -4,
@@ -98,6 +100,9 @@ static void ngx_log_error(int level, void *log, int error, const char *format, .
 }
 static ngx_http_modsecurity_ctx_t *ngx_http_modsecurity_get_module_ctx(
     ngx_http_request_t *r) { (void)r; return present ? &context : NULL; }
+/* Only a request that NGINX runs the phases for again is ended there. */
+static inline ngx_int_t ngx_http_modsecurity_served_again(ngx_http_request_t *r,
+    const ngx_http_modsecurity_conf_t *mcf) { (void)r; (void)mcf; return NGX_DECLINED; }
 static ngx_http_core_loc_conf_t core_configuration;
 static ngx_int_t finalized, location_result;
 static int header_metrics;
