@@ -14,16 +14,16 @@ Parentdatei `.github/workflows/run-protected-nginx-root-broker.yml` projiziert
 exakt diese Bytes, ersetzt ausschließlich `workflow_call` durch
 `workflow_dispatch` und ergänzt Quellrevision/-hash als Kommentare. Beide
 geschützten Brokeraufrufe bleiben auf
-`8ae707d72f1a8acb25d239e55e28a73cbc7522b1`, das geschützte Framework auf
-`99a7985c1be92a2297b1b59208f64df6768f2cbf`. Diese geschützten Identitäten sind von
+`1651a59a82f08d76aafc8e818828b052dab2485c`, das geschützte Framework auf
+`dcc62efb5015d3d38032e925068a5f6e6445b3a2`. Diese geschützten Identitäten sind von
 der aktuellen Frameworkrevision zur Callergenerierung getrennt.
 
-Dieser Broker-Commit existiert nur im abgelösten Connector-Repository, deshalb
-kann der Caller im aktuellen nicht starten. Das Framework besitzt jetzt den
-Root-Job für das aktuelle Repository (siehe
-[Connector-Integration](../connector-integration.de.md)). Der Caller wird in einer
-späteren Änderung neu gepinnt, weil er einen Connector-Commit nennen muss, der
-diese Framework-Revision bereits auswählt.
+Der Broker-Commit ist ein Connector-Commit, dessen Gitlink und Broker-Einstieg beide
+diese geschützte Framework-Revision auswählen. Der Root-Job prüft dieses Paar vor
+jedem Build (siehe [Connector-Integration](../connector-integration.de.md)). Eine neue
+Broker-Version braucht deshalb zwei Schritte: zuerst einen Connector-Commit, der die
+Framework-Revision mit dem neuen Broker auswählt, dann einen Caller, der diesen Commit
+nennt.
 
 Aus Framework mit genehmigtem Interpreter, tatsächlichem Parentpfad und exakter
 Frameworkquellrevision:
@@ -37,7 +37,7 @@ Nur für eine autorisierte Projektionsaktualisierung `--sync` statt `--check`
 verwenden. Der Generator liest den festen regulären Blob dieses exakten
 Gitobjekts, keine veränderliche Quellkopie. Unbekannte Quellbytes, symbolische
 Revisionen und Symlinkziele werden zurückgewiesen. Der geprüfte Quell-SHA-256 ist
-`11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c`.
+`1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0`.
 Änderungen des Quellinhalts erfordern semantische Prüfung und reguläre Pflege
 des Quell-/Generatorvertrags; reine Prüfsummenanpassung reicht nicht.
 
@@ -64,8 +64,7 @@ env ON_DEMAND_TESTS=1 "$PYTHON" -m unittest -v modsecurity_connector_tests.test_
 Das eigenständige Framework-Modul prüft zwei Generatorfälle mit seinem eigenen exakten HEAD, auch bei flachen Checkouts. Die sieben Parent-Integrationschecks benötigen explizites CONNECTOR_ROOT, den Parent-Kandidatenprojektor und das unveränderliche Broker-Gitobjekt; fehlender Kontext scheitert vor Ausführung und wird nie übersprungen.
 
 Die Tests laden den Brokercode des Frameworks. Er akzeptiert nur den aktuellen
-Namen des Connector-Repositorys. Bis der Caller neu gepinnt ist, legen die Tests
-ihm den Caller deshalb mit diesem Namen vor.
+Namen des Connector-Repositorys.
 Sie belegen Annahme der echten Generierung und Ablehnung schwächerer Gates,
 Schreibberechtigungen sowie falscher/veränderlicher geschützter Pins. Zusätzlich
 vergleichen sie Frameworkgenerierung mit Parents typisierter Projektion und

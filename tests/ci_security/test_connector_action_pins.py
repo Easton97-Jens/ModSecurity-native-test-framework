@@ -263,6 +263,12 @@ class ConnectorActionPinsTests(unittest.TestCase):
             "2fbf70e6497ca8d7b11ff322b8ccc8a17216db95b3d085d1b254e53c2a9dc0d5",
             "054f91cb6cdc898a080ac79c905e8f503d62b901dba54993732245126ec839ac",
         )
+        reviewed[
+            ".github/workflows/connector-protected-nginx-root-broker-caller.yml"
+        ] = (
+            "11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c",
+            "1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0",
+        )
         reviewed[".github/workflows/connector-protected-nginx-exact-head.yml"] = (
             "69075c4982577e1142ac25b418daf067c25195bb45a1bea14743afbead277c76",
             "fa7f7da81c2991bb7fa97ab3d05fa91c535c7c60b42d2056c6223babbaf4046d",
