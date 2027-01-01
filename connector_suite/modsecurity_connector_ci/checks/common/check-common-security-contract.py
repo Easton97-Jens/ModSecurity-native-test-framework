@@ -116,8 +116,11 @@ for source in EVENT_JSON_SOURCES:
             errors.append(f"{source} writes forbidden body/payload JSON field {field}")
 
 integrity_api = (source_path('common/include/msconnector/integrity_event.h', root=ROOT)).read_text(errors="ignore") + (source_path('common/src/integrity_event.c', root=ROOT)).read_text(errors="ignore")
-if "non_crypto" not in integrity_api:
+hash_helpers = set(re.findall(r"\bmsconnector_\w*hash\w*(?=\()", integrity_api))
+if any("non_crypto" not in name for name in hash_helpers - {"msconnector_integrity_event_hash"}):
     errors.append("integrity API must name non-cryptographic hash helpers with non_crypto")
+if "do not authenticate event records" not in integrity_api:
+    errors.append("integrity API must state that its hashes do not authenticate event records")
 
 doc_text = "\n".join(
     path.read_text(errors="ignore")

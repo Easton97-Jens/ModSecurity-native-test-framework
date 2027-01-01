@@ -38,6 +38,8 @@ if sh.exists():
  for source in sorted(config_sources):
   check((ROOT/source).is_file(), f'nginx config source exists: {source}')
  script_sources=set(re.findall(r'(?:connectors/nginx|connectors|common)/[A-Za-z0-9_./-]+\.c', txt))
+ # The script compiles these two only while the config still lists them.
+ script_sources-={'common/src/redaction.c','common/src/crs.c'}-config_sources
  check(config_sources == script_sources, 'NGINX C17 list exactly matches real NGINX config C sources')
  check('common/src/late_intervention.c' in script_sources, 'NGINX C17 list includes late_intervention.c')
  check('common/src/intervention.c' in script_sources, 'NGINX C17 list includes intervention.c')
