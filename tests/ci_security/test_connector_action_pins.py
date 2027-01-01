@@ -267,9 +267,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
             "69075c4982577e1142ac25b418daf067c25195bb45a1bea14743afbead277c76",
             "fa7f7da81c2991bb7fa97ab3d05fa91c535c7c60b42d2056c6223babbaf4046d",
         )
-        reviewed[
-            ".github/workflows/connector-nginx-root-broker-historical.yml"
-        ] = (
+        reviewed[".github/workflows/connector-nginx-root-broker-historical.yml"] = (
             "d6c7dece672be6feae9fae12f04d6ae71bdc26146860b5a86683c37b9dc7a936",
             "817dac8ea40dfed747db51829b392173df1abb97dd39b1816d94315b2bb50295",
         )
