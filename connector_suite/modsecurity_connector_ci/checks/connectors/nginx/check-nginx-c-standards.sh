@@ -39,6 +39,10 @@ compile_profile() {
     *) echo "unknown profile $prof"; return 2 ;;
   esac
   files="connectors/nginx/src/ngx_http_modsecurity_module.c connectors/nginx/src/ngx_http_modsecurity_access.c connectors/nginx/src/ngx_http_modsecurity_header_filter.c connectors/nginx/src/ngx_http_modsecurity_body_filter.c connectors/nginx/src/ngx_http_modsecurity_log.c connectors/nginx/src/ngx_http_modsecurity_mapper.c connectors/profile_registry.c common/src/config.c common/src/config_parser.c common/src/directive_spec.c common/src/directive_adapter.c common/src/request_helpers.c common/src/response_helpers.c common/src/request_mapper_contract.c common/src/response_mapper_contract.c common/src/headers.c common/src/event.c common/src/transaction_state.c common/src/late_intervention.c common/src/event_jsonl.c common/src/json_escape.c common/src/rule_id.c common/src/log_sanitize.c common/src/resource_limits.c common/src/dos_guard.c common/src/error.c common/src/status.c common/src/body_policy.c common/src/intervention.c common/src/block_statuses.c common/src/http_status.c"
+  # Sources that only older Connector revisions still list in their config.
+  for f in common/src/redaction.c common/src/crs.c; do
+    if grep -F "\$MSCONNECTOR_COMMON_SRC/${f##*/}" "$ROOT/connectors/nginx/config" >/dev/null 2>&1; then files="$files $f"; fi
+  done
   for f in $files; do
     [ -f "$ROOT/$f" ] || { echo "FAIL: nginx_c_standards missing listed source: $f" >&2; return 1; }
     obj="$OUT/$(echo "$prof-$f" | tr '/.' '__').o"

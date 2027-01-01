@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Checks accept the Connector without unused Common code (2027-01-01)](CR-20270101-unused-common-code-checks.md)
 - [HAProxy self-tests use the HTX transaction interface (2027-01-01)](CR-20270101-haproxy-transaction-self-test.md)
 - [Version updaters use the current Framework name (2027-01-01)](CR-20270101-version-updater-repository-name.md)
 - [Checks for unused Common code removed (2026-12-31)](CR-20261231-drop-unused-common-checks.md)
