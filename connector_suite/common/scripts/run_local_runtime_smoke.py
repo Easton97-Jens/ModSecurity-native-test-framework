@@ -1329,22 +1329,6 @@ def http_status(
         return int(exc.code)
 
 
-def wait_for_proxy(url: str, process: subprocess.Popen[object], deadline: float, expected_status: int = 200) -> None:
-    last_error: Exception | None = None
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise RuntimeError(f"proxy exited early with code {process.returncode}")
-        try:
-            status = http_status(url)
-            if status == expected_status:
-                return
-            last_error = RuntimeError(f"proxy returned {status}, expected {expected_status}")
-        except Exception as exc:  # noqa: BLE001 - startup probes may fail many ways.
-            last_error = exc
-        time.sleep(0.2)
-    raise RuntimeError(f"proxy did not become ready: {last_error}")
-
-
 def wait_for_http_url(
     url: str,
     deadline: float,
@@ -2184,25 +2168,6 @@ def run_lighttpd_sidecar_smoke(
                 process.wait(timeout=5)
 
 
-@dataclass(frozen=True)
-class ProxyArtifacts:
-    """Private resources for one Envoy or Traefik loopback smoke."""
-
-    work_dir: Path
-    log_dir: Path
-    stdout_path: Path
-    stderr_path: Path
-    request_transcript_path: Path
-
-
-@dataclass(frozen=True)
-class ProxyProbe:
-    """The two HTTP results that prove the local proxy decision contract."""
-
-    allowed_status: int | None
-    blocked_status: int | None
-
-
 def normalize_smoke_options(args: argparse.Namespace, runtime_paths: RuntimeOutputPaths) -> RuntimeOutputPaths:
     args.modsecurity_ruleset = normalize_ruleset(args.modsecurity_ruleset)
     args.modsecurity_smoke_case = normalize_modsecurity_smoke_case(args.modsecurity_smoke_case)
@@ -2270,96 +2235,6 @@ def prepare_decision_backend(
         args.crs_smoke_case,
         args.modsecurity_smoke_case,
     )
-
-
-def proxy_artifacts(args: argparse.Namespace, runtime_paths: RuntimeOutputPaths) -> ProxyArtifacts:
-    return ProxyArtifacts(
-        work_dir=runtime_paths.config_root,
-        log_dir=runtime_paths.log_dir,
-        stdout_path=runtime_paths.log_dir / f"{args.connector}.stdout.log",
-        stderr_path=runtime_paths.log_dir / f"{args.connector}.stderr.log",
-        request_transcript_path=runtime_paths.log_dir / "request-body-request-transcript.jsonl",
-    )
-
-
-def proxy_probe_request(args: argparse.Namespace) -> tuple[dict[str, str], str, str, bytes | None, bool]:
-    if request_body_smoke_enabled(args):
-        return request_body_headers(), DEFAULT_BLOCKED_PATH, "POST", REQUEST_BODY_BLOCK_BODY, True
-    if args.decision_backend == "libmodsecurity" and args.modsecurity_ruleset == "crs":
-        return {}, crs_blocked_path(args), "GET", None, False
-    if args.decision_backend == "libmodsecurity":
-        return {"X-Modsec-Smoke": "block"}, DEFAULT_BLOCKED_PATH, "GET", None, False
-    return {"X-Msconnector-Block": "1"}, DEFAULT_BLOCKED_PATH, "GET", None, False
-
-
-def proxy_evidence(args: argparse.Namespace, decision_backend: object, probe: ProxyProbe) -> BackendEvidence:
-    evidence = collect_backend_evidence(decision_backend)
-    if args.modsecurity_ruleset == "crs" and args.crs_smoke_case == "secondary":
-        crs_rule_id, crs_rule_message = crs_detection_from_audit_log(
-            Path(namespace_value(args, "effective_audit_log_path", "")),
-            evidence.crs_rule_id,
-            evidence.crs_rule_message,
-        )
-        evidence = backend_evidence_with_crs_rules(evidence, crs_rule_id, crs_rule_message)
-    crs_verified = (
-        args.modsecurity_ruleset == "crs"
-        and probe.allowed_status == 200
-        and probe.blocked_status == 403
-        and evidence.modsecurity_backend_verified
-        and bool(evidence.crs_rule_id)
-    )
-    return backend_evidence_with_crs_verification(
-        evidence,
-        crs_verified and args.crs_smoke_case == "minimal",
-        crs_verified and args.crs_smoke_case == "secondary",
-    )
-
-
-def proxy_result_context(
-    args: argparse.Namespace, decision_log_path: Path | None, request_transcript_path: Path
-) -> dict[str, object]:
-    return {
-        "decision_log_path": str(decision_log_path) if decision_log_path is not None else "",
-        "audit_log_path": namespace_value(args, "effective_audit_log_path", ""),
-        "request_transcript_path": (
-            str(request_transcript_path) if request_body_smoke_enabled(args) else ""
-        ),
-    }
-
-
-def proxy_outcome(
-    args: argparse.Namespace,
-    decision_backend: object,
-    decision_log_path: Path | None,
-    artifacts: ProxyArtifacts,
-    probe: ProxyProbe,
-    evidence: BackendEvidence,
-) -> int:
-    context = proxy_result_context(args, decision_log_path, artifacts.request_transcript_path)
-    verified = probe.allowed_status == 200 and probe.blocked_status == 403
-    if args.decision_backend == "libmodsecurity":
-        verified = verified and evidence.modsecurity_backend_verified
-    if args.modsecurity_ruleset == "crs":
-        verified = verified and bool(evidence.crs_rule_id)
-    if verified:
-        write_result(args, smoke_result("PASS", 0, True, probe.allowed_status, probe.blocked_status, evidence, context=context))
-        return 0
-    backend_error = getattr(decision_backend, "last_error", None)
-    reason = f"{args.connector} local runtime smoke did not produce expected 200/403 statuses"
-    missing: tuple[str, ...] = ()
-    if args.decision_backend == "libmodsecurity" and not evidence.modsecurity_backend_verified:
-        reason = f"{args.connector} libmodsecurity smoke did not verify a rule-backed 403 intervention"
-        missing = ("libmodsecurity",) if backend_error else ()
-    if backend_error:
-        reason = f"{reason}: {backend_error}"
-    write_result(
-        args,
-        smoke_result(
-            "BLOCKED", 77, False, probe.allowed_status, probe.blocked_status, evidence,
-            skipped_reason=reason, missing=missing, context=context,
-        ),
-    )
-    return 77
 
 
 def stop_process(process: subprocess.Popen[object] | None) -> None:

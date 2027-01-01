@@ -45,10 +45,6 @@ MATRIX = {
 }
 
 
-def _variant_files(root: Path, relative: tuple[str, ...]) -> tuple[Path, ...]:
-    return tuple(root / path for path in relative)
-
-
 def _has_phase_coverage(text: str) -> bool:
     return any((
         all(f"P{phase}" in text for phase in range(1, 5)),

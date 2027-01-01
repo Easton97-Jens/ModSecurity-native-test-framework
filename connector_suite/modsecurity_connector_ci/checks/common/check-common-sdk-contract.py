@@ -284,7 +284,6 @@ event_jsonl_source = (source_path('common/src/event_jsonl.c', root=ROOT)).read_t
 if "msconnector_event_write_json_ex" not in event_jsonl_source or "request_body" in event_jsonl_source or "response_body" in event_jsonl_source:
     fail("event_jsonl writer must use event JSON and avoid body payload fields")
 decision_source = (source_path('common/src/decision.c', root=ROOT)).read_text(encoding="utf-8")
-error_source = (source_path('common/src/error.c', root=ROOT)).read_text(encoding="utf-8")
 rule_loader_source = (source_path('common/src/rule_loader.c', root=ROOT)).read_text(encoding="utf-8")
 engine_source = (source_path('common/src/modsecurity_engine.c', root=ROOT)).read_text(encoding="utf-8")
 transaction_id_source = (source_path('common/src/transaction_id.c', root=ROOT)).read_text(encoding="utf-8")

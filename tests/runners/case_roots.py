@@ -97,16 +97,6 @@ def infer_runner_scope(path: str | Path, extra_roots: Iterable[Path] | None = No
     return f"{scope}/connector-specific"
 
 
-def all_case_files(framework_root: Path, extra_roots: Iterable[Path] | None = None) -> list[Path]:
-    roots = unique_dirs([framework_root / "tests" / "cases", *(extra_roots or split_extra_case_roots())])
-    return [
-        path
-        for root in roots
-        if root.is_dir()
-        for path in sorted(root.rglob("*.yaml"))
-    ]
-
-
 def all_report_case_files(
     framework_root: Path,
     extra_roots: Iterable[Path] | None = None,

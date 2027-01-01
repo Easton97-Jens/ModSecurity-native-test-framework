@@ -123,15 +123,6 @@ def _trusted_binary(value: Path, runtime_root: Path, binary_root: Path | None) -
     return resolved, None
 
 
-def _parse_pair(value: str) -> tuple[str, str]:
-    if "=" not in value:
-        raise argparse.ArgumentTypeError("expected NAME=VALUE")
-    name, expected = value.split("=", 1)
-    if not name or not expected:
-        raise argparse.ArgumentTypeError("expected non-empty NAME=VALUE")
-    return name, expected
-
-
 def _bounded_timeout(value: str) -> float:
     try:
         timeout = float(value)

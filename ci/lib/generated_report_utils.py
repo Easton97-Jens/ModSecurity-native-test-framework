@@ -262,10 +262,6 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def _as_posix(path: Path | str) -> str:
-    return str(Path(path))
-
-
 def git_sha(root: Path | str | None) -> str:
     if root is None:
         return "unknown"

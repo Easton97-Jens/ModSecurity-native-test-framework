@@ -12,7 +12,6 @@ from modsecurity_test_framework.connector_context import connector_root
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 from collections import defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 import json
 import re
@@ -46,25 +45,18 @@ REMOTE_RULE_EFFECT = "Policy A rejects remote-rule configuration before a rule l
 REMOTE_RULE_INHERITANCE = "No remote value can be inherited or merged because every use is rejected."
 REMOTE_RULE_MERGE_BEHAVIOR = "No remote value can be merged because every use is rejected before rule loading."
 NGINX_CONFIGURATION_CONTEXTS = "NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location)"
-DEFAULT_SOURCE_COMPATIBILITY_EXAMPLE = "compatibility example"
-NOT_APPLICABLE = "not applicable"
-LIGHTTPD_SIDECAR_CONFIGURATION = "examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf"
-LIGHTTPD_SIDECAR_VALIDATION = "Validate as ordinary lighttpd proxy configuration."
 LIGHTTPD_SERVER_SCOPE = "T_CONFIG_SCOPE_SERVER"
 VALUE_TYPE_LIGHTTPD_BOOLEAN = "lighttpd boolean"
 ALLOWED_VALUES_LIGHTTPD_BOOLEAN = "lighttpd boolean values; examples use enable/disable"
 DEFAULT_SOURCE_LIGHTTPD_PLUGIN_DATA = "ck_calloc plugin_data allocation and default config"
 LIGHTTPD_DEFAULTS_ONLY_INHERITANCE = "Only defaults are loaded; the module has no request-time conditional patch path."
 LIGHTTPD_DEFAULTS_MERGE = "config_plugin_values_init populates defaults; no documented per-request merge."
-LIGHTTPD_STOCK_STARTUP_CONTEXT = "Stock lighttpd sidecar startup"
-LIGHTTPD_STOCK_STARTUP_MERGE = "One startup value; no request-time override."
 ALLOWED_VALUES_COMMON_BOOLEAN = "on | off | true | false | 1 | 0 | yes | no"
 DEFAULT_SOURCE_COMMON_APPLY_DEFAULTS = "common/src/config.c:msconnector_config_apply_defaults"
 DEFAULT_SOURCE_RUNTIME_PARSER = "runtime parser has no default"
 ALLOWED_VALUES_HEADER_NAME = "non-empty HTTP header name"
 DEFAULT_SOURCE_RUNTIME_DEFAULTS = "common/runtime/msconnector_runtime.c:runtime_defaults"
 ALLOWED_VALUES_BODY_MODE = "none | buffered | streaming"
-ALLOWED_VALUES_RESPONSE_COMPANION = "none | native-htx"
 VALUE_TYPE_POSITIVE_DECIMAL_BYTES = "positive decimal bytes"
 DEFAULT_SOURCE_DEFAULT_BLOCK_STATUS = "common/include/msconnector/block_statuses.h:MSCONNECTOR_DEFAULT_BLOCK_STATUS"
 DEFAULT_SOURCE_DEFAULT_ERROR_STATUS = "common/include/msconnector/block_statuses.h:MSCONNECTOR_DEFAULT_ERROR_STATUS"
@@ -73,13 +65,7 @@ DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH = "common/include/msconnector/limits.h:MSC
 DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH = "common/include/msconnector/limits.h:MSCONNECTOR_MAX_HEADER_VALUE_LENGTH"
 DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES = "common/include/msconnector/limits.h:MSCONNECTOR_MAX_TOTAL_HEADER_BYTES"
 DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES = "common/include/msconnector/limits.h:MSCONNECTOR_MAX_EVENT_JSON_BYTES"
-DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY"
-DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY"
-DEFAULT_SOURCE_RESPONSE_COMPANION_TTL = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS"
-VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS = "positive decimal milliseconds"
 VALUE_TYPE_POSITIVE_DECIMAL_COUNT = "positive decimal count"
-ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT = "1 through 1024"
-ALLOWED_VALUES_RESPONSE_COMPANION_TTL = "1000 through 600000"
 ALLOWED_VALUES_RULE_ENGINE = "On | Off | DetectionOnly"
 DEFAULT_NO_EXAMPLE = "No default is inferred from examples."
 ALLOWED_VALUES_TITLE_CASE_ON_OFF = "On | Off"
@@ -90,15 +76,6 @@ VALIDATE_APACHE = "apachectl -t"
 VALIDATE_NGINX = "nginx -t"
 VALIDATE_HAPROXY = "haproxy -c -f <config>"
 VALIDATE_LIGHTTPD = "lighttpd -tt -f <config>"
-COMPATIBILITY_PATH_PREFIX = "compatibility."
-ALLOWED_VALUES_MATERIALIZED_PORT = "materializer-validated decimal port 1..65535"
-ALLOWED_VALUES_SELECTED_DURATION = "non-negative duration; selected value is 0.2s"
-ALLOWED_VALUES_BODY_SEND_MODE = "NONE | STREAMED | BUFFERED | BUFFERED_PARTIAL | FULL_DUPLEX_STREAMED | GRPC"
-ALLOWED_VALUES_HEADER_SEND_MODE = "DEFAULT | SEND | SKIP"
-ALLOWED_VALUES_TRUE_FALSE = "true | false"
-DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE = "compatibility template"
-MANAGEMENT_PLANE_PHASE = "Management-plane only; independent of P1–P4 transaction processing."
-NOT_PART_OF_NATIVE_MIDDLEWARE = "not part of native middleware"
 LAYER_HOST_CONNECTOR = "Host / Connector"
 MARKDOWN_THREE_COLUMN_SEPARATOR = "| --- | --- | --- |"
 MARKDOWN_OPTION_HEADER = "| Option | Layer | Type | Required | Default | Context | Short description |"
@@ -109,9 +86,6 @@ APACHE_RULE_EXPRESSION = 'SecRule RESPONSE_BODY "@contains response-attack" \\'
 APACHE_RULE_ACTIONS = '    "id:1100301,phase:4,deny,log,status:403"'
 MARKDOWN_APACHE_FENCE = "```apache"
 HAPROXY_FILTER_NAME = "modsecurity-htx"
-VALUE_TYPE_BOOLEAN = "boolean"
-VALUE_TYPE_ENUM = "enum"
-VALUE_TYPE_PATH = "path"
 NGINX_DIRECTIVE_SYNTAX = {
     "modsecurity": "modsecurity on | off;",
     "modsecurity_use_error_log": "modsecurity_use_error_log on | off;",
@@ -120,29 +94,8 @@ NGINX_DIRECTIVE_SYNTAX = {
 }
 
 
-@dataclass(frozen=True)
-class StackEntry:
-    indent: int
-    path: str
-    kind: str
-
-
-YAML_BARE_KEY_RE = re.compile(r"[A-Za-z_@][A-Za-z0-9_@-]*\Z")
-
-
 def _read(root: Path, relative: str) -> str:
     return (root / relative).read_text(encoding="utf-8")
-
-
-def _line_of(root: Path, relative: str, needle: str) -> int:
-    for number, line in enumerate(_read(root, relative).splitlines(), 1):
-        if needle in line:
-            return number
-    return 1
-
-
-def _source(relative: str, symbol: str) -> str:
-    return f"{relative}:{symbol}"
 
 
 def _slug(value: str) -> str:
@@ -619,46 +572,6 @@ def extract_nginx(root: Path) -> list[dict[str, Any]]:
     return result
 
 
-def _haproxy_spop_option_details(
-    key: str, companion_keys: set[str]
-) -> tuple[str, str, str, str, str]:
-    value_type = "string/path"
-    allowed = "parser-supported compatibility value"
-    if key in {"port", "expected-status", "response-body-timeout", "spoe-timeout", "worker-count", "max-transactions", "response-companion-uid", "response-companion-gid"}:
-        value_type, allowed = "integer", "decimal integer"
-    elif key in {"debug", "enable-response-headers", "response-phases"}:
-        value_type, allowed = VALUE_TYPE_BOOLEAN, "on/off-style compatibility boolean"
-    elif key in {"mode", "fail-mode", "runtime-mode"}:
-        value_type = "compatibility policy string"
-    elif key == "response-companion":
-        value_type, allowed = VALUE_TYPE_ENUM, ALLOWED_VALUES_RESPONSE_COMPANION
-    elif key == "response-companion-socket":
-        value_type, allowed = VALUE_TYPE_PATH, "private UNIX-domain socket path"
-    effect = "SPOP compatibility-agent configuration; it is not a native HTX filter option."
-    if key in {"response-body-timeout", "response-phases", "enable-response-headers"}:
-        effect = "Compatibility response control. The selected SPOE messages do not supply a response body, so this is not native P4 support."
-    if key in companion_keys:
-        effect = "SPOP owner configuration for the required native-HTX MRC1 response companion. native-htx publishes one bounded opaque handle for HTX P3/P4 processing."
-    phase_relevance = "Compatibility request/response-header path only; no native response-body lifecycle claim."
-    security_relevance = "Compatibility logs, ports, rules, and fail policy require operator review; do not promote this path to the selected native core."
-    if key in companion_keys:
-        phase_relevance = "native-htx is the required P3/P4 companion for the logical HAProxy SPOE/SPOP profile; none rejects response-phase activation because raw SPOE/SPOP has no response EOS."
-        security_relevance = "The companion must use an explicit private UDS socket, matching service UID/GID, bounded protocol frames, and fail-closed opaque-handle correlation."
-    if key == "spoe-timeout":
-        allowed = "positive decimal milliseconds, 1..60000"
-        effect = "Bounds each SPOE/SPOP engine transaction; zero, negative, malformed, and over-limit values fail configuration parsing."
-    elif key == "worker-count":
-        allowed = "decimal integer, 2..64; worker-count * max-transactions <= 65536"
-        effect = "Bounds isolated concurrent SPOE/SPOP peer handlers; at least two workers keep a slow handshake from monopolising the accept loop."
-    elif key == "max-transactions":
-        allowed = "decimal integer, 1..4096; worker-count * max-transactions <= 65536"
-        effect = "Bounds transaction slots admitted by the SPOE/SPOP compatibility agent, including the combined worker/transaction cap."
-    elif key == "response-body-timeout":
-        allowed = "unsigned decimal milliseconds, 0..60000; must be 0 with response-companion=none"
-        effect = "Compatibility response control timeout; raw SPOE/SPOP does not carry a response body, so it is not a native P4 stream-idle limit."
-    return value_type, allowed, effect, phase_relevance, security_relevance
-
-
 def extract_haproxy(root: Path) -> list[dict[str, Any]]:
     source = "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c"
     text = _read(root, source)
@@ -788,61 +701,6 @@ def extract_lighttpd(root: Path) -> list[dict[str, Any]]:
     return values
 
 
-def extract_lighttpd_spool_directory(root: Path) -> dict[str, Any]:
-    source = "connectors/lighttpd/stock_sidecar/stock_sidecar.c"
-    text = _read(root, source)
-    registration = 'strcmp(argv[i], "--spool-directory") == 0) options->spool_directory = argv[i + 1U]'
-    if registration not in text or "sidecar_prepare_spool_directory(&options)" not in text:
-        raise ValueError("stock lighttpd spool-directory parser or startup wiring changed")
-    return _option(
-        "lighttpd", "--spool-directory", "runtime_cli_flag", source,
-        "sidecar_parse_args / sidecar_prepare_spool_directory",
-        syntax="--spool-directory /var/lib/msconnector/lighttpd-stock/safe", value_type="path",
-        allowed_values="existing canonical writable directory, effective-UID-owned and mode 0700",
-        default="validated private parent of --config", default_source="sidecar_prepare_spool_directory", required=False,
-        contexts=LIGHTTPD_STOCK_STARTUP_CONTEXT, inheritance=NOT_APPLICABLE,
-        merge_behavior=LIGHTTPD_STOCK_STARTUP_MERGE,
-        validation="Startup validates ancestors, pins no-follow directory descriptors and probes file creation; unsuitable storage requires an explicit private directory.",
-        phase_relevance="P2 request ingestion and replay after native allow.",
-        security_relevance="Request files are exclusively created as 0600 beneath the pinned private directory and immediately unlinked; no environment or public temporary-directory fallback.",
-        runtime_effect="Selects disk spool storage with bounded IO buffers; it sets no total-body limit or engine action.",
-        example_file="examples/lighttpd/stock/safe/stock-sidecar.args", example_value="--spool-directory /var/lib/msconnector/lighttpd-stock/safe",
-        description="Optional private request-spool directory; supply it when the configuration parent cannot provide suitable storage.",
-    )
-
-
-def extract_lighttpd_spool_resources(root: Path) -> list[dict[str, Any]]:
-    source = "connectors/lighttpd/stock_sidecar/stock_sidecar.c"
-    text = _read(root, source)
-    options = []
-    definitions = (
-        ("--spool-capacity-bytes", "spool_capacity_bytes", "SIDECAR_DEFAULT_SPOOL_CAPACITY",
-         "Aggregate technical capacity of live request spools, including block rounding."),
-        ("--spool-free-reserve-bytes", "spool_free_reserve_bytes", "SIDECAR_DEFAULT_SPOOL_FREE_RESERVE",
-         "Free filesystem space retained when admitting and preallocating a request spool."),
-    )
-    for flag, field, macro, description in definitions:
-        default = re.search(rf"#define {macro} \((\d+)U \* 1024U \* 1024U\)", text)
-        if default is None or f'strcmp(argv[i], "{flag}") == 0' not in text or f"options->{field} = {macro}" not in text:
-            raise ValueError(f"stock lighttpd {flag} parser or default wiring changed")
-        value = str(int(default.group(1)) * 1024 * 1024)
-        options.append(_option(
-            "lighttpd", flag, "runtime_cli_flag", source, "sidecar_parse_args / sidecar_admit_request_spool",
-            syntax=f"{flag} {value}", value_type="integer",
-            allowed_values="positive decimal byte count representable by size_t",
-            default=value, default_source=macro, required=False,
-            contexts=LIGHTTPD_STOCK_STARTUP_CONTEXT, inheritance=NOT_APPLICABLE,
-            merge_behavior=LIGHTTPD_STOCK_STARTUP_MERGE,
-            validation="Checked block rounding, aggregate reservations and available-space checks precede real disk allocation; admission failures return HTTP 503.",
-            phase_relevance="Before native request-body ingestion; reservations remain until descriptor cleanup.",
-            security_relevance="Technical storage admission is separate from engine inspection limits. Dedicated filesystems or quotas isolate unrelated writers; synchronous filesystem calls cannot be cancelled by socket deadlines.",
-            runtime_effect=description,
-            example_file="examples/lighttpd/stock/safe/stock-sidecar.args", example_value=f"{flag} {value}",
-            description=description,
-        ))
-    return options
-
-
 COMMON_DETAILS: dict[str, dict[str, str]] = {
     "enabled": ("boolean", ALLOWED_VALUES_COMMON_BOOLEAN, VALUE_OFF, DEFAULT_SOURCE_COMMON_APPLY_DEFAULTS, "Enables the Common Runtime; enabled runtime requires an inline or local-file rule source."),
     "use_error_log": ("boolean", ALLOWED_VALUES_COMMON_BOOLEAN, "on", DEFAULT_SOURCE_USE_ERROR_LOG, "Stores the Common logging preference. A connector must consume it before a host logging effect can be claimed."),
@@ -865,31 +723,11 @@ COMMON_DETAILS: dict[str, dict[str, str]] = {
     "max_header_value_size": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "8192", DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH, "Bounds each header-value size."),
     "max_total_header_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "65536", DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES, "Bounds total header bytes."),
     "max_event_json_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "16384", DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES, "Bounds serialized metadata event size."),
-    "response_companion_pending_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "64", DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT, "Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services."),
-    "response_companion_total_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "128", DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT, "Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services."),
-    "response_companion_ttl": (VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS, ALLOWED_VALUES_RESPONSE_COMPANION_TTL, "30000", DEFAULT_SOURCE_RESPONSE_COMPANION_TTL, "Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable."),
 }
 
 
 # Keys that a Parent parser introduces together. A Parent revision before
 # them has none of the group; a parser with only part of a group is drift.
-COMMON_RESPONSE_COMPANION_KEYS = frozenset({
-    "response_companion_pending_limit", "response_companion_total_limit", "response_companion_ttl",
-})
-COMMON_KEY_GROUPS_INTRODUCED_TOGETHER: tuple[frozenset[str], ...] = (COMMON_RESPONSE_COMPANION_KEYS,)
-
-# Header constants that own the response-companion bounds and defaults; they
-# are checked whenever the parser accepts the response_companion_* keys.
-COMMON_RESPONSE_COMPANION_HEADER = "common/runtime/msconnector_runtime.h"
-COMMON_RESPONSE_COMPANION_HEADER_PATTERNS = (
-    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY\s*\\?\s*MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY\b",
-    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY\s+128U\b",
-    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY\s+1024U\b",
-    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS\s+30000U\b",
-    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS\s+1000U\b",
-    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS\s+600000U\b",
-)
-COMMON_RESPONSE_COMPANION_CONTRACT_TOKEN = "#define MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY 64U"
 
 
 COMMON_LIMIT_MACROS = {
@@ -929,15 +767,6 @@ COMMON_REMOTE_OPTION_OVERRIDE: dict[str, Any] = {
 }
 
 
-RESPONSE_COMPANION_PHASE_RELEVANCE = (
-    "Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction."
-)
-RESPONSE_COMPANION_LIMIT_SECURITY = (
-    "The hard cap of 1024 bounds registry storage; a handoff beyond a limit is rejected, counted and logged "
-    "without a transaction identifier."
-)
-
-
 COMMON_OPTION_OVERRIDES: dict[str, dict[str, Any]] = {
     "enabled": {
         "security_relevance": (
@@ -972,30 +801,6 @@ COMMON_OPTION_OVERRIDES: dict[str, dict[str, Any]] = {
         "validation": "Runtime configuration rejects zero, non-decimal values, and values above the 16384-byte hard cap.",
         "security_relevance": "The 16384-byte hard cap bounds a metadata-only event record before JSONL serialization.",
     },
-    "response_companion_pending_limit": {
-        "validation": (
-            "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, "
-            "and a pending limit above response_companion_total_limit."
-        ),
-        "phase_relevance": RESPONSE_COMPANION_PHASE_RELEVANCE,
-        "security_relevance": RESPONSE_COMPANION_LIMIT_SECURITY,
-    },
-    "response_companion_total_limit": {
-        "validation": (
-            "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, "
-            "and a total limit below response_companion_pending_limit."
-        ),
-        "phase_relevance": RESPONSE_COMPANION_PHASE_RELEVANCE,
-        "security_relevance": RESPONSE_COMPANION_LIMIT_SECURITY,
-    },
-    "response_companion_ttl": {
-        "validation": "Runtime configuration rejects non-decimal values and values outside 1000 through 600000 milliseconds.",
-        "phase_relevance": RESPONSE_COMPANION_PHASE_RELEVANCE,
-        "security_relevance": (
-            "Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that "
-            "memory and its registry entry longer."
-        ),
-    },
 }
 
 
@@ -1017,9 +822,6 @@ def common_runtime_parser_keys(text: str) -> list[str]:
     keys = re.findall(r'strcmp\(key, "([a-z0-9_]+)"\)', text)
     keys = list(dict.fromkeys(keys))
     missing = set(COMMON_DETAILS) - set(keys)
-    for group in COMMON_KEY_GROUPS_INTRODUCED_TOGETHER:
-        if group <= missing:
-            missing -= group
     unexpected = set(keys) - set(COMMON_DETAILS)
     if missing or unexpected:
         raise ValueError(f"Common Runtime parser/schema drift: missing={sorted(missing)}, unexpected={sorted(unexpected)}")
@@ -1056,25 +858,11 @@ def common_runtime_option(name: str, source: str) -> dict[str, Any]:
     return option
 
 
-def assert_response_companion_constants(root: Path) -> None:
-    """Reject drift in the header constants behind the response_companion_* rows."""
-    header = _read(root, COMMON_RESPONSE_COMPANION_HEADER)
-    for pattern in COMMON_RESPONSE_COMPANION_HEADER_PATTERNS:
-        if re.search(pattern, header) is None:
-            raise ValueError(f"response companion source constant changed: expected /{pattern}/")
-    if COMMON_RESPONSE_COMPANION_CONTRACT_TOKEN not in _read(root, "common/include/msconnector/transaction_contract.h"):
-        raise ValueError(
-            f"response companion source constant changed: expected {COMMON_RESPONSE_COMPANION_CONTRACT_TOKEN!r}"
-        )
-
-
 def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
     # This is a parser-branch extractor, not a scan of a documentation list.
     # The runtime is one file or a main file with modules; both expand to the
     # same text, so the parser branches keep their original order.
     keys = common_runtime_parser_keys(read_common_runtime(root))
-    if COMMON_RESPONSE_COMPANION_KEYS <= set(keys):
-        assert_response_companion_constants(root)
     profile_keys = common_runtime_profile_keys(root)
     undocumented_profile_keys = profile_keys - set(COMMON_DETAILS)
     if undocumented_profile_keys:
@@ -1278,234 +1066,6 @@ def extract_host_example_fields(root: Path, existing: Iterable[dict[str, Any]]) 
     return result
 
 
-def _yaml_content(raw: str) -> tuple[int, str] | None:
-    if not raw.strip() or raw.lstrip().startswith("#"):
-        return None
-    return len(raw) - len(raw.lstrip(" ")), raw.strip()
-
-
-def _prepare_yaml_stack(stack: list[StackEntry], indent: int, list_item: bool) -> None:
-    if list_item:
-        while stack and (stack[-1].indent > indent or (stack[-1].indent == indent and stack[-1].kind == "item")):
-            stack.pop()
-        parent = stack[-1].path if stack else ""
-        stack.append(StackEntry(indent, f"{parent}[]" if parent else "[]", "item"))
-        return
-    while stack and stack[-1].indent >= indent:
-        stack.pop()
-
-
-def _yaml_mapping_entry(body: str) -> tuple[str, str] | None:
-    separator = body.find(":")
-    if separator < 0:
-        return None
-    raw_key = body[:separator].strip()
-    if raw_key.startswith('"') and raw_key.endswith('"'):
-        return raw_key[1:-1], body[separator + 1:].strip()
-    if YAML_BARE_KEY_RE.fullmatch(raw_key):
-        return raw_key, body[separator + 1:].strip()
-    return None
-
-
-def _yaml_body_after_list_marker(body: str, list_item: bool) -> str:
-    return body[2:].strip() if list_item else body
-
-
-def _append_yaml_scalar_item(
-    result: list[tuple[str, str]], stack: list[StackEntry], body: str, list_item: bool,
-) -> None:
-    if list_item:
-        result.append((stack[-1].path, body))
-
-
-def _append_inline_yaml_fields(result: list[tuple[str, str]], field: str, value: str) -> None:
-    # The checked-in compatibility templates use small inline mappings and
-    # lists (for example socket_address and entryPoints).  Keep their nested
-    # fields in the inventory instead of hiding them in one scalar.
-    if value.startswith("{") and value.endswith("}"):
-        for inline_key, inline_value in re.findall(r"([A-Za-z_@][A-Za-z0-9_@-]*)\s*:\s*([^,}]+)", value[1:-1]):
-            result.append((f"{field}.{inline_key}", inline_value.strip()))
-    elif value.startswith("[") and value.endswith("]") and value != "[]":
-        for inline_value in value[1:-1].split(","):
-            result.append((f"{field}[]", inline_value.strip()))
-
-
-def extract_yaml_fields(path: Path) -> list[tuple[str, str]]:
-    """Extract YAML mapping paths using indentation and list structure.
-
-    It is intentionally limited to the checked-in, simple YAML templates.  It
-    distinguishes list items from mapping keys instead of treating YAML as a
-    bag of words, which lets the checker catch nesting drift in the examples.
-    """
-    result: list[tuple[str, str]] = []
-    stack: list[StackEntry] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        parsed_line = _yaml_content(raw)
-        if parsed_line is None:
-            continue
-        indent, body = parsed_line
-        list_item = body.startswith("- ")
-        _prepare_yaml_stack(stack, indent, list_item)
-        body = _yaml_body_after_list_marker(body, list_item)
-        if not body:
-            continue
-        mapping = _yaml_mapping_entry(body)
-        if mapping is None:
-            _append_yaml_scalar_item(result, stack, body, list_item)
-            continue
-        key, value = mapping
-        parent = stack[-1].path if stack else ""
-        field = f"{parent}.{key}" if parent else key
-        result.append((field, value))
-        _append_inline_yaml_fields(result, field, value)
-        if not value or value in {"{}", "[]"}:
-            stack.append(StackEntry(indent, field, "mapping"))
-    return result
-
-
-def extract_yaml_paths(path: Path) -> list[str]:
-    return list(dict.fromkeys(field for field, _ in extract_yaml_fields(path)))
-
-
-def extract_yaml_example_values(path: Path) -> dict[str, str]:
-    values: dict[str, list[str]] = defaultdict(list)
-    for field, value in extract_yaml_fields(path):
-        if value:
-            values[field].append(value)
-    return {field: ", ".join(dict.fromkeys(field_values)) for field, field_values in values.items()}
-
-
-def _yaml_detail(
-    value_type: str,
-    allowed_values: str,
-    default: str,
-    runtime_effect: str,
-    security_relevance: str,
-    phase_relevance: str,
-    *,
-    default_source: str,
-) -> dict[str, str]:
-    """Return the source-scoped metadata for one concrete YAML path.
-
-    YAML is only a serialization layer here.  A bare ``YAML field`` type or an
-    "explicit YAML value" pseudo-default would hide whether a setting is a
-    listener, route, ext_proc visibility control, or local-plugin control.
-    Host YAML options use closed path metadata below.  A new path in
-    either selected example fails extraction until it has a real description.
-    """
-    return {
-        "value_type": value_type,
-        "allowed_values": allowed_values,
-        "default": default,
-        "runtime_effect": runtime_effect,
-        "security_relevance": security_relevance,
-        "phase_relevance": phase_relevance,
-        "default_source": default_source,
-    }
-
-
-def _selected_template_default(subject: str, selected: str) -> str:
-    """State a non-invented default when the repository owns no host default."""
-    return (
-        f"No connector-owned {subject} default is declared; the selected template "
-        f"sets {selected}."
-    )
-
-
-def _without_compatibility_prefix(path: str) -> str:
-    """Recover the real host path from an inventory-only compatibility name."""
-    if not path.startswith(COMPATIBILITY_PATH_PREFIX):
-        return path
-    _, _, remaining = path.partition(".")
-    _, _, remaining = remaining.partition(".")
-    return remaining
-
-
-
-
-def _selected_direction(path: str, request: str, response: str) -> str:
-    return request if "request_" in path else response
-
-
-def _listener_address_visibility(example_value: str) -> str:
-    if example_value in {"127.0.0.1", "::1"}:
-        return "The selected value is loopback-only."
-    return "A wildcard or public value exposes the listener before ext_proc policy can run."
-
-
-def _route_mapping_metadata(path: str) -> tuple[str, str]:
-    if path.endswith("match"):
-        return "RouteMatch mapping", "Groups the prefix matcher for the selected route."
-    return "RouteAction mapping", "Groups the cluster action selected after the route match."
-
-
-def _yaml_option(connector: str, path: str, source_file: str, example_file: str, validation: str, example_value: str = "") -> dict[str, Any]:
-    detail = _yaml_detail(
-        "YAML field",
-        "explicit YAML value in the selected example",
-        "No connector default; the host API validates the explicit example value.",
-        "Selects host listener, routing, filter, service, or logging setup from the checked-in example.",
-        "Keep listener, upstream, and administrative endpoints private unless an explicit deployment design authorizes exposure.",
-        "See runtime effect; ext_proc processing_mode and native middleware fields determine lifecycle visibility.",
-        default_source="selected template and connector validation code where stated",
-    )
-    source_symbol = f"YAML path {path}"
-    return _option(
-        connector, path, "host_connector_yaml", source_file, source_symbol,
-        syntax=f"{path}: <value>", value_type=detail["value_type"], allowed_values=detail["allowed_values"], default=detail["default"],
-        default_source=detail["default_source"], required=False,
-        contexts="The YAML object path shown in the selected example.", inheritance="Host YAML/API defined; not a Common Runtime merge setting.",
-        merge_behavior="Host YAML/API defined; checked-in static and dynamic configurations are separate layers.", validation=validation,
-        phase_relevance=detail["phase_relevance"], security_relevance=detail["security_relevance"], runtime_effect=detail["runtime_effect"],
-        example_file=example_file, description=detail["runtime_effect"], example_value=example_value,
-    )
-
-
-def _compatibility_yaml_options(
-    root: Path,
-    connector: str,
-    source_file: str,
-    compatibility_name: str,
-    validation: str,
-    *,
-    deprecated_fragment: str = "",
-) -> list[dict[str, Any]]:
-    """Render every mapping path in a compatibility YAML separately.
-
-    The prefix prevents a compatibility key from being mistaken for the
-    identically named selected native configuration key in the inventory.
-    """
-    result: list[dict[str, Any]] = []
-    example_values = extract_yaml_example_values(root / source_file)
-    for path in extract_yaml_paths(root / source_file):
-        option = _yaml_option(connector, f"{COMPATIBILITY_PATH_PREFIX}{compatibility_name}.{path}", source_file, source_file, validation, example_values.get(path, ""))
-        option["source_symbol"] = f"compatibility YAML path {path}"
-        option["configuration_layer"] = "compatibility"
-        option["compatibility_only"] = True
-        option["deprecated"] = bool(deprecated_fragment and deprecated_fragment in path)
-        selected_mode = "UDS middleware"
-        selected_value = option["example_value"] or "the compatibility mapping shown in this file"
-        option["default"] = (
-            f"Absent from the selected native {selected_mode} configuration. The repository declares no connector-owned "
-            f"compatibility default for this field; this compatibility template configures {selected_value}."
-        )
-        option["default_source"] = "compatibility template; selected/native classification"
-        option["contexts"] = f"Compatibility YAML path only ({compatibility_name})"
-        option["inheritance"] = "Compatibility-host API behavior; not native connector inheritance."
-        option["merge_behavior"] = "Compatibility-host API behavior; not selected native configuration merge."
-        compatibility_phase = "Compatibility classification: do not infer selected native P3 response-header or P4 response-body coverage."
-        option["phase_relevance"] = f"{option['phase_relevance']} {compatibility_phase}"
-        option["security_relevance"] = (
-            f"{option['security_relevance']} Compatibility-only: do not promote this setting as selected native full-lifecycle configuration."
-        )
-        option["runtime_effect"] = (
-            f"{option['runtime_effect']} Compatibility-only host/service setup outside the selected native core path."
-        )
-        option["description"] = option["runtime_effect"]
-        result.append(option)
-    return result
-
-
 def _assert_common_source_defaults(root: Path) -> None:
     """Reject drift in the C constants that own shared documentation defaults."""
     options_header = _read(root, "common/include/msconnector/options.h")
@@ -1540,21 +1100,14 @@ def _assert_documented_defaults(by_key: dict[tuple[str, str], str]) -> None:
         ("common", "max_header_count"): "256", ("common", "max_header_name_size"): "256",
         ("common", "max_header_value_size"): "8192", ("common", "max_total_header_bytes"): "65536",
         ("common", "max_event_json_bytes"): "16384",
-        ("common", "response_companion_pending_limit"): "64",
-        ("common", "response_companion_total_limit"): "128",
-        ("common", "response_companion_ttl"): "30000",
         ("apache", "modsecurity"): VALUE_OFF, ("apache", "modsecurity_use_error_log"): "on",
         ("apache", "modsecurity_phase4_mode"): VALUE_OFF,
         ("nginx", "modsecurity"): VALUE_OFF, ("nginx", "modsecurity_use_error_log"): "on",
         ("nginx", "modsecurity_phase4_mode"): VALUE_OFF,
         ("haproxy", "phase4-mode"): VALUE_OFF,
     }
-    optional_common_keys = frozenset().union(*COMMON_KEY_GROUPS_INTRODUCED_TOGETHER)
     for key, expected in expected_defaults.items():
         actual = by_key.get(key)
-        if actual is None and key[0] == "common" and key[1] in optional_common_keys:
-            # The parser check already requires each group whole or absent.
-            continue
         if actual != expected:
             raise ValueError(f"documented default drift for {key[0]}:{key[1]}: {actual!r} != {expected!r}")
 
@@ -1622,26 +1175,6 @@ def _inline_literal(value: str) -> str:
 
 
 GERMAN_TEXT: dict[str, str] = {
-    "268435456": "268435456",
-    "67108864": "67108864",
-    "SIDECAR_DEFAULT_SPOOL_CAPACITY": "SIDECAR_DEFAULT_SPOOL_CAPACITY",
-    "SIDECAR_DEFAULT_SPOOL_FREE_RESERVE": "SIDECAR_DEFAULT_SPOOL_FREE_RESERVE",
-    "positive decimal byte count representable by size_t": "positive dezimale Bytezahl, die durch size_t darstellbar ist",
-    "Aggregate technical capacity of live request spools, including block rounding.": "Gemeinsame technische Kapazität aktiver Request-Spools einschließlich Blockrundung.",
-    "Free filesystem space retained when admitting and preallocating a request spool.": "Freier Dateisystemspeicher, der bei Zulassung und Vorallokation eines Request-Spools erhalten bleibt.",
-    "Checked block rounding, aggregate reservations and available-space checks precede real disk allocation; admission failures return HTTP 503.": "Geprüfte Blockrundung, gemeinsame Reservierungen und Prüfungen des verfügbaren Speichers erfolgen vor der echten Datenträgerallokation; Zulassungsfehler liefern HTTP 503.",
-    "Before native request-body ingestion; reservations remain until descriptor cleanup.": "Vor dem nativen Einlesen des Request-Bodys; Reservierungen bleiben bis zur Descriptor-Freigabe bestehen.",
-    "Technical storage admission is separate from engine inspection limits. Dedicated filesystems or quotas isolate unrelated writers; synchronous filesystem calls cannot be cancelled by socket deadlines.": "Technische Speicherzulassung und Inspection-Limits der Engine sind getrennt. Dedizierte Dateisysteme oder Quotas isolieren fremde Schreiber; synchrone Dateisystemaufrufe können durch Socket-Deadlines nicht abgebrochen werden.",
-    "existing canonical writable directory, effective-UID-owned and mode 0700": "vorhandenes kanonisches, beschreibbares Verzeichnis mit Eigentümer entsprechend der effektiven UID und Modus 0700",
-    "validated private parent of --config": "geprüftes privates Elternverzeichnis von --config",
-    "sidecar_prepare_spool_directory": "sidecar_prepare_spool_directory",
-    LIGHTTPD_STOCK_STARTUP_CONTEXT: "Start des Sidecars für ungepatchtes lighttpd",
-    LIGHTTPD_STOCK_STARTUP_MERGE: "Ein Wert beim Start; kein Überschreiben während eines Requests.",
-    "Startup validates ancestors, pins no-follow directory descriptors and probes file creation; unsuitable storage requires an explicit private directory.": "Beim Start werden die Vorfahren geprüft, Verzeichnis-Descriptoren ohne Symlink-Folgen fixiert und die Dateierstellung getestet; bei ungeeignetem Speicher ist ein explizites privates Verzeichnis erforderlich.",
-    "P2 request ingestion and replay after native allow.": "P2-Request-Einlesen und Wiedergabe nach nativem Allow.",
-    "Request files are exclusively created as 0600 beneath the pinned private directory and immediately unlinked; no environment or public temporary-directory fallback.": "Request-Dateien werden exklusiv mit Modus 0600 unter dem fixierten privaten Verzeichnis erstellt und sofort aus dem Verzeichnis entfernt; es gibt keinen Fallback über die Umgebung oder ein öffentliches temporäres Verzeichnis.",
-    "Selects disk spool storage with bounded IO buffers; it sets no total-body limit or engine action.": "Wählt den Spool-Speicher auf Datenträger mit begrenzten IO-Puffern; setzt kein Gesamtbody-Limit und keine Engine-Aktion.",
-    "Optional private request-spool directory; supply it when the configuration parent cannot provide suitable storage.": "Optionales privates Request-Spool-Verzeichnis; angeben, wenn das Konfigurations-Elternverzeichnis keinen geeigneten Speicher bereitstellt.",
     # Types.  Identifiers, enum members, syntax, paths, and literal example
     # values deliberately stay unchanged; their surrounding explanations do
     # not.  Keeping this table at the rendering boundary leaves the JSON
@@ -1650,9 +1183,7 @@ GERMAN_TEXT: dict[str, str] = {
     "boolean": "Boolescher Wert",
     "string": "Zeichenkette",
     "string/expression": "Zeichenkette/Ausdruck",
-    "two strings": "zwei Zeichenketten",
     "registered but always rejected directive": "registrierte, aber stets abgewiesene Direktive",
-    "registered but always rejected path": "registrierter, aber immer abgelehnter Pfad",
     REMOTE_RULE_VALUE_TYPE: "registrierte, aber stets abgewiesene Runtime-Einstellung",
     "Apache string expression": "Apache-Zeichenausdruck",
     "path": "Pfad",
@@ -1660,34 +1191,14 @@ GERMAN_TEXT: dict[str, str] = {
     "not configured": "nicht konfiguriert",
     "connector configuration": "Connector-Konfiguration",
     "path alias": "Pfad-Alias",
-    "URL": "URL",
     "enum": "Aufzählung",
     "header name": "Headername",
-    "positive decimal byte count": "positive dezimale Byteanzahl",
     VALUE_TYPE_POSITIVE_DECIMAL_BYTES: "positive dezimale Byteanzahl",
     VALUE_TYPE_POSITIVE_DECIMAL_COUNT: "positive dezimale Anzahl",
     "non-negative decimal milliseconds": "nichtnegative dezimale Millisekundenanzahl",
-    VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS: "positive dezimale Millisekundenanzahl",
     "HAProxy filter declaration": "HAProxy-Filterdeklaration",
-    "compatibility filter": "Kompatibilitätsfilter",
-    "compatibility host setup": "Kompatibilitäts-Hosteinrichtung",
-    "compatibility policy string": "Kompatibilitäts-Policy-Zeichenkette",
-    "historical configuration": "historische Konfiguration",
     VALUE_TYPE_LIGHTTPD_BOOLEAN: "lighttpd-Boolean",
-    "lighttpd compatibility host field": "lighttpd-Kompatibilitäts-Hostfeld",
     "host-owned configuration field": "hosteigenes Konfigurationsfeld",
-    "YAML field": "YAML-Feld",
-    "uint32 port": "uint32-Port",
-    "int": "Ganzzahl",
-    "int64": "64-Bit-Ganzzahl",
-    "integer": "Ganzzahl",
-    "integer bytes": "Ganzzahl in Byte",
-    "integer aggregate request-body bound": "Ganzzahliges aggregiertes Request-Body-Limit",
-    "absolute path": "absoluter Pfad",
-    "absolute Unix socket path": "absoluter Unix-Socket-Pfad",
-    "CLI flag": "Kommandozeilenoption",
-    "template placeholder": "Template-Platzhalter",
-    "service JSON field": "Service-JSON-Feld",
     "ModSecurity engine directive": "ModSecurity-Engine-Direktive",
     "HTTP status": "HTTP-Status",
     "HTTP error status": "HTTP-Fehlerstatus",
@@ -1697,118 +1208,58 @@ GERMAN_TEXT: dict[str, str] = {
     "allowed blocking status": "zulässiger Sperrstatus",
     "audit log type": "Audit-Log-Typ",
     "audit part letters": "Audit-Log-Teilbuchstaben",
-    "decimal integer": "dezimale Ganzzahl",
     "engine audit mode": "Engine-Auditmodus",
-    "explicit YAML value in the selected example": "expliziter YAML-Wert im ausgewählten Beispiel",
-    "explicit compatibility example value": "expliziter Wert des Kompatibilitätsbeispiels",
-    "ext_authz v3 configuration": "ext_authz-v3-Konfiguration",
-    "forwardAuth fields in the compatibility example": "forwardAuth-Felder im Kompatibilitätsbeispiel",
-    "key and URL": "Schlüssel und URL",
     "no key/URL pair is accepted": "kein Schlüssel/URL-Paar wird akzeptiert",
-    "no path is accepted": "kein Pfad wird akzeptiert",
     REMOTE_RULE_ALLOWED_VALUES: "kein Wert wird akzeptiert",
     REMOTE_RULE_DEFAULT: "kein verwendbarer Wert",
     ALLOWED_VALUES_LIGHTTPD_BOOLEAN: "lighttpd-Boolean-Werte; die Beispiele verwenden enable/disable",
-    "materializer placeholder resolved to decimal 1..65535": "vom Materializer auf dezimal 1..65535 aufgelöster Platzhalter",
-    "materializer-provided, validated value": "vom Materializer bereitgestellter und validierter Wert",
     ALLOWED_VALUES_HEADER_NAME: "nichtleerer HTTP-Headername",
     "non-empty host-specific transaction identifier": "nichtleere hostspezifische Transaktionskennung",
-    "non-empty host:port": "nichtleeres host:port",
-    "non-empty non-whitespace header name": "nichtleerer Headername ohne Leerraum",
     "non-empty readable Common Runtime key=value file": "nichtleere lesbare Common-Runtime-key=value-Datei",
     "non-empty text": "nichtleerer Text",
-    "not an active selected option": "keine aktive ausgewählte Option",
-    "on/off-style compatibility boolean": "Kompatibilitäts-Boolean im on/off-Stil",
-    "one configuration path": "ein Konfigurationspfad",
     "one connector JSONL event/intervention-log path": "ein Pfad für das Connector-JSONL-Ereignis-/Interventionslog",
     "one inline ModSecurity rule/configuration string": "eine Inline-Zeichenkette für ModSecurity-Regel/Konfiguration",
     "one inline rule/configuration string": "eine Inline-Zeichenkette für Regel/Konfiguration",
     "one non-empty Apache expression": "ein nichtleerer Apache-Ausdruck",
     "one or more MIME types": "ein oder mehrere MIME-Typen",
-    "one readable file with MIME tokens": "eine lesbare Datei mit MIME-Token",
-    "on POSIX, one readable regular MIME-token file no larger than 64 KiB; rejected on Win32": "unter POSIX eine lesbare reguläre MIME-Token-Datei mit höchstens 64 KiB; unter Win32 abgewiesen",
     "one readable rule/configuration file": "eine lesbare Regel-/Konfigurationsdatei",
-    "1 through 256": "1 bis 256",
     "1 through 256 bytes": "1 bis 256 Byte",
     "1 through 8192 bytes": "1 bis 8192 Byte",
     "1 through 65536 bytes": "1 bis 65536 Byte",
     "1 through 16384 bytes": "1 bis 16384 Byte",
     "one readable rules/configuration path": "ein lesbarer Regel-/Konfigurationspfad",
     "one required rules-file argument; optional phase4-mode": "ein erforderliches rules-file-Argument; phase4-mode ist optional",
-    "ordinary lighttpd proxy fields": "normale lighttpd-Proxy-Felder",
-    "parser-supported compatibility value": "vom Parser unterstützter Kompatibilitätswert",
     "path or glob": "Pfad oder Glob",
     "path without a parent-directory segment": "Pfad ohne übergeordnetes Verzeichnissegment",
     ALLOWED_VALUES_POSITIVE_BYTE_COUNT: "positive Byteanzahl",
-    ALLOWED_VALUES_POSITIVE_INTEGER: "positive Ganzzahl",
-    "positive value": "positiver Wert",
-    "positive; uds maximum 128": "positiv; UDS-Maximum 128",
 
-    "positive; uds maximum 65536": "positiv; UDS-Maximum 65536",
-    "positive; maximum 1048576 bytes": "positiv; maximal 1048576 Bytes",
-    "positive decimal milliseconds, 1..60000": "positive dezimale Millisekunden, 1..60000",
-    "decimal integer, 2..64; worker-count * max-transactions <= 65536": "dezimale Ganzzahl, 2..64; worker-count * max-transactions <= 65536",
-    "decimal integer, 1..4096; worker-count * max-transactions <= 65536": "dezimale Ganzzahl, 1..4096; worker-count * max-transactions <= 65536",
-    "unsigned decimal milliseconds, 0..60000; must be 0 with response-companion=none": "vorzeichenlose dezimale Millisekunden, 0..60000; müssen bei response-companion=none 0 sein",
     "readable ModSecurity configuration/rules file path": "lesbarer ModSecurity-Konfigurations-/Regeldateipfad",
-    "reject | process_partial (accepted spelling variants are parser-specific)": "reject | process_partial (akzeptierte Schreibvarianten sind parserspezifisch)",
-    "remote URL paired with rules_remote_key": "Remote-URL, die mit rules_remote_key gepaart wird",
-    "remote key paired with rules_remote_url": "Remote-Schlüssel, der mit rules_remote_url gepaart wird",
-    "required for uds; absolute with no NUL or '..' segment": "für uds erforderlich; absolut und ohne NUL- oder '..'-Segment",
     "rule expression": "Regelausdruck",
     "same grammar as event_path": "gleiche Grammatik wie event_path",
-    "see CLI usage; path/host:port where applicable": "siehe CLI-Verwendung; gegebenenfalls Pfad/host:port",
     "the explicit value in the selected checked-in example": "der explizite Wert im ausgewählten eingecheckten Beispiel",
     "valid HTTP error status": "gültiger HTTP-Fehlerstatus",
 
-    "No connector default; the host API validates the explicit example value.": "Kein Connector-Standardwert; die Host-API validiert den expliziten Beispielwert.",
     "No connector default; this host field is explicit in the example.": "Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.",
     DEFAULT_NO_EXAMPLE: "Aus den Beispielen wird kein Standardwert abgeleitet.",
-    "Not part of the selected native integration path; explicit compatibility example value.": "Nicht Teil des ausgewählten nativen Integrationspfads; expliziter Wert des Kompatibilitätsbeispiels.",
     "The used examples select On; no repository source establishes a global engine default.": "Die verwendeten Beispiele wählen On; keine Repository-Quelle legt einen globalen Engine-Standardwert fest.",
-    "host defaults when omitted": "Host-Standardwerte bei Auslassung",
-    "none; JSON decoder/Config.Validate requires every selected field": "kein Wert; JSON-Decoder/Config.Validate verlangt jedes ausgewählte Feld",
     "none; connector creates a fallback identifier": "kein Wert; der Connector erzeugt eine Ersatzkennung",
-    "none; must be materialized": "kein Wert; muss materialisiert werden",
     DEFAULT_NONE_OPTIONAL: "kein Wert; optional",
     "none; required": "kein Wert; erforderlich",
     REMOTE_RULE_DEFAULT_SOURCE: "Sicherheitspolicy: Laden entfernter Regeln deaktiviert",
-    "security policy: native NGINX event-file logging disabled": "Sicherheitspolicy: natives NGINX-Ereignisdatei-Logging deaktiviert",
-    "not a native connector option": "keine native Connector-Option",
     "not applicable; a filter is active only when declared": "nicht anwendbar; ein Filter ist nur aktiv, wenn er deklariert ist",
-    "not available": "nicht verfügbar",
-    "not part of native mod_msconnector": "nicht Teil von nativem mod_msconnector",
-    "not part of selected ext_proc path": "nicht Teil des ausgewählten ext_proc-Pfads",
-    "not part of selected native middleware path": "nicht Teil des ausgewählten nativen Middleware-Pfads",
-    "not part of the native HTX path": "nicht Teil des nativen HTX-Pfads",
-    "unset unless configured": "nicht gesetzt, sofern nicht konfiguriert",
 
     # Context, inheritance, and merge semantics.
     "Apache RSRC_CONF | ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules)": "Apache RSRC_CONF | ACCESS_CONF (Server-/VHost- und Verzeichnis-Kontexte gemäß den Apache-Kontextregeln)",
     "Common Runtime key=value file": "Common-Runtime-key=value-Datei",
 
-    "Compatibility YAML path only": "nur YAML-Pfad der Kompatibilität",
-    "Compatibility dynamic middleware": "dynamische Kompatibilitäts-Middleware",
-    "Compatibility example": "Kompatibilitätsbeispiel",
-    "Compatibility frontend only": "nur Kompatibilitäts-Frontend",
-    "Historical compatibility documentation only": "nur historische Kompatibilitätsdokumentation",
     "Loaded ModSecurity configuration/rule file": "geladene ModSecurity-Konfigurations-/Regeldatei",
-    "SPOE/SPOP compatibility agent key=value file": "SPOE/SPOP-Kompatibilitätsagent-key=value-Datei",
-    "The YAML object path shown in the selected example.": "Der im ausgewählten Beispiel gezeigte YAML-Objektpfad.",
     "The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.": "Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.",
     "The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes.": "Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest.",
-    "ext_proc service JSON object": "ext_proc-Service-JSON-Objekt",
-    "lighttpd sidecar compatibility configuration": "lighttpd-Sidecar-Kompatibilitätskonfiguration",
 
 
-    "Compatibility-host API behavior; not native connector inheritance.": "Verhalten der Kompatibilitäts-Host-API; keine native Connector-Vererbung.",
     "Engine-specific; not a host connector merge setting.": "Engine-spezifisch; keine Merge-Einstellung des Hostconnectors.",
-    "Host YAML/API defined; not a Common Runtime merge setting.": "Durch Host-YAML/API bestimmt; keine Common-Runtime-Merge-Einstellung.",
-    "Host-defined compatibility behavior; not native plugin inheritance.": "Hostdefiniertes Kompatibilitätsverhalten; keine native Plugin-Vererbung.",
     "No connector-local inheritance callback is registered; each filter declaration owns one filter configuration.": "Es ist kein Connector-lokaler Vererbungs-Callback registriert; jede Filterdeklaration besitzt eine Filterkonfiguration.",
     "No file-level inheritance; host integrations may merge their own configuration before starting Common Runtime.": "Keine Vererbung auf Dateiebene; Hostintegrationen können ihre eigene Konfiguration vor dem Start der Common Runtime zusammenführen.",
-    "No inheritance; one JSON object is decoded with unknown fields rejected.": "Keine Vererbung; ein JSON-Objekt wird dekodiert, unbekannte Felder werden abgewiesen.",
-    "No native HTX inheritance; one compatibility-agent config file.": "Keine native HTX-Vererbung; eine Konfigurationsdatei des Kompatibilitätsagenten.",
     "Only defaults are loaded; no documented conditional request-time override.": "Es werden nur Standardwerte geladen; keine dokumentierte bedingte Überschreibung zur Request-Zeit.",
     LIGHTTPD_DEFAULTS_ONLY_INHERITANCE: "Es werden nur Standardwerte geladen; das Modul besitzt keinen bedingten Patch-Pfad zur Request-Zeit.",
     "Parent value is available to the child unless a child value is set; see the Apache directory-config merge function.": "Der Elternwert steht dem Kind zur Verfügung, sofern kein Kindwert gesetzt ist; siehe die Apache-Merge-Funktion für Verzeichniskonfigurationen.",
@@ -1816,42 +1267,21 @@ GERMAN_TEXT: dict[str, str] = {
     "http → server → location; a child inherits the parent sink when unset.": "http → server → location; ein Kind erbt den Eltern-Sink, wenn es nicht gesetzt ist.",
     "The effective context owns one connector descriptor; inherited configuration is not reopened by the generic NGINX file registry.": "Der wirksame Kontext besitzt einen Connector-Deskriptor; geerbte Konfiguration wird nicht durch die generische NGINX-Dateiregistrierung erneut geöffnet.",
     "http → server → location; a child inherits if it does not set a value.": "http → server → location; ein Kind erbt, wenn es keinen Wert setzt.",
-    NOT_APPLICABLE: "nicht anwendbar",
-    "not applicable to native plugin": "nicht auf das native Plugin anwendbar",
-    "not documented as native inheritance": "nicht als native Vererbung dokumentiert",
-    "not part of ext_proc configuration": "nicht Teil der ext_proc-Konfiguration",
 
-    "--listen overrides listen_address after JSON decoding; other flags are direct process inputs.": "--listen überschreibt listen_address nach dem JSON-Dekodieren; andere Optionen sind direkte Prozesseingaben.",
     "Common scalar values use child-over-parent merge; rule sets are merged through msc_rules_merge. Transaction-id expression/static-id are mutually exclusive.": "Common-Skalarwerte verwenden einen Kind-vor-Eltern-Merge; Regelsätze werden über msc_rules_merge zusammengeführt. Transaktions-ID-Ausdruck und statische ID schließen sich gegenseitig aus.",
     REMOTE_RULE_MERGE_BEHAVIOR: "Kein Remote-Wert kann zusammengeführt werden, weil jede Verwendung vor dem Laden von Regeln abgewiesen wird.",
-    "No event-file value can be merged because every use is rejected before descriptor creation.": "Kein Ereignisdatei-Wert kann zusammengeführt werden, weil jede Verwendung vor der Deskriptorerzeugung abgewiesen wird.",
-    "Compatibility-host API behavior; not selected native configuration merge.": "Verhalten der Kompatibilitäts-Host-API; kein Merge der ausgewählten nativen Konfiguration.",
     "Engine-specific; include order and rule configuration determine effective behavior.": "Engine-spezifisch; Include-Reihenfolge und Regelkonfiguration bestimmen das wirksame Verhalten.",
-    "Host YAML/API defined; checked-in static and dynamic configurations are separate layers.": "Durch Host-YAML/API bestimmt; eingecheckte statische und dynamische Konfigurationen sind getrennte Ebenen.",
-    "Host-defined compatibility behavior; not part of mod_msconnector.": "Hostdefiniertes Kompatibilitätsverhalten; nicht Teil von mod_msconnector.",
     HOST_DEFINED_NOT_IMPLEMENTED: "Hostdefiniert; nicht durch diesen Connector implementiert.",
     "No connector-local merge; filter arguments initialise a per-filter common configuration.": "Kein Connector-lokaler Merge; Filterargumente initialisieren eine Common-Konfiguration pro Filter.",
-    "No merge; a second JSON value is rejected after the one configuration object.": "Kein Merge; ein zweiter JSON-Wert wird nach dem einen Konfigurationsobjekt abgewiesen.",
-    "No merge; config_set applies one parsed value.": "Kein Merge; config_set übernimmt einen geparsten Wert.",
     "Plugin defaults retain the configured string.": "Plugin-Standardwerte behalten die konfigurierte Zeichenkette.",
     "When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.": "Wenn ein Host msconnector_config verwendet, überschreiben Skalarkindwerte Elternwerte; Runtime-Dateien werden als eine konkrete Konfiguration geparst.",
     LIGHTTPD_DEFAULTS_MERGE: "config_plugin_values_init belegt Standardwerte; kein dokumentierter Merge pro Request.",
     "ngx_conf_merge_* combines scalar/pointer configuration, while msc_rules_merge combines parent and child rules.": "ngx_conf_merge_* führt Skalar-/Zeigerkonfiguration zusammen, während msc_rules_merge Eltern- und Kindregeln zusammenführt.",
-    "not part of mod_msconnector": "nicht Teil von mod_msconnector",
-    "not part of native HTX merge": "nicht Teil des nativen HTX-Merge",
-    NOT_PART_OF_NATIVE_MIDDLEWARE: "nicht Teil der nativen Middleware",
-    "not part of selected full-lifecycle configuration": "nicht Teil der ausgewählten Full-Lifecycle-Konfiguration",
-    "substituted once by the repository materializer.": "wird einmalig durch den Repository-Materializer ersetzt.",
 
     # Explicitly retained protocol literals and the remaining source-backed
     # value explanations.  Identity mappings make the no-fallback audit below
     # distinguish deliberately unchanged protocol vocabulary from prose that
     # still needs a translation.
-    "LateActionPolicy": "LateActionPolicy",
-    "string/path": "Zeichenkette/Pfad",
-    ALLOWED_VALUES_HEADER_SEND_MODE: ALLOWED_VALUES_HEADER_SEND_MODE,
-    "HAProxy SPOE syntax only": "nur HAProxy-SPOE-Syntax",
-    ALLOWED_VALUES_BODY_SEND_MODE: ALLOWED_VALUES_BODY_SEND_MODE,
     ALLOWED_VALUES_TITLE_CASE_ON_OFF: ALLOWED_VALUES_TITLE_CASE_ON_OFF,
     ALLOWED_VALUES_RULE_ENGINE: ALLOWED_VALUES_RULE_ENGINE,
     ALLOWED_VALUES_LIMIT_ACTION: ALLOWED_VALUES_LIMIT_ACTION,
@@ -1862,40 +1292,17 @@ GERMAN_TEXT: dict[str, str] = {
     ALLOWED_VALUES_COMMON_BOOLEAN: ALLOWED_VALUES_COMMON_BOOLEAN,
     "one readable libmodsecurity configuration/rules path; absolute paths are recommended, while relative-path resolution is delegated to libmodsecurity": "ein lesbarer libmodsecurity-Konfigurations-/Regelpfad; absolute Pfade werden empfohlen, während die Auflösung relativer Pfade libmodsecurity überlassen wird",
 
-    ALLOWED_VALUES_TRUE_FALSE: ALLOWED_VALUES_TRUE_FALSE,
-    "-": "-",
     "0": "0",
-    "1": "1",
-    "1048576": "1048576",
-    "127.0.0.1": "127.0.0.1",
-    "128": "128",
     "16384": "16384",
-    "2000": "2000",
-    "30000": "30000",
     "256": "256",
-    "32768": "32768",
     "403": "403",
-    "4096": "4096",
     "500": "500",
-    "64": "64",
-    "65532": "65532",
     "65536": "65536",
     "8192": "8192",
-    "8": "8",
-    "X-Request-Id": "X-Request-Id",
-    "block": "block",
     "buffered": "buffered",
-    "closed": "closed",
-    "false": "false",
     "none": "none",
     VALUE_OFF: VALUE_OFF,
     "on": "on",
-    "optional": "optional",
-    "passthrough": "passthrough",
-    "production": "production",
-    "reject": "reject",
-    "required": "erforderlich",
-    "safe": "safe",
     "x-request-id": "x-request-id",
 
     # Source anchors are normally code paths and stay recognizable.  Natural
@@ -1903,22 +1310,13 @@ GERMAN_TEXT: dict[str, str] = {
     "Apache parser registration has no default": "Die Apache-Parserregistrierung hat keinen Standardwert",
     "active example configuration": "aktive Beispielkonfiguration",
     DEFAULT_SOURCE_LIGHTTPD_PLUGIN_DATA: "ck_calloc-Allocation von plugin_data und Standardkonfiguration",
-    DEFAULT_SOURCE_COMPATIBILITY_EXAMPLE: "Kompatibilitätsbeispiel",
-    DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE: "Kompatibilitäts-Template",
-    "config_init() where stated; otherwise zero/empty initialization": "config_init(), sofern angegeben; andernfalls Initialisierung mit null/leeren Werten",
     "connector transaction creation path": "Connector-Pfad zur Transaktionserzeugung",
-    "connector-specific default content-type loader": "connectorspezifischer Standard-Content-Type-Loader",
-    "legacy example header": "Kopf des Legacy-Beispiels",
-    "main.go flag registration": "Flag-Registrierung in main.go",
     "native HTX keyword parser": "nativer HTX-Schlüsselwortparser",
     "native HTX parser requires rules-file": "nativer HTX-Parser verlangt rules-file",
     "not inferred; only checked-in example usage is documented": "nicht abgeleitet; dokumentiert ist nur die Nutzung in eingecheckten Beispielen",
     DEFAULT_SOURCE_PARSER_REGISTRATION: "Parserregistrierung hat keinen Standardwert",
     "plugin config_file defaults to NULL": "plugin config_file hat den Standardwert NULL",
-    "processor.Config has no implicit field defaults": "processor.Config besitzt keine impliziten Feldstandardwerte",
     DEFAULT_SOURCE_RUNTIME_PARSER: "Runtime-Parser hat keinen Standardwert",
-    "selected template and connector validation code where stated": "ausgewähltes Template und Connector-Validierungscode, sofern angegeben",
-    "template contains a required placeholder": "Template enthält einen erforderlichen Platzhalter",
     DEFAULT_SOURCE_DEFAULT_BLOCK_STATUS: DEFAULT_SOURCE_DEFAULT_BLOCK_STATUS,
     DEFAULT_SOURCE_DEFAULT_ERROR_STATUS: DEFAULT_SOURCE_DEFAULT_ERROR_STATUS,
     DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES: DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES,
@@ -1926,9 +1324,6 @@ GERMAN_TEXT: dict[str, str] = {
     DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH: DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH,
     DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH: DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH,
     DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES: DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES,
-    DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT: DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT,
-    DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT: DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT,
-    DEFAULT_SOURCE_RESPONSE_COMPANION_TTL: DEFAULT_SOURCE_RESPONSE_COMPANION_TTL,
     DEFAULT_SOURCE_ENABLE: DEFAULT_SOURCE_ENABLE,
     DEFAULT_SOURCE_PHASE4_MODE: DEFAULT_SOURCE_PHASE4_MODE,
     DEFAULT_SOURCE_USE_ERROR_LOG: DEFAULT_SOURCE_USE_ERROR_LOG,
@@ -1944,75 +1339,30 @@ GERMAN_TEXT: dict[str, str] = {
     "The helper rejects symlink traversal, non-regular leaves, unsafe ownership or writable parents, and insecure modes. Generic NGINX USR1 file reopening is not a supported rotation mechanism; use a validated configuration reload.": "Der Helper weist Symlink-Durchquerung, nicht reguläre Blätter, unsichere Eigentümer oder beschreibbare Elternverzeichnisse sowie unsichere Modi ab. Das generische NGINX-USR1-Erneutöffnen ist kein unterstützter Rotationsmechanismus; ein validiertes Konfigurations-Reload verwenden.",
     "ngx_conf_set_rules_remote rejects every key/URL pair during nginx -t before a rule loader or network operation.": "ngx_conf_set_rules_remote weist jedes Schlüssel/URL-Paar während nginx -t vor einem Regellader- oder Netzwerkvorgang ab.",
     "Common Runtime rejects any remote key or URL during configuration validation before a rule loader or network operation.": "Die Common Runtime weist jeden Remote-Schlüssel oder jede Remote-URL während der Konfigurationsvalidierung vor einem Regellader- oder Netzwerkvorgang ab.",
-    "Runtime configuration rejects zero, non-decimal values, and values above the 10485760-byte (10 MiB) hard security cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Sicherheitsobergrenze von 10485760 Byte (10 MiB) ab.",
-    "Runtime configuration rejects zero, non-decimal values, and values above the hard cap of 256.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 256 ab.",
-    "Runtime configuration rejects zero, non-decimal values, and values above the 256-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 256 Byte ab.",
-    "Runtime configuration rejects zero, non-decimal values, and values above the 8192-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 8192 Byte ab.",
-    "Runtime configuration rejects zero, non-decimal values, and values above the 65536-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 65536 Byte ab.",
-    "Runtime configuration rejects zero, non-decimal values, and values above the 16384-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 16384 Byte ab.",
-    "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a pending limit above response_companion_total_limit.": "Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der harten Obergrenze von 1024 und ein Pending-Limit oberhalb von response_companion_total_limit ab.",
-    "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a total limit below response_companion_pending_limit.": "Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der harten Obergrenze von 1024 und ein Gesamtlimit unterhalb von response_companion_pending_limit ab.",
-    "Runtime configuration rejects non-decimal values and values outside 1000 through 600000 milliseconds.": "Die Runtime-Konfiguration weist nichtdezimale Werte und Werte außerhalb von 1000 bis 600000 Millisekunden ab.",
-    ALLOWED_VALUES_RESPONSE_COMPANION_TTL: "1000 bis 600000",
-    RESPONSE_COMPANION_PHASE_RELEVANCE: "Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.",
-    RESPONSE_COMPANION_LIMIT_SECURITY: "Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jenseits eines Limits wird abgewiesen, gezählt und ohne Transaktionskennung protokolliert.",
-    "Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that memory and its registry entry longer.": "Der Ablauf gibt eine nicht abgeholte Übergabe und die gehaltene Transaktion frei; eine längere Lebensdauer hält diesen Speicher und den Registry-Eintrag länger.",
-    "Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services.": "Begrenzt nicht abgeholte Response-Companion-Übergaben der gemeinsamen C-HTTP-Autorisierungsdienste.",
-    "Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services.": "Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der gemeinsamen C-HTTP-Autorisierungsdienste.",
-    "Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable.": "Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der gemeinsamen C-HTTP-Autorisierungsdienste abholbar bleibt.",
-    "Config.Validate rejects empty, non-positive, invalid enum, invalid host:port, and inconsistent gRPC/body limits.": "Config.Validate weist leere, nichtpositive, ungültige Enum- und host:port-Werte sowie widersprüchliche gRPC-/Body-Limits ab.",
-    "Do not use for native validation.": "Nicht für die native Validierung verwenden.",
 
     "Missing argument or rule-load failure fails native filter initialisation.": "Ein fehlendes Argument oder ein Fehler beim Laden der Regeln lässt die native Filterinitialisierung fehlschlagen.",
     "Required only when msconnector.enabled is true; missing, unreadable, or invalid runtime configuration returns HANDLER_ERROR during startup.": "Nur bei msconnector.enabled=true erforderlich; eine fehlende, unlesbare oder ungültige Runtime-Konfiguration liefert beim Start HANDLER_ERROR.",
 
-    "Separate compatibility smoke/configuration only.": "Nur separater Kompatibilitäts-Smoke-/Konfigurationscheck.",
-    "Separate ext_authz configuration validation.": "Separate Validierung der ext_authz-Konfiguration.",
     "The host/libmodsecurity rejects invalid engine syntax when loading the rule file.": "Der Host/libmodsecurity weist ungültige Engine-Syntax beim Laden der Regeldatei ab.",
-    "The materializer rejects unresolved placeholders and invalid ports; output must be outside the checkout.": "Der Materializer weist unaufgelöste Platzhalter und ungültige Ports ab; die Ausgabe muss außerhalb des Checkouts liegen.",
     "The patched HAProxy parser rejects missing/unknown arguments; validate with haproxy -c -f <config>.": "Der gepatchte HAProxy-Parser weist fehlende/unbekannte Argumente ab; mit haproxy -c -f <config> validieren.",
-    "Unknown keys fail compatibility-agent configuration parsing.": "Unbekannte Schlüssel lassen das Parsen der Konfiguration des Kompatibilitätsagenten fehlschlagen.",
-    "spoe-timeout accepts only decimal milliseconds in 1..60000; worker-count accepts 2..64; max-transactions accepts 1..4096; worker-count * max-transactions must not exceed 65536; response-body-timeout accepts unsigned decimal milliseconds in 0..60000 and must be 0 with response-companion=none; unknown keys and malformed values fail compatibility-agent configuration parsing.": "spoe-timeout akzeptiert nur dezimale Millisekunden in 1..60000; worker-count akzeptiert 2..64; max-transactions akzeptiert 1..4096; worker-count * max-transactions darf 65536 nicht überschreiten; response-body-timeout akzeptiert vorzeichenlose dezimale Millisekunden in 0..60000 und muss bei response-companion=none 0 sein; unbekannte Schlüssel und fehlerhafte Werte lassen das Parsen der Konfiguration des Kompatibilitätsagenten fehlschlagen.",
     "Unknown keys, empty values, malformed assignments, and key-specific invalid values fail the runtime configuration check.": "Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezifisch ungültige Werte lassen die Runtime-Konfigurationsprüfung fehlschlagen.",
     "Unknown mode fails parsing. The selected host uses haproxy -c -f <config>.": "Ein unbekannter Modus lässt das Parsen fehlschlagen. Der ausgewählte Host verwendet haproxy -c -f <config>.",
 
 
-    LIGHTTPD_SIDECAR_VALIDATION: "Als normale lighttpd-Proxy-Konfiguration validieren.",
     "When enabled, lighttpd validates the runtime file during set-defaults; validate host syntax with lighttpd -tt -f <config>.": "Bei Aktivierung validiert lighttpd die Runtime-Datei während set-defaults; Hostsyntax mit lighttpd -tt -f <config> validieren.",
     "lighttpd parses this server-scoped setting as a boolean during set-defaults; validate host syntax with lighttpd -tt -f <config>.": "lighttpd parst diese serverspezifische Einstellung während set-defaults als Boolean; Hostsyntax mit lighttpd -tt -f <config> validieren.",
     VALIDATE_APACHE: VALIDATE_APACHE,
     VALIDATE_HAPROXY: VALIDATE_HAPROXY,
     VALIDATE_LIGHTTPD: VALIDATE_LIGHTTPD,
-    "main validates JSON and, where selected, Common Runtime before serving.": "main validiert JSON und, sofern ausgewählt, die Common Runtime vor dem Bereitstellen.",
 
-    "normalizedConfig rejects non-positive values, values above 1048576, and chunks larger than the aggregate body bound.": "normalizedConfig weist nichtpositive Werte, Werte über 1048576 und Chunks oberhalb des aggregierten Body-Limits ab.",
 
     # P1–P4 explanations.
-    "P2 request-body aggregate bound; it is distinct from the per-chunk maxRequestChunkBytes limit.": "P2-Gesamtlimit für den Request-Body; es ist vom Limit maxRequestChunkBytes pro Chunk getrennt.",
-    "A finite aggregate budget bounds total request-body work before it reaches the UDS engine.": "Ein endliches Gesamtbudget begrenzt die gesamte Request-Body-Verarbeitung, bevor sie die UDS-Engine erreicht.",
-    "Caps the aggregate request-body bytes accepted across all streamed request chunks; overflow is rejected and the transaction is cleaned up.": "Begrenzt die gesamten Request-Body-Bytes über alle gestreamten Request-Chunks; ein Überlauf wird abgelehnt und die Transaktion bereinigt.",
-    "Compatibility path only; do not infer selected native P3/P4 coverage.": "Nur Kompatibilitätspfad; keine Abdeckung von P3/P4 des ausgewählten nativen Pfads ableiten.",
-    "Compatibility request path; it is not a native HTX P3/P4 configuration.": "Kompatibilitäts-Requestpfad; keine native HTX-P3/P4-Konfiguration.",
-    "Compatibility request/response-header path only; no native response-body lifecycle claim.": "Nur Kompatibilitäts-Request-/Response-Headerpfad; keine Aussage zum nativen Response-Body-Lebenszyklus.",
-    "Host bootstrap only.": "Nur Host-Bootstrap.",
     "Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.": "Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.",
-    "Limits and late policy affect P1–P4 processor behavior.": "Limits und späte Policy beeinflussen das Prozessorverhalten in P1–P4.",
-    "No native connector lifecycle claim.": "Keine Aussage zum nativen Connector-Lebenszyklus.",
-    "No native mod_msconnector lifecycle claim.": "Keine Aussage zum Lebenszyklus von nativem mod_msconnector.",
-    "No selected response-body P4 path.": "Kein ausgewählter P4-Pfad für den Response-Body.",
     "P1 controls integration; rules and P4 controls affect the stated phase only.": "P1 steuert die Integration; Regeln und P4-Steuerungen betreffen nur die genannte Phase.",
-    "P1/P2/P3/P4 middleware callback bounds and engine connection behavior.": "Grenzen der P1/P2/P3/P4-Middleware-Callbacks und Verhalten der Engine-Verbindung.",
     "P3 response headers only; it does not select or alter Common Runtime transaction-ID input.": "Nur P3-Response-Header; dies wählt oder verändert keine Common-Runtime-Transaktions-ID-Eingabe.",
     "P1–P4 native HTX callbacks are attached only when this filter is declared.": "Native HTX-Callbacks für P1–P4 werden nur angehängt, wenn dieser Filter deklariert ist.",
-    "P4 only. The current HTX host action distinguishes strict from non-strict when the additional policy is enabled; off preserves the native intervention path, safe uses the non-strict late log-only path, and strict requests the supported abort path.": "Nur P4. Die aktuelle HTX-Hostaktion unterscheidet strict von nicht-strict, wenn die zusätzliche Policy aktiviert ist; off bewahrt den nativen Interventionspfad, safe verwendet den späten nicht-strict-log_only-Pfad und strict fordert den unterstützten Abbruchpfad an.",
-    "P4 only. The response-body filter accumulates bounded in-scope bytes and finishes the engine at EOS (last_buf/last_in_chain); header/body commitment determines whether a status or only a late transport action remains possible.": "Nur P4. Der Response-Body-Filter sammelt begrenzte Bytes im Geltungsbereich und beendet die Engine bei EOS (last_buf/last_in_chain); das Committen von Headern/Body bestimmt, ob ein Status oder nur noch eine späte Transportaktion möglich ist.",
-    "Request authorization compatibility path; no selected P3/P4 coverage.": "Kompatibilitätspfad für Request-Autorisierung; keine Abdeckung von ausgewähltem P3/P4.",
-    "Request-authorization compatibility path; no selected P3/P4 configuration.": "Kompatibilitätspfad für Request-Autorisierung; keine ausgewählte P3/P4-Konfiguration.",
     "Rules can evaluate P1–P4 through the declared HTX filter.": "Regeln können P1–P4 über den deklarierten HTX-Filter auswerten.",
-    "Runtime service setup; --runtime-config selects the actual engine path.": "Runtime-Serviceeinrichtung; --runtime-config wählt den tatsächlichen Engine-Pfad.",
     "See directive runtime effect.": "Siehe Laufzeitwirkung der Direktive.",
-    "See runtime effect; body modes/limits affect P2 and P4, header limits affect P1 and P3.": "Siehe Laufzeitwirkung; Body-Modi/-Limits betreffen P2 und P4, Header-Limits betreffen P1 und P3.",
-    "See runtime effect; ext_proc processing_mode and native middleware fields determine lifecycle visibility.": "Siehe Laufzeitwirkung; ext_proc-processing_mode und native Middleware-Felder bestimmen die Sichtbarkeit im Lebenszyklus.",
     "The referenced Common Runtime file chooses body modes and P1–P4 policy.": "Die referenzierte Common-Runtime-Datei wählt Body-Modi und die P1–P4-Policy.",
     "off disables the module P1/P3 callbacks and any patched P2/P4 callbacks.": "off deaktiviert die P1/P3-Callbacks des Moduls und alle gepatchten P2/P4-Callbacks.",
 
@@ -2023,102 +1373,47 @@ GERMAN_TEXT: dict[str, str] = {
     "Alias for event_path.": "Alias für event_path.",
     "Appends metadata-only JSONL events when configured.": "Hängt bei Konfiguration JSONL-Ereignisse an, die nur Metadaten enthalten.",
     "`off` suppresses regular and native libModSecurity callback messages in the NGINX error log. It does not disable WAF evaluation or alter Event JSONL emission.": "`off` unterdrückt reguläre und native libModSecurity-Callback-Meldungen im NGINX-Fehlerlog. WAF-Auswertung und Event-JSONL-Ausgabe werden dadurch nicht deaktiviert oder verändert.",
-    "With Phase-4 mode off, NGINX preserves its native intervention path while response inspection continues. In safe mode, a requested intervention is enforced while the response is still changeable; after commitment it is recorded as log_only without rewriting an already-started response. Strict behaves like safe before commitment and requests abort_connection after commitment. The known host boundary is that NGINX invokes the P4 engine finish only at last_buf/last_in_chain after bounded body accumulation, so a response may already be visible. Strict can therefore terminate a connection, but cannot guarantee a later 403 or replace an already-sent status line.": "Mit Phase-4-Modus off bewahrt NGINX seinen nativen Interventionspfad, während die Response-Inspektion weiterläuft. Im safe-Modus wird eine angeforderte Intervention durchgesetzt, solange die Antwort noch korrekt geändert werden kann; nach dem Commit wird sie als log_only protokolliert, ohne eine bereits gestartete Antwort umzuschreiben. Strict verhält sich vor dem Commit wie safe und fordert danach abort_connection an. Die bekannte Hostgrenze ist, dass NGINX das P4-Engine-Finish erst bei last_buf/last_in_chain nach begrenzter Body-Sammlung aufruft; eine Antwort kann deshalb bereits sichtbar sein. Strict kann somit eine Verbindung beenden, aber keine spätere 403 garantieren oder eine bereits gesendete Statuszeile ersetzen.",
-    "Binds or targets one local TCP endpoint in the checked-in host template.": "Bindet oder adressiert einen lokalen TCP-Endpunkt im eingecheckten Host-Template.",
     "Bounds accepted header count.": "Begrenzt die akzeptierte Headeranzahl.",
     "Bounds each header-name size.": "Begrenzt die Größe jedes Headernamens.",
     "Bounds each header-value size.": "Begrenzt die Größe jedes Headerwerts.",
-    "Bounds request bytes offered to the engine.": "Begrenzt die der Engine angebotenen Request-Bytes.",
-    "Bounds response bytes offered to P4 processing by the native connector.": "Begrenzt die vom nativen Connector der P4-Verarbeitung angebotenen Response-Bytes.",
-    "Bounds response bytes offered to the engine.": "Begrenzt die der Engine angebotenen Response-Bytes.",
-    "Bounds inactivity between request-body reads; it is independent of the engine timeout and closes the owned source on expiry.": "Begrenzt die Inaktivität zwischen Request-Body-Lesevorgängen unabhängig vom Engine-Timeout und schließt die eigene Quelle bei Ablauf.",
-    "P2 request-body activity bound before response commitment; regular reads reset the per-read idle window.": "P2-Aktivitätsgrenze für den Request-Body vor dem Response-Commit; reguläre Lesevorgänge setzen das Idle-Fenster pro Lesevorgang zurück.",
-    "A finite per-read idle budget prevents a slow or stalled client from retaining a transaction indefinitely.": "Ein endliches Idle-Budget pro Lesevorgang verhindert, dass ein langsamer oder blockierter Client eine Transaktion unbegrenzt hält.",
-    "integer request-body idle-timeout bound": "Ganzzahliges Request-Body-Idle-Timeout-Limit",
-    "positive; maximum 60000 milliseconds": "positiv; maximal 60000 Millisekunden",
-    "normalizedConfig rejects non-positive values and values above 60000 milliseconds, including integer-overflow inputs.": "normalizedConfig lehnt nichtpositive Werte und Werte über 60000 Millisekunden einschließlich Integer-Überläufen ab.",
     "Bounds serialized metadata event size.": "Begrenzt die Größe serialisierter Metadatenereignisse.",
-    "Bounds the native middleware's streaming callbacks.": "Begrenzt die Streaming-Callbacks der nativen Middleware.",
     "Bounds total header bytes.": "Begrenzt die gesamte Header-Byteanzahl.",
     "Exclusively sets the response-body inspection limit; the connector has no corresponding option, default, or second enforcement logic.": "Legt ausschließlich das Response-Body-Inspection-Limit fest; der Connector besitzt dafür keine Option, keinen Default und keine zweite Durchsetzungslogik.",
-    "Compatibility host/service setup outside the selected native core path.": "Kompatibilitäts-Host-/Serviceeinrichtung außerhalb des ausgewählten nativen Kernpfads.",
-    "Compatibility response control. The selected SPOE messages do not supply a response body, so this is not native P4 support.": "Kompatibilitäts-Response-Steuerung. Die ausgewählten SPOE-Nachrichten liefern keinen Response-Body; dies ist daher keine native P4-Unterstützung.",
-    "Compatibility-only proxy routing.": "Proxy-Routing nur für die Kompatibilität.",
-    "Configures the retained sidecar compatibility example.": "Konfiguriert das beibehaltene Sidecar-Kompatibilitätsbeispiel.",
-    "Controls ext_proc service startup/check behavior.": "Steuert Start- und Prüfverhalten des ext_proc-Service.",
-    "Controls fail-open versus fail-closed behavior for processor errors.": "Steuert Fail-open- gegenüber Fail-closed-Verhalten bei Prozessorfehlern.",
     "Controls forwarding of libmodsecurity messages to the host error log; it does not switch rule evaluation.": "Steuert die Weiterleitung von libmodsecurity-Meldungen an das Host-Fehlerlog; die Regelauswertung wird dadurch nicht umgeschaltet.",
     "Opt-in harness evidence plumbing emits the server-generated host transaction ID as X-Msconnector-Host-Transaction-Id after response-header processing.": "Opt-in-Nachweisverdrahtung des Harnesses gibt die servergenerierte Host-Transaktions-ID nach der Verarbeitung der Response-Header als X-Msconnector-Host-Transaction-Id aus.",
     "Controls rule execution/disruptive action inside libmodsecurity, independently of the host connector switch.": "Steuert Regelausführung/disruptive Aktion innerhalb von libmodsecurity, unabhängig vom Hostconnector-Schalter.",
-    "Defines a ModSecurity rule such as the local RESPONSE_BODY P4 illustration.": "Definiert eine ModSecurity-Regel wie die lokale RESPONSE_BODY-P4-Illustration.",
     "Exclusively selects Reject or ProcessPartial when the engine inspection limit is exceeded; the connector forwards native results and interventions.": "Wählt ausschließlich Reject oder ProcessPartial beim Überschreiten des Engine-Inspection-Limits; der Connector verarbeitet native Ergebnisse und Interventionen weiter.",
     "During NGINX configuration loading, ngx_conf_set_rules_file passes the supplied path to libmodsecurity's msc_rules_add_file. The NGINX setter neither canonicalizes nor requires an absolute path; use an absolute path to avoid a process-working-directory dependency. A missing, unreadable, or invalid top-level rule file returns the libmodsecurity loader error and fails the configuration check/reload. Include and IncludeOptional inside that file are then interpreted by libmodsecurity, not expanded by the NGINX parser. Unlike modsecurity_rules, which sends one inline configuration string to msc_rules_add, this directive sends a file path to msc_rules_add_file; both contribute to the configured rule set and its normal parent/child merge.": "Beim Laden der NGINX-Konfiguration übergibt ngx_conf_set_rules_file den bereitgestellten Pfad an msc_rules_add_file von libmodsecurity. Der NGINX-Setter kanonisiert den Pfad nicht und verlangt keinen absoluten Pfad; ein absoluter Pfad vermeidet eine Abhängigkeit vom Arbeitsverzeichnis des Prozesses. Eine fehlende, unlesbare oder ungültige Regeldatei der obersten Ebene liefert den Loader-Fehler von libmodsecurity und lässt Konfigurationsprüfung/Reload fehlschlagen. Include und IncludeOptional in dieser Datei werden anschließend von libmodsecurity interpretiert, nicht durch den NGINX-Parser expandiert. Anders als modsecurity_rules, das eine Inline-Konfigurationszeichenkette an msc_rules_add sendet, übergibt diese Direktive einen Dateipfad an msc_rules_add_file; beide tragen zum konfigurierten Regelsatz und seinem normalen Eltern-/Kind-Merge bei.",
-    "Enables engine request-body access for P2 when the host supplies the body.": "Aktiviert den Engine-Zugriff auf den Request-Body für P2, wenn der Host den Body bereitstellt.",
-    "Enables engine response-body access for P4 when the host supplies in-scope bytes.": "Aktiviert den Engine-Zugriff auf den Response-Body für P4, wenn der Host Bytes im Geltungsbereich bereitstellt.",
-    "Enables the Common Runtime; enabled runtime requires an inline, file, or remote rule source.": "Aktiviert die Common Runtime; eine aktivierte Runtime benötigt eine Inline-, Datei- oder Remote-Regelquelle.",
     "Enables the selected audit-log policy.": "Aktiviert die ausgewählte Audit-Log-Policy.",
     "Evaluates an Apache expression per request for the transaction identifier.": "Wertet pro Request einen Apache-Ausdruck für die Transaktionskennung aus.",
     "Fallback status for runtime errors.": "Fallback-Status für Runtime-Fehler.",
     "Fallback status for supported pre-commit block actions.": "Fallback-Status für unterstützte Sperraktionen vor dem Commit.",
     "Gates connector transaction creation; it is not SecRuleEngine.": "Schaltet die Erstellung von Connector-Transaktionen frei; dies ist nicht SecRuleEngine.",
-    "Initialises common_config.phase4_mode for the filter.": "Initialisiert common_config.phase4_mode für den Filter.",
     "Loads a local rule file through libmodsecurity during configuration loading.": "Lädt während des Konfigurationsladens eine lokale Regeldatei über libmodsecurity.",
     "Loads and creates the connector-neutral runtime before requests are served.": "Lädt und erzeugt die connectorneutrale Runtime, bevor Requests bedient werden.",
     "Loads inline content through libmodsecurity during configuration loading.": "Lädt während des Konfigurationsladens Inline-Inhalt über libmodsecurity.",
     "Loads optional engine configuration/rules if present.": "Lädt optionale Engine-Konfiguration/Regeln, sofern vorhanden.",
     "Loads rules from a local file.": "Lädt Regeln aus einer lokalen Datei.",
     "Loads rules with msc_rules_add_file during filter initialisation.": "Lädt bei der Filterinitialisierung Regeln mit msc_rules_add_file.",
-    "native middleware late-response policy enum": "Enum für die späte Antwortrichtlinie der nativen Middleware",
 
-    "Selects Safe log-only acknowledgement or Strict native handler abort after a committed disruptive Phase 4 decision.": "Wählt Safe mit Log-only-Bestätigung oder Strict mit nativem Handler-Abbruch bei einer disruptiven Phase-4-Entscheidung nach dem Antwort-Commit.",
-    "P4 committed-response intervention; pre-commit decisions retain their normal HTTP status mapping.": "P4-Intervention nach dem Antwort-Commit; Entscheidungen vor dem Commit behalten ihre normale HTTP-Statuszuordnung.",
-    "Strict requests the host abort path; independent native protocol and cleanup evidence must establish its effect.": "Strict fordert den Host-Abbruchpfad an; unabhängige native Protokoll- und Freigabenachweise müssen dessen Wirkung belegen.",
-    "P4 response-body callback bound; late intervention follows the selected native middleware phase4Mode.": "P4-Response-Body-Callback-Grenze; späte Interventionen folgen dem ausgewählten phase4Mode der nativen Middleware.",
-    "Names the private UDS path used by native middleware when engineMode is uds.": "Benennt den privaten UDS-Pfad, den die native Middleware bei engineMode=uds verwendet.",
-    "Passes the key/URL pair to libmodsecurity's remote-rule loader.": "Übergibt das Schlüssel-/URL-Paar an den Remote-Regel-Loader von libmodsecurity.",
     "Provides surrounding host setup used by the selected connector example.": "Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.",
     "Registers the repository's native HTX filter and creates the config passed to the lifecycle callbacks.": "Registriert den nativen HTX-Filter des Repositorys und erzeugt die an die Lebenszyklus-Callbacks übergebene Konfiguration.",
-    "Retained solely to explain retired compatibility material.": "Nur zur Erklärung außer Dienst gestellten Kompatibilitätsmaterials beibehalten.",
-    "Routes to separate authorization compatibility service.": "Leitet an den separaten Autorisierungs-Kompatibilitätsservice weiter.",
-    "Routes to separate authorization service.": "Leitet an den separaten Autorisierungsservice weiter.",
-    "Routes to the separate SPOE/SPOP compatibility service.": "Leitet an den separaten SPOE/SPOP-Kompatibilitätsservice weiter.",
-    "SPOP compatibility-agent configuration; it is not a native HTX filter option.": "SPOP-Kompatibilitätsagent-Konfiguration; dies ist keine native HTX-Filteroption.",
-    "Bounds each SPOE/SPOP engine transaction; zero, negative, malformed, and over-limit values fail configuration parsing.": "Begrenzt jede SPOE/SPOP-Engine-Transaktion; null, negative, fehlerhafte und über dem Limit liegende Werte lassen das Konfigurationsparsen fehlschlagen.",
-    "Bounds isolated concurrent SPOE/SPOP peer handlers; at least two workers keep a slow handshake from monopolising the accept loop.": "Begrenzt isolierte parallele SPOE/SPOP-Peer-Handler; mindestens zwei Worker verhindern, dass ein langsamer Handshake die Accept-Schleife monopolisiert.",
-    "Bounds transaction slots admitted by the SPOE/SPOP compatibility agent, including the combined worker/transaction cap.": "Begrenzt die vom SPOE/SPOP-Kompatibilitätsagenten zugelassenen Transaktionsslots einschließlich der kombinierten Worker-/Transaktionsobergrenze.",
-    "Compatibility response control timeout; raw SPOE/SPOP does not carry a response body, so it is not a native P4 stream-idle limit.": "Kompatibilitäts-Timeout für die Response-Steuerung; reines SPOE/SPOP überträgt keinen Response-Body und ist daher kein natives P4-Stream-Idle-Limit.",
-    "Scopes P4 response-body inspection to configured MIME types.": "Beschränkt die P4-Response-Body-Inspektion auf konfigurierte MIME-Typen.",
     "Scopes engine response-body inspection by MIME type.": "Beschränkt die Engine-Response-Body-Inspektion nach MIME-Typ.",
     "Selects audit-log parts.": "Wählt Audit-Log-Teile aus.",
-    "Selects body visibility for ext_proc. The repository Common bridge requires STREAMED for both directions in the selected full-lifecycle path.": "Wählt die Body-Sichtbarkeit für ext_proc. Die Common-Bridge des Repositorys verlangt im ausgewählten Full-Lifecycle-Pfad STREAMED für beide Richtungen.",
-    "Selects host listener, routing, filter, service, or logging setup from the checked-in example.": "Wählt Listener-, Routing-, Filter-, Service- oder Logging-Einrichtung des eingecheckten Beispiels.",
-    "Selects late decision handling; off preserves native handling, safe records log_only, and strict sends a late ImmediateResponse through the selected ext_proc host. A successful send is recorded separately from the independently observed downstream reset.": "Wählt die Behandlung später Entscheidungen; off bewahrt die native Behandlung, safe erfasst log_only und strict sendet eine späte ImmediateResponse über den ausgewählten ext_proc-Host. Ein erfolgreicher Send wird getrennt vom unabhängig beobachteten Downstream-Reset erfasst.",
-    "Selects the persistent UDS engine. Legacy source-only passthrough is rejected so a rule-evaluating deployment cannot silently select a non-enforcing path.": "Wählt die persistente UDS-Engine. Legacy-source-only-passthrough wird abgelehnt, damit ein regelauswertendes Deployment nicht stillschweigend einen nicht durchsetzenden Pfad wählen kann.",
-    "uds is the engine transport for native P1/P2/P3/P4 callbacks. Legacy passthrough is rejected rather than creating an always-allow path.": "uds ist der Engine-Transport für native P1/P2/P3/P4-Callbacks. Legacy-passthrough wird abgelehnt, statt einen Always-Allow-Pfad zu erzeugen.",
-    "Use the private uds path for the selected rule-evaluating deployment. Do not rely on a passthrough fallback; it is rejected.": "Den privaten uds-Pfad für das ausgewählte regelauswertende Deployment verwenden. Nicht auf einen passthrough-Fallback vertrauen; er wird abgelehnt.",
-    "The UDS fields and bounds are enforcement-relevant; legacy passthrough is rejected.": "Die UDS-Felder und Grenzen sind für die Durchsetzung relevant; Legacy-passthrough wird abgelehnt.",
-    "none (required and validated in uds mode)": "keiner (im uds-Modus erforderlich und validiert)",
     "Selects the Common request-body handling mode; a particular host may support only a subset.": "Wählt den Common-Modus zur Request-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge.",
     "Selects the Common response-body handling mode; a particular host may support only a subset.": "Wählt den Common-Modus zur Response-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge.",
     "Selects the fallback correlation-header name.": "Wählt den Fallback-Namen des Korrelations-Headers.",
-    "Selects the requested late P4 policy. Off disables the additional connector late-intervention policy and preserves the native path. Safe enforces while possible and records a late intervention as log_only after commit. Strict enforces while possible and requests only a supported host/stream abort after commit.": "Wählt die angeforderte späte P4-Policy. Off deaktiviert die zusätzliche Connector-Policy für späte Interventionen und bewahrt den nativen Pfad. Safe setzt durch, solange dies möglich ist, und protokolliert eine späte Intervention nach dem Commit als log_only. Strict setzt durch, solange dies möglich ist, und fordert nach dem Commit nur einen unterstützten Host-/Stream-Abbruch an.",
-    "Selects whether ext_proc receives request or response headers.": "Wählt, ob ext_proc Request- oder Response-Header empfängt.",
     "Selects whether mod_msconnector initialises Common Runtime.": "Wählt, ob mod_msconnector die Common Runtime initialisiert.",
     "Opt-in response-header evidence for the server-generated host transaction ID.": "Opt-in-Response-Header-Nachweis für die servergenerierte Host-Transaktions-ID.",
-    "Sends trailers/EOS metadata to the ext_proc service.": "Sendet Trailer-/EOS-Metadaten an den ext_proc-Service.",
     "Sets a connector event path; current Apache and NGINX paths also use it for earlier rule/intervention metadata, not only P4.": "Setzt einen Connector-Ereignispfad; aktuelle Apache- und NGINX-Pfade verwenden ihn auch für frühere Regel-/Interventionsmetadaten, nicht nur für P4.",
     "Sets a static runtime transaction identifier.": "Setzt eine statische Runtime-Transaktionskennung.",
-    "Sets one bounded ext_proc service control.": "Setzt eine begrenzte ext_proc-Service-Steuerung.",
     "Sets the engine audit-log path.": "Setzt den Engine-Audit-Log-Pfad.",
     "Sets the selected audit-log write mode.": "Setzt den ausgewählten Schreibmodus für das Audit-Log.",
-    "Stores a content-type file path; consumption is connector-specific.": "Speichert einen Content-Type-Dateipfad; die Verwendung ist connectorspezifisch.",
     "Stores an optional late-intervention budget; Common owns no timer/cancellation primitive.": "Speichert ein optionales Budget für späte Interventionen; Common besitzt keine Timer-/Abbruchprimitive.",
     "Stores the Common logging preference. A connector must consume it before a host logging effect can be claimed.": "Speichert die Common-Logging-Präferenz. Ein Connector muss sie verwenden, bevor eine Logging-Wirkung beim Host behauptet werden kann.",
     "Stores the late P4 policy. Common alone owns no host abort primitive.": "Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive.",
 
-    "Supplies one half of a remote-rule pair.": "Liefert eine Hälfte eines Remote-Regelpaares.",
     "Supplies the engine and event correlation identifier for a transaction.": "Liefert die Engine- und Ereigniskorrelationskennung für eine Transaktion.",
-    "Supplies the remote-rule endpoint; the selected examples do not exercise it.": "Liefert den Remote-Regelendpunkt; die ausgewählten Beispiele verwenden ihn nicht.",
 
     # Security and operational guidance.
     REMOTE_RULE_EFFECT: "Policy A weist Remote-Rule-Konfiguration ab, bevor ein Regellader- oder Netzwerkvorgang stattfindet.",
@@ -2128,51 +1423,23 @@ GERMAN_TEXT: dict[str, str] = {
     "Remote loading is technically disabled for every connector; do not rely on a remote URL or key.": "Das Laden entfernter Regeln ist für jeden Connector technisch deaktiviert; nicht auf eine Remote-URL oder einen Schlüssel vertrauen.",
     "No rule-loader or network path is reachable through this runtime setting.": "Über diese Runtime-Einstellung ist kein Regellader- oder Netzwerkpfad erreichbar.",
     "Policy A technically disables remote rule loading for every connector. A configured remote value cannot cause network access or partial rule activation.": "Policy A deaktiviert das Laden entfernter Regeln für jeden Connector technisch. Ein konfigurierter Remote-Wert kann keinen Netzwerkzugriff oder eine partielle Regelaktivierung verursachen.",
-    "P4 only. The MIME-token allowlist determines which response bodies enter the bounded native P4 path.": "Nur P4. Die MIME-Token-Allowlist bestimmt, welche Response-Bodys den begrenzten nativen P4-Pfad durchlaufen.",
-    "Loads the MIME-token allowlist from a bounded POSIX regular file to scope P4 response-body inspection.": "Lädt die MIME-Token-Allowlist aus einer begrenzten regulären POSIX-Datei, um die P4-Response-Body-Inspektion einzugrenzen.",
-    "Use an atomically replaced regular configuration file in a trusted directory. FIFOs, devices, sockets, directories, oversized files, partial reads, and invalid MIME tokens are rejected.": "Eine atomar ersetzte reguläre Konfigurationsdatei in einem vertrauenswürdigen Verzeichnis verwenden. FIFOs, Geräte, Sockets, Verzeichnisse, übergroße Dateien, partielle Lesevorgänge und ungültige MIME-Token werden abgewiesen.",
-    "No event-file sink is reachable through this directive. The Common Runtime event lifecycle remains the supported secure event path.": "Über diese Direktive ist kein Ereignisdatei-Sink erreichbar. Der Ereignislebenszyklus der Common Runtime bleibt der unterstützte sichere Ereignispfad.",
-    "Rejects native NGINX event-file logging before descriptor creation because the host file registry cannot provide the Common Runtime security contract.": "Weist natives NGINX-Ereignisdatei-Logging vor der Deskriptorerzeugung ab, weil die Host-Dateiregistrierung den Sicherheitsvertrag der Common Runtime nicht bereitstellen kann.",
-    "Do not re-enable this native host writer without a no-follow, regular-file, owner, and private-mode descriptor contract. Use the Common Runtime event lifecycle instead.": "Diesen nativen Host-Writer nicht ohne einen no-follow-, reguläre-Datei-, Eigentümer- und Private-Mode-Deskriptorvertrag wieder aktivieren. Stattdessen den Ereignislebenszyklus der Common Runtime verwenden.",
-    "The 10 MiB hard cap bounds request-body allocation and engine input even when a deployment raises the 1048576-byte default.": "Die harte Obergrenze von 10 MiB begrenzt Request-Body-Allokation und Engine-Eingabe, auch wenn ein Deployment den Standardwert von 1048576 Byte anhebt.",
-    "The 10 MiB hard cap bounds response-body allocation and engine input even when a deployment raises the 1048576-byte default.": "Die harte Obergrenze von 10 MiB begrenzt Response-Body-Allokation und Engine-Eingabe, auch wenn ein Deployment den Standardwert von 1048576 Byte anhebt.",
     "The hard cap of 256 headers bounds parser iteration and per-transaction metadata allocation.": "Die harte Obergrenze von 256 Headern begrenzt Parser-Iteration und Metadatenallokation pro Transaktion.",
     "The 256-byte hard cap bounds header-name storage and validation work.": "Die harte Obergrenze von 256 Byte begrenzt Headernamen-Speicher und Validierungsarbeit.",
     "The 8192-byte hard cap bounds header-value storage and validation work.": "Die harte Obergrenze von 8192 Byte begrenzt Headerwert-Speicher und Validierungsarbeit.",
     "The 65536-byte hard cap bounds aggregate header storage and overflow-safe accounting.": "Die harte Obergrenze von 65536 Byte begrenzt aggregierten Header-Speicher und überlaufsichere Bilanzierung.",
     "The 16384-byte hard cap bounds a metadata-only event record before JSONL serialization.": "Die harte Obergrenze von 16384 Byte begrenzt einen reinen Metadaten-Ereignisdatensatz vor der JSONL-Serialisierung.",
-    "A larger limit raises memory/CPU exposure; zero is invalid in the native setters.": "Ein größeres Limit erhöht die Speicher-/CPU-Exposition; null ist in den nativen Settern ungültig.",
     "A stock HAProxy binary does not provide this keyword; do not silently substitute SPOE.": "Ein ungepatchtes HAProxy-Binärprogramm bietet dieses Schlüsselwort nicht; SPOE nicht stillschweigend ersetzen.",
-    "Body visibility increases resource and data-handling exposure; retain explicit limits.": "Body-Sichtbarkeit erhöht die Ressourcen- und Datenverarbeitungs-Exposition; explizite Limits beibehalten.",
-    "Bound all header, body, gRPC, and timeout values; keep service listen address private.": "Alle Header-, Body-, gRPC- und Timeout-Werte begrenzen; die Listen-Adresse des Service privat halten.",
-    "Compatibility logs, ports, rules, and fail policy require operator review; do not promote this path to the selected native core.": "Kompatibilitätslogs, Ports, Regeln und Fail-Policy benötigen eine Betreiberprüfung; diesen Pfad nicht zum ausgewählten nativen Kern hochstufen.",
-    "Compatibility-only host routing; do not represent it as native ModSecurity configuration.": "Host-Routing nur für die Kompatibilität; nicht als native ModSecurity-Konfiguration darstellen.",
-    "Compatibility-only setting. Do not promote it as selected native full-lifecycle configuration.": "Einstellung nur für die Kompatibilität. Nicht als ausgewählte native Full-Lifecycle-Konfiguration darstellen.",
     "Disabling the module bypasses connector processing even if a rule file exists.": "Das Deaktivieren des Moduls umgeht die Connector-Verarbeitung, auch wenn eine Regeldatei existiert.",
-    "Do not present forwardAuth as the native UDS rule-evaluating path.": "forwardAuth nicht als nativen UDS-Pfad zur Regelauswertung darstellen.",
-    "Do not promote this historical path as the selected native core.": "Diesen historischen Pfad nicht als ausgewählten nativen Kern hochstufen.",
     "Do not put credentials or sensitive request data in a correlation identifier.": "Keine Zugangsdaten oder sensiblen Request-Daten in eine Korrelationskennung aufnehmen.",
-    "Do not represent it as the native ext_proc full-lifecycle configuration.": "Nicht als native ext_proc-Full-Lifecycle-Konfiguration darstellen.",
-    "Do not treat a proxy endpoint as a configured native ModSecurity integration.": "Einen Proxy-Endpunkt nicht als konfigurierte native ModSecurity-Integration behandeln.",
     "Engine policy can inspect, log, detect, or disrupt traffic; protect rule and audit-log paths.": "Die Engine-Policy kann Traffic inspizieren, protokollieren, erkennen oder unterbrechen; Regel- und Audit-Log-Pfade schützen.",
     "Error logs can contain security metadata; protect and rotate them.": "Fehlerlogs können Sicherheitsmetadaten enthalten; sie schützen und rotieren.",
     "Inline rules are executable policy; restrict who may alter host configuration.": "Inline-Regeln sind ausführbare Policy; einschränken, wer die Hostkonfiguration ändern darf.",
-    "Keep listener, upstream, and administrative endpoints private unless an explicit deployment design authorizes exposure.": "Listener-, Upstream- und administrative Endpunkte privat halten, sofern kein ausdrückliches Deployment-Design ihre Freigabe autorisiert.",
     "Keep the file and parent directories non-writable by untrusted identities.": "Die Datei und ihre übergeordneten Verzeichnisse für nicht vertrauenswürdige Identitäten nicht schreibbar halten.",
     "Keep the file, its parent directories, and any engine-included files non-writable by untrusted identities. Prefer an absolute path so a changed working directory cannot select unintended policy.": "Die Datei, ihre übergeordneten Verzeichnisse und alle von der Engine eingebundenen Dateien für nicht vertrauenswürdige Identitäten nicht schreibbar halten. Einen absoluten Pfad bevorzugen, damit ein geändertes Arbeitsverzeichnis keine unbeabsichtigte Policy wählen kann.",
-    "Keep the scope narrow and validate that the host exposes the intended representation of response bytes.": "Den Geltungsbereich eng halten und validieren, dass der Host die beabsichtigte Repräsentation der Response-Bytes bereitstellt.",
     "When enabled, a server-generated correlation identifier is exposed in a response header. It never reflects a request header; enable it only for trusted runtime evidence.": "Bei Aktivierung wird eine servergenerierte Korrelationskennung in einem Response-Header ausgegeben. Sie spiegelt niemals einen Request-Header wider; nur für vertrauenswürdige Laufzeitnachweise aktivieren.",
     "Limits bound resource use. Adds inline rule configuration.": "Limits begrenzen den Ressourcenverbrauch. Fügt eine Inline-Regelkonfiguration hinzu.",
     "Limits bound resource use. Alias for event_path.": "Limits begrenzen den Ressourcenverbrauch. Alias für event_path.",
     "Limits bound resource use. Appends metadata-only JSONL events when configured.": "Limits begrenzen den Ressourcenverbrauch. Hängt bei Konfiguration JSONL-Ereignisse an, die nur Metadaten enthalten.",
-    "Limits bound resource use. Bounds accepted header count.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die akzeptierte Headeranzahl.",
-    "Limits bound resource use. Bounds each header-name size.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die Größe jedes Headernamens.",
-    "Limits bound resource use. Bounds each header-value size.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die Größe jedes Headerwerts.",
-    "Limits bound resource use. Bounds request bytes offered to the engine.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die der Engine angebotenen Request-Bytes.",
-    "Limits bound resource use. Bounds response bytes offered to the engine.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die der Engine angebotenen Response-Bytes.",
-    "Limits bound resource use. Bounds serialized metadata event size.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die Größe serialisierter Metadatenereignisse.",
-    "Limits bound resource use. Bounds total header bytes.": "Limits begrenzen den Ressourcenverbrauch. Begrenzt die gesamte Header-Byteanzahl.",
-    "Limits bound resource use. Enables the Common Runtime; enabled runtime requires an inline, file, or remote rule source.": "Limits begrenzen den Ressourcenverbrauch. Aktiviert die Common Runtime; eine aktivierte Runtime benötigt eine Inline-, Datei- oder Remote-Regelquelle.",
     "Limits bound resource use. Fallback status for runtime errors.": "Limits begrenzen den Ressourcenverbrauch. Fallback-Status für Runtime-Fehler.",
     "Limits bound resource use. Fallback status for supported pre-commit block actions.": "Limits begrenzen den Ressourcenverbrauch. Fallback-Status für unterstützte Sperraktionen vor dem Commit.",
     "Limits bound resource use. Loads rules from a local file.": "Limits begrenzen den Ressourcenverbrauch. Lädt Regeln aus einer lokalen Datei.",
@@ -2180,27 +1447,15 @@ GERMAN_TEXT: dict[str, str] = {
     "Limits bound resource use. Selects the Common response-body handling mode; a particular host may support only a subset.": "Limits begrenzen den Ressourcenverbrauch. Wählt den Common-Modus zur Response-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge.",
     "Limits bound resource use. Selects the fallback correlation-header name.": "Limits begrenzen den Ressourcenverbrauch. Wählt den Fallback-Namen des Korrelations-Headers.",
     "Limits bound resource use. Sets a static runtime transaction identifier.": "Limits begrenzen den Ressourcenverbrauch. Setzt eine statische Runtime-Transaktionskennung.",
-    "Limits bound resource use. Stores a content-type file path; consumption is connector-specific.": "Limits begrenzen den Ressourcenverbrauch. Speichert einen Content-Type-Dateipfad; die Verwendung ist connectorspezifisch.",
     "Limits bound resource use. Stores an optional late-intervention budget; Common owns no timer/cancellation primitive.": "Limits begrenzen den Ressourcenverbrauch. Speichert ein optionales Budget für späte Interventionen; Common besitzt keine Timer-/Abbruchprimitive.",
     "Limits bound resource use. Stores the Common logging preference. A connector must consume it before a host logging effect can be claimed.": "Limits begrenzen den Ressourcenverbrauch. Speichert die Common-Logging-Präferenz. Ein Connector muss sie verwenden, bevor eine Logging-Wirkung beim Host behauptet werden kann.",
     "Limits bound resource use. Stores the late P4 policy. Common alone owns no host abort primitive.": "Limits begrenzen den Ressourcenverbrauch. Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive.",
-    "Limits bound resource use. Supplies one half of a remote-rule pair.": "Limits begrenzen den Ressourcenverbrauch. Liefert eine Hälfte eines Remote-Regelpaares.",
-    "Limits bound resource use. Supplies the remote-rule endpoint; the selected examples do not exercise it.": "Limits begrenzen den Ressourcenverbrauch. Liefert den Remote-Regelendpunkt; die ausgewählten Beispiele verwenden ihn nicht.",
-    "Limits protect resource use; UDS requires a private socket path.": "Limits schützen den Ressourcenverbrauch; UDS verlangt einen privaten Socket-Pfad.",
     "Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.": "Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.",
-    "Never use as P4 or strict-abort evidence.": "Niemals als Nachweis für P4 oder einen strict-Abbruch verwenden.",
     "Protect policy-file ownership and permissions.": "Eigentümerschaft und Berechtigungen der Policy-Datei schützen.",
-    "Remote policy is not exercised by the selected no-CRS examples; do not treat it as a local-file substitute.": "Remote-Policy wird von den ausgewählten no-CRS-Beispielen nicht verwendet; nicht als Ersatz für eine lokale Datei behandeln.",
     "The runtime file contains executable rule paths and limits; use trusted ownership and permissions.": "Die Runtime-Datei enthält ausführbare Regelpfade und Limits; vertrauenswürdige Eigentümerschaft und Berechtigungen verwenden.",
     "Treat JSONL metadata as sensitive operational data and set safe ownership/rotation.": "JSONL-Metadaten als sensible Betriebsdaten behandeln und sichere Eigentümerschaft/Rotation festlegen.",
     "Treat expression inputs as metadata; avoid exposing secrets in logs.": "Ausdruckseingaben als Metadaten behandeln; Geheimnisse nicht in Logs offenlegen.",
-    "Use absolute controlled paths for runtime/event files and a private service listener.": "Absolute kontrollierte Pfade für Runtime-/Ereignisdateien und einen privaten Service-Listener verwenden.",
-    "Use private, non-conflicting ports; never place generated runtime output in the checkout.": "Private, konfliktfreie Ports verwenden; erzeugte Runtime-Ausgabe nie im Checkout ablegen.",
-    "false avoids silently allowing traffic when processor communication fails.": "false verhindert, dass Traffic bei fehlgeschlagener Prozessor-Kommunikation stillschweigend erlaubt wird.",
     "off bypasses connector P1–P4 processing even if a rule file is configured.": "off umgeht die Connector-Verarbeitung P1–P4, auch wenn eine Regeldatei konfiguriert ist.",
-    "safe retain late-decision evidence without interrupting an already-started response. strict requests a connection abort after commit, which can expose clients to a partial response; it is not a reliable post-commit HTTP-status enforcement mode.": "safe bewahren Nachweise später Entscheidungen, ohne eine bereits gestartete Antwort zu unterbrechen. strict fordert nach dem Commit einen Verbindungsabbruch an, der Clients einer Teilantwort aussetzen kann; dies ist kein verlässlicher Modus zur Durchsetzung eines HTTP-Status nach dem Commit.",
-    "strict must not be described as a guaranteed later 403; host-specific abort evidence is required.": "strict darf nicht als garantierte spätere 403 beschrieben werden; hostspezifische Nachweise für den Abbruch sind erforderlich.",
-    "strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.": "strict protokolliert eine Policy-Anforderung zum Abbruch, aber der native HTX-Pfad protokolliert derzeit die Hostaktion not_attempted; dies ist keine Abbruchgarantie.",
 
     "See runtime effect; body modes affect P2 and P4, header limits affect P1 and P3.": "Siehe Runtime-Wirkung; Body-Modi betreffen P2 und P4, Header-Limits P1 und P3.",
     "P2. On permits body inspection only after the connector has supplied request bytes; body mode selects input availability, while native request-limit directives govern engine inspection.": "P2. On erlaubt Body-Inspektion erst, nachdem der Connector Request-Bytes bereitgestellt hat; der Body-Modus bestimmt die Verfügbarkeit der Eingabe, während native Request-Limitdirektiven die Engine-Inspektion steuern.",
@@ -2220,7 +1475,6 @@ GERMAN_TEXT: dict[str, str] = {
     "ngx_conf_set_phase4_mode accepts only off|safe|strict during nginx -t; minimal and unknown values are rejected.": "ngx_conf_set_phase4_mode akzeptiert während nginx -t nur off|safe|strict; minimal und unbekannte Werte werden abgewiesen.",
     "ngx_conf_set_rules_file calls msc_rules_add_file while nginx -t/configuration loading runs. A missing, unreadable, or syntactically invalid top-level rule file (including an engine Include failure) returns the loader error and rejects the NGINX configuration.": "ngx_conf_set_rules_file ruft msc_rules_add_file während nginx -t/des Konfigurationsladens auf. Eine fehlende, unlesbare oder syntaktisch ungültige Regeldatei der obersten Ebene (einschließlich eines fehlgeschlagenen Engine-Include) liefert den Loader-Fehler und weist die NGINX-Konfiguration ab.",
     "The host/libmodsecurity rejects invalid engine syntax when loading the rule file. A syntactically valid On still cannot create P2 input when the selected host path does not expose a request body.": "Der Host/libmodsecurity weist beim Laden der Regeldatei ungültige Engine-Syntax ab. Ein syntaktisch gültiges On kann dennoch keine P2-Eingabe erzeugen, wenn der ausgewählte Hostpfad keinen Request-Body bereitstellt.",
-    "The host/libmodsecurity rejects invalid engine syntax when loading the rule file. At runtime, an out-of-scope MIME type, disabled host body path, or exceeded limit can leave P4 without the expected complete body input.": "Der Host/libmodsecurity weist beim Laden der Regeldatei ungültige Engine-Syntax ab. Zur Laufzeit können ein von der Engine ausgeschlossener Response-MIME-Typ, ein deaktivierter Host-Body-Pfad oder ein überschrittenes Limit P4 ohne die erwartete vollständige Body-Eingabe lassen.",
     "The host/libmodsecurity rejects malformed variable/operator/action syntax, duplicate or invalid identifiers, and invalid action combinations when loading the rule file.": "Der Host/libmodsecurity weist beim Laden der Regeldatei fehlerhafte Variablen-/Operator-/Action-Syntax, doppelte oder ungültige Kennungen und ungültige Action-Kombinationen ab.",
     "P4. On is necessary but not sufficient: the connector must expose response bytes, the MIME type must be in SecResponseBodyMimeType scope, and SecResponseBodyLimit/SecResponseBodyLimitAction apply. Technical frame and storage controls remain independent.": "P4. On ist notwendig, aber nicht hinreichend: Der Connector muss Response-Bytes bereitstellen, der MIME-Typ muss im Geltungsbereich von SecResponseBodyMimeType liegen, und SecResponseBodyLimit/SecResponseBodyLimitAction gelten. Technische Frame- und Speicherkontrollen bleiben unabhängig.",
     "The phase action selects the evaluation point; the local RESPONSE_BODY example uses P4. A disruptive action can affect the visible HTTP result only while the host can still intervene.": "Die Phasen-Action wählt den Auswertungspunkt; das lokale RESPONSE_BODY-Beispiel verwendet P4. Eine disruptive Action kann das sichtbare HTTP-Ergebnis nur beeinflussen, solange der Host noch eingreifen kann.",
@@ -2228,59 +1482,26 @@ GERMAN_TEXT: dict[str, str] = {
     "Rules are executable security policy. Give each rule a stable id, keep transformations explicit and minimal, protect rule-file ownership, and verify disruptive/redirect behavior on the selected host before relying on it.": "Regeln sind ausführbare Sicherheits-Policy. Jeder Regel eine stabile id geben, Transformationen explizit und minimal halten, Eigentümerschaft der Regeldatei schützen und disruptives/Redirect-Verhalten auf dem ausgewählten Host prüfen, bevor man sich darauf verlässt.",
     "Defines a rule from a variable, operator, and comma-separated actions. The local illustration uses RESPONSE_BODY, @contains, id, phase, deny, log, and status; redirect and transformations are separate action forms whose validity and observable effect remain engine/host- and commit-boundary dependent.": "Definiert eine Regel aus Variable, Operator und durch Komma getrennten Actions. Die lokale Illustration verwendet RESPONSE_BODY, @contains, id, phase, deny, log und status; redirect und Transformationen sind separate Action-Formen, deren Gültigkeit und beobachtbare Wirkung von Engine/Host und Commit-Grenze abhängen.",
     "On makes P4 possible only when the host supplies response bytes that are in scope; Off removes response-body input from P4. It does not widen SecResponseBodyMimeType, override SecResponseBodyLimit/SecResponseBodyLimitAction, or force a status change after headers commit. With the selected safe late-intervention policy, a post-commit disruptive result is recorded as log_only rather than a promised later 403; response capture can add bounded memory, CPU, and sensitive-data exposure.": "On ermöglicht P4 nur, wenn der Host Response-Bytes im Geltungsbereich bereitstellt; Off entfernt die Response-Body-Eingabe aus P4. Es erweitert SecResponseBodyMimeType nicht, überschreibt SecResponseBodyLimit/SecResponseBodyLimitAction nicht und erzwingt keine Statusänderung nach dem Header-Commit. Mit der ausgewählten sicheren Late-Intervention-Policy wird ein disruptives Ergebnis nach dem Commit als log_only statt als versprochene spätere 403 protokolliert; das Erfassen der Response kann begrenzte Speicher-, CPU- und Sensitivdaten-Exposition hinzufügen.",
-    "Compatibility-only SPOE filter.": "SPOE-Filter nur für die Kompatibilität.",
-    "Compatibility-only ext_authz filter.": "ext_authz-Filter nur für die Kompatibilität.",
-    "Compatibility-only forwardAuth middleware.": "forwardAuth-Middleware nur für die Kompatibilität.",
-    "Compatibility-only lighttpd host field.": "lighttpd-Hostfeld nur für die Kompatibilität.",
-    "Compatibility-only sidecar proxy setup.": "Sidecar-Proxy-Einrichtung nur für die Kompatibilität.",
-    "Disabled historical compatibility material.": "Deaktiviertes historisches Kompatibilitätsmaterial.",
     "Enables the native lighttpd plugin.": "Aktiviert das native lighttpd-Plugin.",
     "Host-owned setting appearing in the checked-in example; it is not a connector directive.": "Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.",
     "Native HTX full-lifecycle filter declaration.": "Native HTX-Filterdeklaration für den vollständigen Lebenszyklus.",
-    "Native HTX late-P4 policy argument.": "Native HTX-Argument für die späte P4-Policy.",
     "Path to the Common Runtime configuration used by the native plugin.": "Pfad zur Common-Runtime-Konfiguration, die das native Plugin verwendet.",
     "Required native HTX rule-file argument.": "Erforderliches rules-file-Argument des nativen HTX.",
 
-    "ext_proc service CLI flag.": "Kommandozeilenoption des ext_proc-Service.",
-    "deprecated path": "veralteter Pfad",
-    "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
-    "none; deprecated Apache compatibility input": "kein Wert; veraltete Apache-Kompatibilitätseingabe",
-    "Apache compatibility parser; deprecated": "Apache-Kompatibilitätsparser; veraltet",
     PHASE4_STREAM_EFFECTS["apache"]: f"Apache hält keine Response zurück. Jeder Teil des Bodys wird nach der Prüfung weitergeleitet. Eine P4-Entscheidung vor dem Beginn der Response ersetzt sie in jedem Modus. Danach entscheidet der Modus: {PHASE4_STREAM_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 mit einem Stream-Reset.",
     PHASE4_STREAM_EFFECTS["haproxy"]: f"Der HTX-Filter hält keine Response zurück. Er leitet die Header nach P3 und jeden Teil des Bodys nach der Prüfung weiter; eine P4-Entscheidung fällt deshalb immer nach dem Beginn der Response. Der Modus entscheidet: {PHASE4_STREAM_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.",
     PHASE4_STREAM_SECURITY: "Passende Daten können den Client schon erreicht haben, und der Status einer begonnenen Response lässt sich nicht mehr ändern. Nur Regeln aus P1 bis P3 wirken immer vor dem Beginn der Response.",
     PHASE4_STREAM_PHASE: "Nur P4. Der Modus schaltet die Response-Inspektion nicht ab. SecResponseBodyMimeType wählt die geprüften Medientypen.",
-    "Deprecated Apache compatibility parser for a legacy MIME list. It does not narrow the universal P4 inspection path; use SecResponseBodyMimeType to select libModSecurity inspection.": "Veralteter Apache-Kompatibilitätsparser für eine Legacy-MIME-Liste. Er schränkt den universellen P4-Inspektionspfad nicht ein; SecResponseBodyMimeType wählt die libModSecurity-Inspektion.",
-    "Do not use this legacy list to permit an uninspected pass-through route. The connector cannot safely query libModSecurity's effective MIME selection, so every response passes through the bounded P4 path.": "Diese Legacy-Liste darf keinen uninspektierten Pass-through-Pfad erlauben. Der Connector kann die wirksame MIME-Auswahl von libModSecurity nicht sicher abfragen, daher durchläuft jede Response den begrenzten P4-Pfad.",
-    "P4 only. The parser is retained for compatibility but cannot select which Apache responses bypass the bounded inspection path.": "Nur P4. Der Parser bleibt aus Kompatibilitätsgründen erhalten, kann aber nicht auswählen, welche Apache-Responses den begrenzten Inspektionspfad umgehen.",
-    "Bounds Apache response bytes offered to P4 across current normalized brigades. The configurable default is 1048576 bytes; independently, a fixed non-configurable 4096-normalized-bucket ceiling spans filter calls. A limit breach fails closed before the current offending bucket is forwarded; already committed output is not rewritten.": "Begrenzt Apache-Response-Bytes, die P4 über aktuelle normalisierte Brigades angeboten werden. Der konfigurierbare Standardwert ist 1048576 Byte; unabhängig davon gilt über Filter-Aufrufe hinweg eine feste, nicht konfigurierbare Obergrenze von 4096 normalisierten Buckets. Eine Limitverletzung schlägt fail-closed fehl, bevor der aktuelle fehlerhafte Bucket weitergeleitet wird; bereits committed Ausgabe wird nicht umgeschrieben.",
-    "The byte and fixed bucket ceilings bound payload and per-transaction APR-object/setaside memory/CPU exposure. Each accepted current bucket is appended once before forwarding. Decide an uncommitted current EOS-containing brigade before forwarding its data; do not retain response brigades across calls or forward an uninspected tail.": "Die Byte- und feste Bucket-Obergrenze begrenzen Payload- sowie APR-Objekt-/Setaside-Speicher-/CPU-Exposition pro Transaktion. Jeder akzeptierte aktuelle Bucket wird vor der Weiterleitung genau einmal angehängt. Eine aktuelle EOS enthaltende Brigade vor dem Commit vor der Weitergabe ihrer Daten entscheiden; keine Response-Brigaden über Aufrufe hinweg zurückhalten oder einen uninspektierten Tail weiterleiten.",
-    "P4 only. The byte limit and fixed bucket ceiling span filter calls. Before commitment, the adapter decides the current EOS-containing brigade before forwarding its data. It retains no response brigades across filter calls; the bucket count resets on release or discard.": "Nur P4. Das Byte-Limit und die feste Bucket-Obergrenze gelten über Filter-Aufrufe hinweg. Vor dem Commit entscheidet der Adapter die aktuelle EOS enthaltende Brigade vor der Weitergabe ihrer Daten. Er hält keine Response-Brigaden über Filteraufrufe hinweg zurück; der Bucket-Zähler wird bei Release oder Discard zurückgesetzt.",
-    "Legacy compatibility value; valid Phase-4 modes do not enforce it as a connector WAF response-inspection limit.": "Alter Kompatibilitätswert; gültige Phase-4-Modi erzwingen ihn nicht als Connector-WAF-Response-Inspection-Limit.",
-    "Use libModSecurity SecResponseBodyLimit/SecResponseBodyLimitAction for WAF inspection policy; independent host resource limits remain separate.": "Für die WAF-Inspection-Policy SecResponseBodyLimit/SecResponseBodyLimitAction von libModSecurity verwenden; unabhängige Host-Ressourcenlimits bleiben getrennt.",
-    "Legacy compatibility value. Apache no longer uses it as a cumulative WAF response-inspection limit; libModSecurity owns SecResponseBodyLimit policy. The fixed non-configurable 4096-normalized-bucket ceiling remains a separate APR-object/resource guard.": "Alter Kompatibilitätswert. Apache verwendet ihn nicht mehr als kumuliertes WAF-Response-Inspection-Limit; libModSecurity besitzt die SecResponseBodyLimit-Policy. Die feste, nicht konfigurierbare Obergrenze von 4096 normalisierten Buckets bleibt ein getrennter APR-Objekt-/Ressourcenschutz.",
-    "The fixed bucket ceiling still bounds per-transaction APR-object/setaside exposure. Response inspection byte policy belongs to libModSecurity and must not be recreated by safe/strict.": "Die feste Bucket-Obergrenze begrenzt weiterhin die APR-Objekt-/Setaside-Exposition pro Transaktion. Die Byte-Policy der Response-Inspection gehört libModSecurity und darf nicht durch safe/strict im Connector neu erzeugt werden.",
-    "P4 compatibility only. The configured byte value does not gate response inspection; the independent fixed bucket-count resource guard still spans filter calls.": "Nur P4-Kompatibilität. Der konfigurierte Bytewert begrenzt die Response-Inspection nicht; die unabhängige feste Bucket-Anzahl-Ressourcengrenze gilt weiterhin über Filter-Aufrufe hinweg.",
-    "Bounds host/runtime response capacity where that integration requires bounded storage; it is not libModSecurity inspection policy.": "Begrenzt die Host-/Runtime-Response-Kapazität dort, wo die Integration begrenzten Speicher benötigt; dies ist keine libModSecurity-Inspection-Policy.",
-    "The 10 MiB configuration cap bounds host/runtime capacity settings where an integration allocates or buffers responses; it is not a libModSecurity WAF inspection limit.": "Die Konfigurationsobergrenze von 10 MiB begrenzt Host-/Runtime-Kapazität dort, wo eine Integration Responses alloziert oder puffert; sie ist kein libModSecurity-WAF-Inspection-Limit.",
 
-    # Response-capable HAProxy SPOE/SPOP and patched-lighttpd parameters.
-    # These remain explicit rather than taking the YAML fallback because they
-    # are parsed key=value host configuration, not YAML metadata.
-    "private UNIX-domain socket path": "privater UNIX-Domain-Socket-Pfad",
-    ALLOWED_VALUES_RESPONSE_COMPANION: ALLOWED_VALUES_RESPONSE_COMPANION,
+    # Patched-lighttpd parameters.
     "pre-upstream when request_body_mode=streaming; absent otherwise": "pre-upstream bei request_body_mode=streaming; andernfalls nicht gesetzt",
     "plugin request_body_gate defaults to NULL": "plugin request_body_gate hat den Standardwert NULL",
     "The patched module rejects a missing/other gate value when request_body_mode=streaming and rejects a configured gate for non-streaming request bodies.": "Das gepatchte Modul weist bei request_body_mode=streaming einen fehlenden oder anderen Gate-Wert zurück und weist ein konfiguriertes Gate bei nicht-streamenden Request-Bodys zurück.",
-    "native-htx is the required P3/P4 companion for the logical HAProxy SPOE/SPOP profile; none rejects response-phase activation because raw SPOE/SPOP has no response EOS.": "native-htx ist der erforderliche P3/P4-Begleiter für das logische HAProxy-SPOE/SPOP-Profil; none weist die Aktivierung von Response-Phasen zurück, weil reines SPOE/SPOP kein Response-EOS besitzt.",
     "P2 only. The gate keeps the bounded request body from reaching an upstream before the Phase-2 decision completes.": "Nur P2. Das Gate verhindert, dass der begrenzte Request-Body einen Upstream erreicht, bevor die Phase-2-Entscheidung abgeschlossen ist.",
-    "The companion must use an explicit private UDS socket, matching service UID/GID, bounded protocol frames, and fail-closed opaque-handle correlation.": "Der Begleiter muss einen expliziten privaten UDS-Socket, passende Service-UID/GID, begrenzte Protokollframes und eine fail-closed-Korrelation über einen opaken Handle verwenden.",
     "pre-upstream is required for patched streaming P2 so body-bearing requests cannot bypass Common Runtime enforcement before the bounded EOS decision.": "pre-upstream ist für gepatchtes streamendes P2 erforderlich, damit Request-Bodys die Durchsetzung der Common Runtime nicht vor der begrenzten EOS-Entscheidung umgehen können.",
-    "SPOP owner configuration for the required native-HTX MRC1 response companion. native-htx publishes one bounded opaque handle for HTX P3/P4 processing.": "SPOP-Owner-Konfiguration für den erforderlichen nativen-HTX-MRC1-Response-Begleiter. native-htx veröffentlicht einen begrenzten opaken Handle für die HTX-P3/P4-Verarbeitung.",
     "Enables the patched-host pre-upstream request-body gate; stock lighttpd does not select it.": "Aktiviert das Pre-upstream-Request-Body-Gate des gepatchten Hosts; ungepatchtes lighttpd wählt es nicht.",
     "Patched-host P2 gate that retains a bounded request body before upstream release.": "P2-Gate des gepatchten Hosts, das einen begrenzten Request-Body vor der Upstream-Freigabe zurückhält.",
     "The host/libmodsecurity rejects invalid engine syntax when loading the rule file. At runtime, an engine-excluded response MIME type, disabled host body path, or exceeded limit can leave P4 without the expected complete body input.": "Der Host beziehungsweise libmodsecurity weist ungültige Engine-Syntax beim Laden der Regeldatei ab. Zur Laufzeit können ein durch die Engine ausgeschlossener Response-MIME-Typ, ein deaktivierter Host-Body-Pfad oder ein überschrittenes Limit dazu führen, dass P4 nicht die erwartete vollständige Body-Eingabe erhält.",
-    "P4 only. off preserves native HTX intervention handling; safe uses the non-disruptive late path; strict requests the supported host abort path.": "Nur P4. off bewahrt die native HTX-Interventionsbehandlung; safe verwendet den nicht disruptiven späten Pfad; strict fordert den unterstützten Host-Abbruchpfad an.",
     "P4 only. Response bytes continue to be offered to ModSecurity subject to engine configuration; independent technical safeguards remain. The mode controls intervention handling, not MIME inspection scope.": "Nur P4. Response-Bytes werden ModSecurity unter Beachtung der Engine-Konfiguration weiterhin angeboten; unabhängige technische Schutzmechanismen bleiben erhalten. Der Modus steuert die Interventionsbehandlung, nicht den MIME-Inspektionsbereich.",
     "off is the compatibility default, safe avoids a fabricated late status rewrite, and strict may terminate an already-started response through the native abort path.": "off ist der Kompatibilitätsstandard, safe vermeidet eine vorgetäuschte nachträgliche Statusumschreibung und strict kann eine bereits gestartete Antwort über den nativen Abbruchpfad beenden.",
     "off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType.": "off bewahrt die native Interventionsbehandlung von NGINX, ohne die ModSecurity-Response-Body-Inspektion zu deaktivieren. safe wendet eine Intervention an, solange die Antwort noch geändert werden kann, und protokolliert eine späte disruptive Entscheidung, ohne einen neuen Status zu erfinden. strict verwendet nach dem Commit den nativen abort_connection-Pfad. Die Response-MIME-Auswahl gehört über SecResponseBodyMimeType zu ModSecurity.",
@@ -2326,161 +1547,6 @@ def _has_german_rendering(value: str) -> bool:
     return value in GERMAN_TEXT or _german_text(value) != value
 
 
-def _is_yaml_backed_option(option: dict[str, Any]) -> bool:
-    """Whether an option is emitted from a host YAML contract."""
-    return (
-        option["configuration_layer"] == "host_connector_yaml"
-        or "YAML path" in option["source_symbol"]
-    )
-
-
-def _yaml_category(option: dict[str, Any]) -> tuple[str, str, str]:
-    """Return German subject, effect, and safety text for a YAML path.
-
-    The YAML inventory is intentionally closed and path-specific on the
-    English side.  This classifier makes its German counterpart resilient to
-    new checked-in paths: it retains the exact technical path in the rendered
-    syntax/example sections while emitting complete German prose instead of
-    falling back to the English metadata string.
-    """
-    path = _without_compatibility_prefix(option["name"]).lower()
-    compatibility = option["compatibility_only"]
-    if "processing_mode" in path or "ext_proc" in path and any(
-        token in path for token in ("body", "header", "trailer", "message_timeout", "override")
-    ):
-        return (
-            "die Sichtbarkeit und zeitliche Verarbeitung von P1–P4 im ext_proc-Pfad",
-            "Sie bestimmt, welche Request-/Response-Daten der externe Prozessor im ausgewählten Lebenszyklus erhält.",
-            "Body- und Header-Sichtbarkeit nur mit begrenzten Eingaben und geschützten Protokolldaten aktivieren.",
-        )
-    if "admin" in path:
-        return (
-            "die administrative Host-Schnittstelle",
-            "Sie konfiguriert die administrative Listener- oder Protokollierungsseite außerhalb des Datenpfads.",
-            "Administrative Endpunkte und Logs müssen privat bleiben und dürfen nicht ohne ausdrückliches Deployment-Konzept freigegeben werden.",
-        )
-    if any(token in path for token in ("listener", "entrypoints", "socket_address", ".address", "port_value")):
-        return (
-            "die Listener-Bindung und Netzwerk-Erreichbarkeit",
-            "Sie legt fest, an welcher Adresse oder welchem Port der Host Verbindungen annimmt oder einen lokalen Dienst erreicht.",
-            "Adresse und Port bestimmen die Erreichbarkeit vor der Regelverarbeitung; nur geprüfte private Bindungen verwenden.",
-        )
-    if any(token in path for token in ("cluster", "endpoint", "load_assignment", "services", "loadbalancer", "servers", "grpc_service", "server_uri")):
-        return (
-            "die Upstream- oder Service-Verbindung",
-            "Sie wählt die Zielinstanz, den Transport oder das Zeitlimit für einen Upstream- beziehungsweise Prozessorservice.",
-            "Upstream-Adressen, Zeitlimits und Service-Ziele sind sicherheitsrelevant und müssen auf vertrauenswürdige lokale oder freigegebene Ziele begrenzt sein.",
-        )
-    if any(token in path for token in ("route", "routers", "virtual_hosts", "domains", "prefix", "match", "route_config")):
-        return (
-            "die Request-Routing-Entscheidung",
-            "Sie ordnet eingehende Requests einer Route, Middleware oder einem Upstream zu.",
-            "Eine Änderung der Reihenfolge oder Zielzuordnung kann die Inspektion umgehen; nur geprüfte Routen und Zielservices verwenden.",
-        )
-    if any(token in path for token in ("http_filters", "filter_chains", "typed_config", "http_connection_manager", "ext_authz")):
-        return (
-            "die HTTP-Filterkette und deren Konfiguration",
-            "Sie legt die Reihenfolge und Konfiguration der HTTP-Filter fest, über die Request und Response verarbeitet werden.",
-            "Die Filterreihenfolge bestimmt, ob der ausgewählte Prüfpfad erreicht wird; keine unüberprüfte Umgehung vor dem Sicherheitsfilter einfügen.",
-        )
-    if any(token in path for token in ("middlewares", "forwardauth", "modsecuritynative")):
-        return (
-            "die Middleware-Anbindung",
-            "Sie bindet die ausgewählte Middleware an den Request- und Response-Verarbeitungsweg.",
-            "Middleware-Referenzen und ihre Reihenfolge müssen erhalten bleiben, damit die geprüfte Sicherheitsverarbeitung nicht umgangen wird.",
-        )
-    if any(token in path for token in ("providers", "filename", "watch", "file", "directory")):
-        return (
-            "das Laden der dynamischen Konfiguration",
-            "Sie legt fest, aus welcher Datei oder welchem Provider dynamische Hostkonfiguration geladen wird.",
-            "Konfigurationsdateien und Verzeichnisse müssen vor unbefugtem Schreiben geschützt sein.",
-        )
-    if any(token in path for token in ("plugin", "localplugins", "modulename", "settings", "envs", "module")):
-        return (
-            "die lokale Plugin-Konfiguration",
-            "Sie verbindet den Host mit der ausgewählten lokalen Plugin-Implementierung und ihren Einstellungen.",
-            "Nur überprüfte lokale Plugin-Pfade, Module und Einstellungen verwenden; Änderungen können den Prüfpfad ersetzen.",
-        )
-    if any(token in path for token in ("log", "access_log", "level")):
-        return (
-            "die Protokollierung",
-            "Sie steuert, welche Host- oder Verwaltungsereignisse protokolliert werden.",
-            "Logs können sensible Betriebs- und Sicherheitsdaten enthalten; Zugriff, Rotation und Zielpfad absichern.",
-        )
-    if compatibility:
-        return (
-            "die Kompatibilitätsintegration",
-            "Sie konfiguriert einen getrennten Kompatibilitätspfad außerhalb des ausgewählten nativen Kernpfads.",
-            "Diese Einstellung nicht als Nachweis einer nativen Full-Lifecycle-Integration verwenden.",
-        )
-    return (
-        "die Host-/Connector-YAML-Konfiguration",
-        "Sie konfiguriert einen quellenbasierten Teil des ausgewählten Host- und Connectorpfads.",
-        "Die Auswirkung auf Netzwerk, Routing und Policy vor dem Einsatz mit dem dokumentierten Template und Quellanker prüfen.",
-    )
-
-
-def _yaml_field_kind(option: dict[str, Any]) -> str:
-    """Return a German, readable type label without changing the YAML path."""
-    leaf = _without_compatibility_prefix(option["name"]).rsplit(".", 1)[-1]
-    list_item = leaf.endswith("[]")
-    leaf = leaf.rstrip("[]")
-    lower = leaf.lower()
-    if "port" in lower:
-        return "YAML-Portfeld"
-    if "address" in lower or "url" in lower or lower in {"uri", "server_uri"}:
-        return "YAML-Adressfeld"
-    if "timeout" in lower or "duration" in lower:
-        return "YAML-Zeitlimitfeld"
-    if "limit" in lower or "bytes" in lower or lower.startswith("max"):
-        return "YAML-Limitfeld"
-    if "name" in lower or "prefix" in lower or "type" in lower:
-        return "YAML-Kennungsfeld"
-    if "mode" in lower or "action" in lower or "level" in lower:
-        return "YAML-Steuerfeld"
-    if list_item or lower in {"listeners", "clusters", "filters", "routes", "middlewares", "services", "servers", "envs", "endpoints", "domains"}:
-        return "YAML-Liste oder -Zuordnung"
-    return "YAML-Konfigurationsfeld"
-
-
-def _yaml_german_fallback(option: dict[str, Any], field: str) -> str:
-    """Produce a complete German sentence for unmapped YAML metadata.
-
-    This deliberate fallback is preferable to an untranslated prose fragment.
-    It is keyed by the field being rendered, so values/defaults/validation and
-    operations continue to answer their distinct documentation questions even
-    if a future selected template introduces a new YAML path.
-    """
-    subject, effect, safety = _yaml_category(option)
-    path = option["name"]
-    connector = option["connector"].capitalize()
-    if field == "value_type":
-        return _yaml_field_kind(option)
-    if field == "allowed_values":
-        return f"Die zulässige Ausprägung von `{path}` ergibt sich aus dem ausgewählten {connector}-Template und der Hostvalidierung."
-    if field == "default":
-        return f"Der Connector definiert für `{path}` keinen unabhängigen Standardwert; das ausgewählte Template legt den gezeigten Wert ausdrücklich fest."
-    if field == "default_source":
-        return f"Ausgewähltes {connector}-Template und der im Quellanker referenzierte Validierungscode."
-    if field == "contexts":
-        return f"YAML-Pfad `{path}` im ausgewählten {connector}-Template."
-    if field == "inheritance":
-        return "Die Vererbung wird durch die Host-YAML-Struktur bestimmt; dies ist keine Common-Runtime-Dateivererbung."
-    if field == "merge_behavior":
-        return "Die Zusammenführung folgt der Host-YAML- beziehungsweise API-Semantik der ausgewählten Konfigurationsschicht."
-    if field == "validation":
-        command = {
-        }.get(option["connector"], "der dokumentierten Hostprüfung")
-        return f"Den materialisierten oder ausgewählten YAML-Pfad mit {command} und der zugehörigen Connector-Prüfung validieren."
-    if field == "phase_relevance":
-        return f"Die P1–P4-Relevanz folgt daraus, wie `{path}` {subject} konfiguriert."
-    if field == "security_relevance":
-        return safety
-    if field in {"runtime_effect", "description"}:
-        return f"Das YAML-Feld `{path}` konfiguriert {subject}. {effect}"
-    raise ValueError(f"unexpected YAML localization field: {field}")
-
-
 def _common_runtime_german_text(option: dict[str, Any], field: str) -> str | None:
     """Translate the two structured Common Runtime metadata exceptions."""
     if option.get("connector") != "common" or option.get("configuration_layer") != "common_runtime":
@@ -2506,20 +1572,18 @@ def _common_runtime_german_text(option: dict[str, Any], field: str) -> str | Non
 
 
 def _german_option_text(option: dict[str, Any], field: str) -> str:
-    """Localize one field, using the structured YAML fallback when needed."""
+    """Localize one field."""
     value = option[field]
     common_runtime_text = _common_runtime_german_text(option, field)
     if common_runtime_text is not None:
         return common_runtime_text
     if _has_german_rendering(value):
         return _german_text(value)
-    if _is_yaml_backed_option(option):
-        return _yaml_german_fallback(option, field)
     return value
 
 
 def _has_german_option_rendering(option: dict[str, Any], field: str) -> bool:
-    """Check explicit translations and the fully German YAML fallback path."""
+    """Check explicit translations."""
     if option.get("connector") == "common" and option.get("configuration_layer") == "common_runtime":
         value = option[field]
         if field == "allowed_values" and re.fullmatch(r"1 through \d+", value):
@@ -2529,12 +1593,7 @@ def _has_german_option_rendering(option: dict[str, Any], field: str) -> bool:
             value,
         ):
             return True
-    return _has_german_rendering(option[field]) or _is_yaml_backed_option(option)
-
-
-def _uses_yaml_german_fallback(option: dict[str, Any], field: str) -> bool:
-    """Whether German prose is synthesized for this YAML metadata field."""
-    return _is_yaml_backed_option(option) and not _has_german_rendering(option[field])
+    return _has_german_rendering(option[field])
 
 
 GERMAN_OPTION_FIELDS = (
@@ -2559,8 +1618,6 @@ def german_translation_errors(options: Iterable[dict[str, Any]]) -> list[str]:
     This is a source-to-documentation guard, not a heuristic language checker:
     every free-text value emitted into a German option section must either have
     a translation or be explicitly listed as an unchanged technical literal.
-    New YAML fields use the structured German fallback above; non-YAML prose
-    still fails this gate until it receives an explicit counterpart.
     """
     errors: list[str] = []
     for option in options:
@@ -2580,9 +1637,6 @@ def _german_option(option: dict[str, Any]) -> dict[str, Any]:
     )
     for field in GERMAN_OPTION_FIELDS:
         translated[field] = _german_option_text(option, field)
-    translated["_german_fallback_fields"] = tuple(
-        field for field in GERMAN_OPTION_FIELDS if _uses_yaml_german_fallback(option, field)
-    )
     return translated
 
 
@@ -2590,13 +1644,8 @@ def layer_name(layer: str, german: bool) -> str:
     names = {
         "host_connector_directive": (LAYER_HOST_CONNECTOR, LAYER_HOST_CONNECTOR),
         "host_example_field": ("Host", "Host"),
-        "host_connector_yaml": (LAYER_HOST_CONNECTOR, LAYER_HOST_CONNECTOR),
-        "service_json_field": ("Connector service", "Connector-Service"),
-        "runtime_cli_flag": ("Environment / runtime", "Umgebung / Laufzeit"),
         "common_runtime": ("Common Runtime", "Common Runtime"),
         "modsecurity_engine": ("ModSecurity Engine", "ModSecurity Engine"),
-        "example_placeholder": ("Example placeholder", "Beispielplatzhalter"),
-        "compatibility": ("Compatibility", "Kompatibilität"),
     }
     return names[layer][1 if german else 0]
 
@@ -2703,28 +1752,9 @@ def rendered_option_sections(option: dict[str, Any], labels: dict[str, str], ger
     ]
 
 
-def german_fallback_metadata(option: dict[str, Any], fallback_fields: tuple[str, ...]) -> list[str]:
-    if not fallback_fields:
-        return []
-    return [
-        "### Technische Quellmetadaten (unverändert)",
-        "",
-        "Die folgenden Quellwerte bewahren die technische, englische Originalmetadatenangabe für diesen YAML-Pfad; Namen, konkrete Werte, Defaults und Protokollbegriffe bleiben dadurch vollständig nachvollziehbar.",
-        "",
-        "```text",
-        *(f"{field}: {option[field]}" for field in fallback_fields),
-        "```",
-        "",
-    ]
-
-
 def _render_option(option: dict[str, Any], german: bool) -> list[str]:
-    source_option = option
     rendered_option = _german_option(option) if german else option
-    lines = rendered_option_sections(rendered_option, option_render_labels(german), german)
-    if german:
-        lines.extend(german_fallback_metadata(source_option, rendered_option.get("_german_fallback_fields", ())))
-    return lines
+    return rendered_option_sections(rendered_option, option_render_labels(german), german)
 
 
 def localized(german: bool, english: str, deutsch: str) -> str:
@@ -2784,12 +1814,10 @@ def layer_separation_section(german: bool) -> list[str]:
 
 
 def connector_runtime_keys(connector: str) -> tuple[str, ...]:
-    # lighttpd parses the whole Common key=value surface; the response-companion
-    # registry describes the shared C HTTP authorization services.
-    lighttpd = tuple(key for key in COMMON_DETAILS if key not in COMMON_RESPONSE_COMPANION_KEYS)
+    # lighttpd parses the whole Common key=value surface.
     return {
         "apache": (), "nginx": (), "haproxy": (),
-         "lighttpd": lighttpd,
+        "lighttpd": tuple(COMMON_DETAILS),
     }[connector]
 
 
@@ -3092,7 +2120,3 @@ def write_rendered_files(root: Path = ROOT) -> list[Path]:
             path.write_text(content, encoding="utf-8")
             changed.append(path)
     return changed
-
-
-def source_inventory_summary(root: Path = ROOT) -> dict[str, int]:
-    return {connector: len(_local_options(build_inventory(root), connector)) for connector in (*CONNECTORS, "common", "engine")}

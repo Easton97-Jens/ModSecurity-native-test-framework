@@ -95,7 +95,6 @@ python3 -I "$connector_root/ci/run-trusted-framework.py" \
 """
 
 UPDATE_PYTHON_VERSION_WORKFLOW = "update-python-version.yml"
-UPDATE_GO_VERSION_WORKFLOW = "update-go-version.yml"
 UPDATE_WORKFLOW_TOOLS_WORKFLOW = "update-workflow-tools.yml"
 CI_SECURITY_WORKFLOW_LINT_WORKFLOW = "ci-security-workflow-lint.yml"
 CI_SECURITY_CODEQL_WORKFLOW = "ci-security-codeql.yml"

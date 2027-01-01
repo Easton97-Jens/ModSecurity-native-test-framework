@@ -1259,10 +1259,6 @@ def runtime_component_row(
     }
 
 
-def present_or_missing(tool: dict[str, Any]) -> str:
-    return "present" if tool.get("status") == "present" else "missing"
-
-
 def optional_tool_status(tool: dict[str, Any]) -> str:
     return "present" if tool.get("status") == "present" else "missing_optional"
 

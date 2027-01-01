@@ -559,9 +559,6 @@ CLEANUP_REASONS = {
 LATE_INTERVENTION_MODES = {"off", "minimal", "safe", "strict"}
 CONTENT_TYPE_SCOPES = {"in_scope", "out_of_scope", "missing"}
 BODY_LIMIT_OUTCOMES = {"at_limit", "over_limit", "process_partial", "reject"}
-# Keep this historical vocabulary stable.  It is deliberately not extended
-# to H3: new evidence uses negotiated_protocol + transport instead.
-LEGACY_TRANSPORT_PROTOCOLS = {"http1", "http2"}
 CANONICAL_PROTOCOLS = {"http1", "h2", "h2c", "h3"}
 CANONICAL_TRANSPORTS = {"tcp", "tls_tcp", "quic_udp"}
 MAX_STREAM_ID = 4_611_686_018_427_387_903
@@ -8671,10 +8668,6 @@ def finalized_artifact_paths(manifest: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
-HOSTRUNTIME_EVIDENCE_FIELDS = (
-    "host_process_verified", "config_loaded", "readiness_verified",
-    "interaction_verified", "result_verified", "cleanup_verified",
-)
 
 
 def finalized_hostruntime_evidence(

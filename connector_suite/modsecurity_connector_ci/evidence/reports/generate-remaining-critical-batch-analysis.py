@@ -40,14 +40,6 @@ NON_CRITICAL_CLASSIFICATIONS = {
     "libmodsecurity_xml_parser_semantics",
     "nolog_expected_no_audit",
 }
-DUPLICATE_HEADER_CASE = "duplicate_header_case_normalization_gap"
-YAML_FIX_CASES = {
-    "json_empty_body_future_compatibility",
-    "phase3_response_headers_server_presence_pending",
-    "phase4_response_body_empty_future_target",
-    "unicode_whitespace_normalization_gap",
-}
-TRANSFORMATION_DEFER_CASE = "unicode_double_encoded_uri_runtime_difference"
 PHASE_HANDLING_FIX_CASE = "phase1_vs_phase2_request_body_gap"
 SECACTION_DETECTION_ONLY_CASE = "v3_secaction_block"
 DEFAULT_TARGETED_VARIANTS = ("no-crs-no-mrts",)
@@ -376,14 +368,6 @@ def critical_ranking(mismatches: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
         for index, ((classification, category), count) in enumerate(counts.most_common(), start=1)
     ]
-
-
-def selected_cluster_count(mismatches: list[dict[str, Any]], classification: str, category: str) -> int:
-    return sum(
-        1
-        for row in mismatches
-        if row.get("classification") == classification and row.get("category") == category
-    )
 
 
 def is_critical(row: dict[str, Any]) -> bool:

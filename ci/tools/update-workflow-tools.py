@@ -226,15 +226,6 @@ def is_safe_component(value: str) -> bool:
     )
 
 
-def is_safe_posix_path(value: str) -> bool:
-    path = PurePosixPath(value)
-    return (
-        bool(value)
-        and not path.is_absolute()
-        and all(part not in {"", ".", ".."} for part in path.parts)
-    )
-
-
 def resolve_regular_file(root: Path, relative: Path) -> Path:
     """Resolve an existing regular non-symlink file contained by ``root``."""
 

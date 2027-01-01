@@ -279,7 +279,6 @@ check('haproxy_modsecurity_mapped_response_cleanup(&mapped_response)' in binding
 check('haproxy_modsecurity_mapped_request_cleanup' in mapper and 'haproxy_modsecurity_mapped_response_cleanup' in mapper, 'owned mapper cleanup APIs exist')
 check('free(mapped->owned_headers)' in mapper and 'free((void *)' not in mapper, 'cleanup frees non-const owned_headers without const casts')
 check('(void *)request->headers' not in mapper and '(void *)response->headers' not in mapper, 'mapper does not cast const request/response headers for free')
-host_validation_call = 'haproxy_validate_source_headers(src->headers, src->header_count, 1,'
 headers_to_common_call = 'haproxy_headers_to_common(src->headers, src->header_count,'
 request_header_validation = '''if (haproxy_validate_source_headers(src->headers, src->header_count, 1,
             error, error_len) != 1) {

@@ -260,13 +260,6 @@ def replace_text(value: Path | str, content: str) -> Path:
     return path
 
 
-def new_directory(value: Path | str) -> Path:
-    path = output_path(value)
-    with _parent(path) as parent:
-        os.mkdir(path.name, 0o700, dir_fd=parent)
-    return path
-
-
 def ensure_directory(value: Path | str) -> Path:
     """Create admitted output descendants without following any directory links."""
     path = output_path(value)

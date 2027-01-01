@@ -142,8 +142,6 @@ class SyncError(ValueError):
     """The static source or a generated artifact violates its contract."""
 
 
-# Historical tests import these names from the compatibility wrapper.
-ManifestSyncError = SyncError
 
 
 def _framework_root_for_common(path: Path, test_root: Path | None = None) -> Path:
