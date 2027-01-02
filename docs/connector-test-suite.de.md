@@ -360,3 +360,27 @@ wird ergänzt. Diese Methoden können keinen Host zertifizieren. HTTP/3, native
 Response-Fehler, CRS, Stabilität, Leistung und die nicht privilegierte lighttpd-
 Namespace-Route benötigen jeweils eigene Nachweise. Diese Runner ersetzen
 keinen blockierten lighttpd-Launcher durch Root oder einen anderen Connector.
+## Native Profile im Capability-Bericht
+
+Der optionale Capability-Bericht zu einem aktuellen Lauf rekonstruiert jedes
+Full-Lifecycle-Profil aus der aktuellen Connector-Deklaration und dem gepflegten
+Profil-Resolver. Das gesamte Inventar muss damit übereinstimmen, bevor der
+normale Validator sämtliche Prüfungen des kanonischen Pakets und der aktuellen
+Quellherkunft ausführt. Unbekannte, widersprüchliche oder veränderte Profile
+werden abgewiesen.
+
+Der Bericht trennt allgemeine Quell-Deklarationen von Beobachtungen unter einem
+ausgewählten Profil. Ein älteres Profil kann die Verfügbarkeit des Antwortbodys
+`response_body_buffered` nennen; das belegt keinen Common-BUFFERED-Modus mit
+vollständiger Antwortpufferung. Eine solche Beobachtung darf einen negativen
+Quellzustand nicht aufwerten. Das JSON erfasst sie unter
+`unpromoted_profile_observations`, zusammen mit `host_profile` und
+`reported_capabilities_verified_scope`. Die ursprünglichen Ergebniszustände,
+einschließlich `NOT_EXECUTED`, bleiben sichtbar.
+
+Fünf gezielte Offline-Regressionsmethoden in `test_connector_capabilities.py`
+prüfen Profilrekonstruktion, geänderte Inventare, unbekannte Profile,
+widersprüchliche Profilidentität und unveränderte negative Quellzustände. Sie
+benötigen einen ausdrücklich gewählten nativen Produktcheckout im
+Connector-Adapter-Kontext. Diese abrufbaren Leserprüfungen ändern weder die
+Standardauswahl noch führen sie einen Host aus.

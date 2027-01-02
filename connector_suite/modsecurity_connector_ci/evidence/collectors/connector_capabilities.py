@@ -10,7 +10,7 @@ list says that a live case verified it.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
 import argparse
 import copy
@@ -807,21 +807,71 @@ def _load_connector_runtime_result(
         result = _read_json(result_path)
     except (OSError, ValueError) as exc:
         return None, [f"{connector}: cannot parse canonical result.json: {exc}"]
-    errors = _validated_result_shape_errors(connector, run_id, result, manifests[connector])
+    try:
+        effective, capabilities_path = _runtime_capability_contract(
+            connector, run_dir, result, manifests[connector]
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        return None, [f"{connector}: cannot resolve current capability contract: {exc}"]
+    errors = _validated_result_shape_errors(connector, run_id, result, effective)
     if errors:
         return None, errors
     errors = _validate_evidence_run(
         connector,
         run_dir,
-        ROOT / f"connectors/{connector}/capabilities.json",
+        capabilities_path,
     )
     if errors:
         return None, errors
-    return {
+    record = {
         "result": result,
         "path": f"{connector}/{run_id}/result.json",
         "sha256": _sha256_file(result_path),
-    }, []
+    }
+    if effective.get("full_lifecycle_profile"):
+        record["validated_host_profile"] = effective["full_lifecycle_profile"]
+    return record, []
+
+
+def _runtime_capability_contract(
+    connector: str,
+    run_dir: Path,
+    result: dict[str, Any],
+    declared: dict[str, Any],
+) -> tuple[dict[str, Any], Path]:
+    """Rebuild the selected native contract before trusting its inventory.
+
+    Full-lifecycle runs use the maintained resolver rather than the generic
+    declaration. Reconstruct that overlay from current source, require an
+    exact inventory match, and still run the complete provenance validator.
+    The report's separate negative source-state promotion guard stays active.
+    """
+    source_manifest = ROOT / f"connectors/{connector}/capabilities.json"
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.is_file():
+        # The complete validator below rejects a missing canonical artifact.
+        return declared, source_manifest
+    if manifest_path.is_symlink():
+        raise ValueError("canonical manifest must not be a symlink")
+    manifest = _read_json(manifest_path)
+    if manifest.get("artifact_profile") != "full_lifecycle":
+        return declared, source_manifest
+    profile = manifest.get("host_profile")
+    if (
+        result.get("artifact_profile") != "full_lifecycle"
+        or result.get("host_profile") != profile
+    ):
+        raise ValueError("result and manifest must select the same full-lifecycle profile")
+    resolver = load_source(source_path(
+        "ci/runtime/lifecycle/resolve-full-lifecycle-profile.py", root=ROOT
+    ))
+    effective = resolver.effective_manifest(_read_json(source_manifest), profile)
+    inventory = run_dir / "inventory/capabilities.json"
+    if inventory.is_symlink():
+        raise ValueError("capability inventory must not be a symlink")
+    if _read_json(inventory) != effective:
+        raise ValueError("capability inventory differs from the current effective profile")
+    return _with_transitional_capabilities(effective), inventory
 
 
 def load_validated_runtime_results(
@@ -888,6 +938,23 @@ def merge_runtime_results(
         reported_verified = sorted(set(result["capabilities_verified"]))
         promotion_eligible = _result_allows_capability_promotion(result)
         verified = reported_verified if promotion_eligible else []
+        profile = record.get("validated_host_profile")
+        unpromoted_profile_observations: list[str] = []
+        if profile:
+            if (
+                result.get("artifact_profile") != "full_lifecycle"
+                or result.get("host_profile") != profile
+            ):
+                raise ValueError(f"{connector}: validated host profile does not match the result")
+            # A native profile can retain a legacy body-availability spelling
+            # which the generic source contract rejects as a buffering mode.
+            # Keep that observation scoped to the validated profile: it must
+            # never promote a negative capability in the source-contract view.
+            unpromoted_profile_observations = [
+                name for name in reported_verified
+                if manifests[connector]["capabilities"][name]["state"] in NEGATIVE_CAPABILITY_STATES
+            ]
+            verified = [name for name in verified if name not in unpromoted_profile_observations]
         provenance = {
             "run_id": run_id,
             "result": result_path,
@@ -935,6 +1002,12 @@ def merge_runtime_results(
             "capabilities_verified": verified,
             "no_crs_baseline_state": stage["status"],
         }
+        if profile:
+            evidence_connectors[connector].update({
+                "host_profile": profile,
+                "reported_capabilities_verified_scope": "selected-effective-profile",
+                "unpromoted_profile_observations": unpromoted_profile_observations,
+            })
     return merged, {
         "run_id": run_id,
         "evidence_stage": "no_crs_baseline",
