@@ -643,6 +643,9 @@ class ConnectorCapabilitiesTest(unittest.TestCase):
             evidence["connectors"]["lighttpd"]["unpromoted_profile_observations"],
             ["response_body_buffered"],
         )
+        records["lighttpd"]["validated_host_profile"] = "native-htx-filter"
+        with self.assertRaisesRegex(ValueError, "validated host profile does not match"):
+            connector_capabilities.merge_runtime_results(self.manifests, records, "ci-profile")
         del records["lighttpd"]["validated_host_profile"]
         with self.assertRaisesRegex(ValueError, "refusing to promote response_body_buffered"):
             connector_capabilities.merge_runtime_results(self.manifests, records, "ci-profile")

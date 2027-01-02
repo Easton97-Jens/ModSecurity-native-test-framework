@@ -28,7 +28,7 @@ Trusting the inventory alone would lose the independent source comparison. Compa
 
 ## Implementation decision
 
-Rebuild the effective contract with the existing source resolver, require result/manifest profile agreement and exact inventory equality, then use the unchanged complete canonical validator. Scope accepted legacy profile observations separately; negative generic capabilities remain negative and unpromoted. Direct generic negative-state promotion remains an error.
+Rebuild the effective contract with the existing source resolver, require result/manifest profile agreement and exact inventory equality, then use the unchanged complete canonical validator. Scope accepted legacy profile observations separately; negative generic capabilities remain negative and unpromoted. Direct generic negative-state promotion remains an error. The Sonar follow-up extracts the profile comparison into a separate helper; an additional counterexample rejects inconsistent internal profile identifiers.
 
 ## Changed files and tests
 
@@ -43,7 +43,7 @@ Capability report reader, five focused regression methods, paired test guide and
 | Corrected focused reader review | 11/11 methods PASS | Five new and six existing regression methods |
 | Complete reader on immutable current-tuple bundles | PASS; 1440 original evidence files unchanged | No host re-execution |
 
-Repository documentation, metadata, full lint and exact delivery scan are required before delivery. Hosted CI must be checked at the final published head.
+Repository documentation, metadata, complete local lint and the exact eight-file delivery scan pass for `6e3734b`. Hosted Sonar analysis for that head passes with one complexity warning. The follow-up receives focused local checks; complete lint and Sonar at the final head remain required CI gates.
 
 ## Security impact
 

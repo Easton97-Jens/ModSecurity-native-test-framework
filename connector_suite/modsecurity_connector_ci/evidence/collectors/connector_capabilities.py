@@ -919,6 +919,29 @@ def _result_allows_capability_promotion(result: dict[str, Any]) -> bool:
     )
 
 
+def _unpromoted_profile_observations(
+    connector: str,
+    record: dict[str, Any],
+    result: dict[str, Any],
+    manifest: dict[str, Any],
+    reported_verified: list[str],
+) -> list[str]:
+    profile = record.get("validated_host_profile")
+    if not profile:
+        return []
+    if (
+        result.get("artifact_profile") != "full_lifecycle"
+        or result.get("host_profile") != profile
+    ):
+        raise ValueError(f"{connector}: validated host profile does not match the result")
+    # A legacy body-availability spelling does not establish support for a
+    # buffering mode rejected by the generic source contract.
+    return [
+        name for name in reported_verified
+        if manifest["capabilities"][name]["state"] in NEGATIVE_CAPABILITY_STATES
+    ]
+
+
 def merge_runtime_results(
     manifests: dict[str, dict[str, Any]],
     results: dict[str, dict[str, Any]],
@@ -939,22 +962,10 @@ def merge_runtime_results(
         promotion_eligible = _result_allows_capability_promotion(result)
         verified = reported_verified if promotion_eligible else []
         profile = record.get("validated_host_profile")
-        unpromoted_profile_observations: list[str] = []
-        if profile:
-            if (
-                result.get("artifact_profile") != "full_lifecycle"
-                or result.get("host_profile") != profile
-            ):
-                raise ValueError(f"{connector}: validated host profile does not match the result")
-            # A native profile can retain a legacy body-availability spelling
-            # which the generic source contract rejects as a buffering mode.
-            # Keep that observation scoped to the validated profile: it must
-            # never promote a negative capability in the source-contract view.
-            unpromoted_profile_observations = [
-                name for name in reported_verified
-                if manifests[connector]["capabilities"][name]["state"] in NEGATIVE_CAPABILITY_STATES
-            ]
-            verified = [name for name in verified if name not in unpromoted_profile_observations]
+        unpromoted_profile_observations = _unpromoted_profile_observations(
+            connector, record, result, manifests[connector], reported_verified
+        )
+        verified = [name for name in verified if name not in unpromoted_profile_observations]
         provenance = {
             "run_id": run_id,
             "result": result_path,

@@ -28,7 +28,7 @@ Alleiniges Vertrauen in das Inventar würde den unabhängigen Quellvergleich ver
 
 ## Implementierungsentscheidung
 
-Den wirksamen Vertrag mit dem bestehenden Quell-Resolver neu aufbauen, übereinstimmende Ergebnis-/Manifest-Profile und vollständige Inventargleichheit verlangen, danach den unveränderten vollständigen kanonischen Validator verwenden. Akzeptierte ältere Profilbeobachtungen separat abgrenzen; negative allgemeine Capabilities bleiben negativ und werden nicht aufgewertet. Eine direkte allgemeine Aufwertung negativer Zustände bleibt ein Fehler.
+Den wirksamen Vertrag mit dem bestehenden Quell-Resolver neu aufbauen, übereinstimmende Ergebnis-/Manifest-Profile und vollständige Inventargleichheit verlangen, danach den unveränderten vollständigen kanonischen Validator verwenden. Akzeptierte ältere Profilbeobachtungen separat abgrenzen; negative allgemeine Capabilities bleiben negativ und werden nicht aufgewertet. Eine direkte allgemeine Aufwertung negativer Zustände bleibt ein Fehler. Der Sonar-Nachtrag trennt den Profilabgleich in eine eigene Hilfsfunktion; eine zusätzliche Gegenprobe weist widersprüchliche interne Profilkennungen ab.
 
 ## Geänderte Dateien und Tests
 
@@ -43,7 +43,7 @@ Capability-Berichtsleser, fünf gezielte Regressionsmethoden, zweisprachiger Tes
 | Korrigierte gezielte Leserprüfung | 11/11 Methoden PASS | Fünf neue und sechs bestehende Regressionsmethoden |
 | Vollständiger Leser auf unveränderten Belegen des aktuellen Tupels | PASS; 1440 ursprüngliche Belegdateien unverändert | Keine erneute Hostausführung |
 
-Repository-Dokumentation, Metadaten, vollständiger Lint und exakter Übergabescanner sind vor der Übergabe erforderlich. Gehostete CI muss am endgültigen veröffentlichten Head geprüft werden.
+Repository-Dokumentation, Metadaten, vollständiger lokaler Lint und der exakte Acht-Dateien-Übergabescanner bestehen für `6e3734b`. Die gehostete Sonar-Analyse dieses Heads besteht mit einer Komplexitätswarnung. Der Nachtrag erhält gezielte lokale Prüfungen; vollständiger Lint und Sonar am endgültigen Head bleiben erforderliche CI-Gates.
 
 ## Sicherheitsauswirkung
 
