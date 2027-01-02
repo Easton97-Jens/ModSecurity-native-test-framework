@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0375321322f7ed45bdf554097159a625603a074ba84d9fc503582c64dd7823f8",
+  "inventory_sha256": "ee3e58293d49040ca4776d21871fcd3a1c6b229d45fff97c8307777c2fa5712e",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -499,7 +499,7 @@
       "source_sha256": "c9f1d813c11168bc0feb9eccc7f26897cc86931a02ff52fc91c82255fbe9a46d"
     }
   ],
-  "on_demand_definition_count": 6579,
+  "on_demand_definition_count": 6584,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2234,10 +2234,15 @@
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_cli_renders_a_complete_validated_overlay_view",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_framework_validator_is_required_for_each_runtime_result",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_cli_requires_evidence_root_and_run_id_together",
+        "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_native_profile_inventory_is_reconstructed_before_full_validation",
+        "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_native_profile_inventory_changes_are_rejected",
+        "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_unknown_native_host_profile_is_rejected",
+        "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_native_result_and_manifest_profile_mismatch_is_rejected",
+        "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_partial_profile_observation_never_promotes_negative_source_state",
         "modsecurity_connector_tests.test_connector_capabilities.SourceContractOwnershipTests.test_source_contract_paths_follow_their_selected_owner"
       ],
       "source": "tests/test_connector_capabilities.py",
-      "source_sha256": "d01c98c35adf3a562a5d806cf0518a6108df7f75aefc3f56fd12ce3d639fff28"
+      "source_sha256": "32cfce71a46b89015dbfc4ffe2765bba79009e363fee2b7a046062ea19010883"
     },
     {
       "contains_selected_definitions": [],

@@ -338,3 +338,25 @@ They cannot certify a host. HTTP/3, native response errors,
 CRS, stability, throughput and the non-root lighttpd namespace route require
 separate applicable evidence. These runners never replace a blocked lighttpd
 launcher with a root invocation or another connector.
+
+## Native profiles in the capability report
+
+The optional current-run capability report reconstructs each full-lifecycle
+profile from the current connector declaration and maintained profile resolver.
+Its complete inventory must match that reconstruction before the normal
+all-checks validator checks the canonical bundle and current source provenance.
+Unknown, inconsistent or modified profiles are rejected.
+
+The report keeps generic source declarations separate from observations made
+under a selected profile. A legacy profile can call response-body availability
+`response_body_buffered`; this does not establish support for Common BUFFERED
+whole-response mode. Such an observation cannot promote a negative source state.
+The JSON records it in `unpromoted_profile_observations`, with the selected
+`host_profile` and `reported_capabilities_verified_scope`. Original result
+statuses, including `NOT_EXECUTED`, remain visible.
+
+Five focused offline regression methods in `test_connector_capabilities.py`
+cover profile reconstruction, changed inventories, unknown profiles, inconsistent
+profile identity and preservation of negative source states. They require an
+explicit native product checkout through the connector adapter context. These
+on-demand reader checks do not change default admission or execute a host.

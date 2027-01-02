@@ -539,6 +539,117 @@ class ConnectorCapabilitiesTest(unittest.TestCase):
             )
         self.assertEqual(rc, 2)
 
+    def _profile_bundle(
+        self, root: Path, connector: str
+    ) -> tuple[Path, dict[str, object], dict[str, object]]:
+        resolver = load_source(source_path(
+            'ci/runtime/lifecycle/resolve-full-lifecycle-profile.py', root=ROOT
+        ))
+        profile = resolver.PROFILE_BY_CONNECTOR[connector]
+        source = connector_capabilities._read_json(
+            ROOT / f"connectors/{connector}/capabilities.json"
+        )
+        effective = resolver.effective_manifest(source, profile)
+        run_dir = root / connector / "ci-profile"
+        (run_dir / "inventory").mkdir(parents=True)
+        metadata = {"artifact_profile": "full_lifecycle", "host_profile": profile}
+        (run_dir / "manifest.json").write_text(json.dumps(metadata), encoding="utf-8")
+        (run_dir / "inventory/capabilities.json").write_text(
+            json.dumps(effective), encoding="utf-8"
+        )
+        result = {
+            **metadata, "connector": connector, "run_id": "ci-profile",
+            "evidence_stage": "no_crs_baseline", "ruleset": "no-crs-baseline",
+            "status": "NOT_EXECUTED", "source_failure": False,
+            "cases_failed": 0, "cases_blocked": 0,
+            "capabilities_verified": ["request_headers"],
+            "capability_states": connector_capabilities._manifest_capability_states(effective),
+        }
+        (run_dir / "result.json").write_text(json.dumps(result), encoding="utf-8")
+        return run_dir, result, effective
+
+    def test_native_profile_inventory_is_reconstructed_before_full_validation(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="capability-profile-") as temporary:
+            run_dir, _result, _effective = self._profile_bundle(Path(temporary), "lighttpd")
+            with mock.patch.object(
+                connector_capabilities, "_validate_evidence_run", return_value=[]
+            ) as validate:
+                record, errors = connector_capabilities._load_connector_runtime_result(
+                    "lighttpd", self.manifests, Path(temporary), "ci-profile"
+                )
+            self.assertEqual(errors, [])
+            self.assertIsNotNone(record)
+            self.assertEqual(record["validated_host_profile"], "patched-native")
+            validate.assert_called_once_with(
+                "lighttpd", run_dir, run_dir / "inventory/capabilities.json"
+            )
+
+    def test_native_profile_inventory_changes_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="capability-profile-") as temporary:
+            run_dir, result, effective = self._profile_bundle(Path(temporary), "lighttpd")
+            effective["capabilities"]["request_headers"]["state"] = "verified"
+            (run_dir / "inventory/capabilities.json").write_text(
+                json.dumps(effective), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "differs from the current effective profile"):
+                connector_capabilities._runtime_capability_contract(
+                    "lighttpd", run_dir, result, self.manifests["lighttpd"]
+                )
+
+    def test_unknown_native_host_profile_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="capability-profile-") as temporary:
+            run_dir, result, _effective = self._profile_bundle(Path(temporary), "lighttpd")
+            result["host_profile"] = "native-htx-filter"
+            (run_dir / "manifest.json").write_text(json.dumps({
+                "artifact_profile": "full_lifecycle", "host_profile": "native-htx-filter"
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid full-lifecycle profile"):
+                connector_capabilities._runtime_capability_contract(
+                    "lighttpd", run_dir, result, self.manifests["lighttpd"]
+                )
+
+    def test_native_result_and_manifest_profile_mismatch_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="capability-profile-") as temporary:
+            run_dir, result, _effective = self._profile_bundle(Path(temporary), "lighttpd")
+            result["artifact_profile"] = "generic"
+            with self.assertRaisesRegex(ValueError, "same full-lifecycle profile"):
+                connector_capabilities._runtime_capability_contract(
+                    "lighttpd", run_dir, result, self.manifests["lighttpd"]
+                )
+
+    def test_partial_profile_observation_never_promotes_negative_source_state(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="capability-profile-") as temporary:
+            run_dir, result, _effective = self._profile_bundle(Path(temporary), "lighttpd")
+            effective, _path = connector_capabilities._runtime_capability_contract(
+                "lighttpd", run_dir, result, self.manifests["lighttpd"]
+            )
+        # This legacy profile name means body availability, while the current
+        # source declaration rejects Common BUFFERED whole-response mode.
+        result["capabilities_verified"] = ["response_body_buffered"]
+        self.assertEqual(connector_capabilities._validated_result_shape_errors(
+            "lighttpd", "ci-profile", result, effective
+        ), [])
+        records = self._results("ci-profile")
+        records["lighttpd"]["result"] = result
+        records["lighttpd"]["validated_host_profile"] = "patched-native"
+        merged, evidence = connector_capabilities.merge_runtime_results(
+            self.manifests, records, "ci-profile"
+        )
+        self.assertEqual(
+            merged["lighttpd"]["capabilities"]["response_body_buffered"]["state"],
+            "not_implemented",
+        )
+        self.assertEqual(
+            evidence["connectors"]["lighttpd"]["unpromoted_profile_observations"],
+            ["response_body_buffered"],
+        )
+        records["lighttpd"]["validated_host_profile"] = "native-htx-filter"
+        with self.assertRaisesRegex(ValueError, "validated host profile does not match"):
+            connector_capabilities.merge_runtime_results(self.manifests, records, "ci-profile")
+        del records["lighttpd"]["validated_host_profile"]
+        with self.assertRaisesRegex(ValueError, "refusing to promote response_body_buffered"):
+            connector_capabilities.merge_runtime_results(self.manifests, records, "ci-profile")
+
 
 
 class SourceContractOwnershipTests(unittest.TestCase):
